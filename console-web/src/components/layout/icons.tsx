@@ -1,4 +1,5 @@
 import {
+  BarChart3,
   Building2,
   CalendarDays,
   Circle,
@@ -15,6 +16,7 @@ import {
 const ICONS: Record<string, LucideIcon> = {
   "layout-dashboard": LayoutDashboard,
   building: Building2,
+  "bar-chart": BarChart3,
   users: Users,
   "heart-handshake": HeartHandshake,
   "calendar-days": CalendarDays,

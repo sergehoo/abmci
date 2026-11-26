@@ -833,6 +833,11 @@ class PrayerRequest(models.Model):
     prayer_type = models.CharField(max_length=2, choices=TYPE_CHOICES, default=PRAYER, db_index=True)
     audio_note = models.FileField(upload_to='prayer_audios/', null=True, blank=True)
     is_anonymous = models.BooleanField(default=False)
+    # Modération réversible (console) : un contenu masqué n'est plus servi qu'à son auteur
+    masque = models.BooleanField(default=False, db_index=True)
+    masque_motif = models.CharField(max_length=300, blank=True, default="")
+    masque_par = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    masque_le = models.DateTimeField(null=True, blank=True)
 
     created_at = models.DateTimeField(auto_now_add=True, db_index=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -860,6 +865,10 @@ class PrayerComment(models.Model):
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='prayer_comments')
     content = models.TextField()
     created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    masque = models.BooleanField(default=False, db_index=True)  # modération réversible
+    masque_motif = models.CharField(max_length=300, blank=True, default="")
+    masque_par = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    masque_le = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ['created_at']

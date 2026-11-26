@@ -166,3 +166,128 @@ export type Flag = {
 };
 
 export type JournalEntree = { date: string; objet: string; action: string; detail: string; par: string | null };
+
+// ---- Lot 02, vague 2 --------------------------------------------------------------------------------
+export type EvenementLigne = {
+  id: number;
+  code: string;
+  titre: string;
+  lieu: string;
+  eglise: Ref | null;
+  type: Ref | null;
+  date_debut: string;
+  date_fin: string;
+  is_recurrent: boolean;
+  serie: boolean;
+  participants: number | null;
+  presents: number | null;
+};
+
+export type EvenementDetail = EvenementLigne & {
+  description: string;
+  recurrence_rule: string | null;
+  end_recurrence: string | null;
+  parent: number | null;
+  occurrences: number | null;
+  qr_code: string | null;
+  banner: string | null;
+  droits: { update: boolean; delete: boolean };
+};
+
+export type Participant = {
+  id: number;
+  fidele: Ref;
+  eglise: Ref | null;
+  present: boolean;
+  date: string;
+  commentaire: string | null;
+};
+
+export type FormationLigne = {
+  id: number;
+  slug: string;
+  nom: string;
+  theme: string;
+  theme_label: string;
+  description: string;
+  duree_mois: number;
+  format: string;
+  actif: boolean;
+  sessions: number;
+  inscrits: number;
+};
+
+export type DroitsFormation = { catalogue: boolean; creer: boolean; inscrire: boolean };
+
+export type SessionLigne = {
+  id: number;
+  nom: string;
+  date_debut: string;
+  date_fin: string | null;
+  lieu: string;
+  capacite_max: number;
+  statut: string;
+  statut_label: string;
+  notes: string;
+  places_restantes: number;
+  progression: number;
+  inscrits: number | null;
+  formateur: string | null;
+};
+
+export type InscriptionLigne = {
+  id: number;
+  fidele: Ref;
+  eglise: string | null;
+  statut: string;
+  statut_label: string;
+  note_finale: number | null;
+  taux_presence: number;
+  date_inscription: string;
+  modifiable: boolean;
+};
+
+export type PriereLigne = {
+  id: number;
+  titre: string;
+  type: string;
+  categorie: string | null;
+  anonyme: boolean;
+  auteur: string | null;
+  eglise: string | null;
+  date: string;
+  commentaires: number | null;
+  soutiens: number | null;
+  audio: boolean;
+  masque: boolean;
+  masque_motif: string;
+  masque_par: string | null;
+};
+
+export type PriereDetail = PriereLigne & {
+  contenu: string;
+  fil: { id: number; auteur: string | null; contenu: string; date: string; masque: boolean; masque_motif: string }[];
+  droits: { moderer: boolean };
+};
+
+export type FiancaillesLigne = {
+  id: number;
+  homme: { id: number; name: string; eglise: string | null };
+  femme: { id: number; name: string; eglise: string | null };
+  date_demande: string;
+  date_ceremonie: string;
+  lieu_ceremonie: string;
+  conseiller: string | null;
+  sessions_conseil: number;
+  sessions_terminees: number;
+  statut: string;
+  modifiable: boolean;
+};
+
+export type Rapport = {
+  debut: string;
+  fin: string;
+  colonnes: { code: string; label: string }[];
+  lignes: ({ eglise: Ref } & Record<string, number | null | Ref>)[];
+  totaux: Record<string, number>;
+};

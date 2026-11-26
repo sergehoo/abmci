@@ -1,6 +1,6 @@
 # État du projet — Alliance Connect 2.0
 
-_Mis à jour le 26/11/2026 — branches `v2/lot00-01-console` puis `v2/lot02-administration` (backend `abmci`)._
+_Mis à jour le 26/11/2026 — branches `v2/lot00-01-console`, `v2/lot02-administration`, `v2/lot02-vague2` (backend `abmci`)._
 
 ## 1. Situation de départ (lot 00 — vérifications)
 
@@ -81,8 +81,38 @@ journal d'audit (rôles, attributions, flags). Séparation des pouvoirs : person
 export, assemblées, paramètres, auto-attribution refusée) ; frontend — 9 tests Vitest OK ; recette navigateur en
 local (liste, fiche, modification, transfert, historique, rôles, attribution).
 
-**Reste du lot 02** : événements (calendrier, inscriptions, QR), formations, Eden, prières (modération),
-rapports ; Django 5.2 LTS et staging (lot 00) toujours à planifier.
+### Lot 02 — vague 2 livrée (non déployée)
+
+**Événements** (`/console/evenements`) : agenda en liste (à venir / passés, filtres, tri) ou **calendrier
+mensuel** ; création / modification avec **récurrence** (quotidienne, hebdomadaire par jours, mensuelle,
+annuelle — génération par la tâche existante, repli synchrone sans Celery) ; fiche avec **QR code de présence**
+(téléchargement, impression, généré à la demande s'il manque), **inscriptions** (manuelles ou par scan mobile),
+**présences** validables, retrait, export CSV ; suppression d'une occurrence seule.
+
+**Formation** (`/console/formations`) : catalogue national (création / modification réservées au national),
+sessions (dates, capacité, statut), inscriptions cloisonnées par l'assemblée du fidèle (capacité contrôlée,
+doublons refusés), statut et note finale, **feuilles de présence** par module, taux de présence.
+
+**Pastorale** : **modération des prières** (`/console/pastorale/prieres`) — masquage **réversible** avec motif
+obligatoire des demandes et des commentaires (migration additive `fidele.0004`) ; l'API mobile ne sert plus un
+contenu masqué qu'à son auteur ; l'auteur d'une prière anonyme n'est jamais affiché ; droit `pastorale.manage`.
+**Eden** (`/console/pastorale/eden`) : fiançailles (création, suivi des sessions de conseil, statut) et registre
+des mariages, cloisonnés par l'assemblée des conjoints.
+
+**Rapports** (`/console/rapports`) : activité par assemblée sur une période (fidèles, nouveaux, transferts,
+événements, participations, présences, inscriptions, prières, dons) — colonnes et lignes limitées aux droits,
+totaux, export CSV (`rapports.export`).
+
+**Corrections trouvées pendant la recette** : QR code absent des occurrences créées en masse (généré désormais
+à la demande) ; paramètre `?format=` réservé par DRF (exports passés en `?export=csv`) ; retour à la page
+demandée (avec ses filtres) après connexion.
+
+**Tests** : Django 4.2 — 105 tests OK (dont 7 de la vague 2, contrôle de l'effet de la modération sur l'API
+mobile) ; frontend — 13 tests Vitest OK ; recette navigateur locale (calendrier, fiche événement + QR,
+inscription et présence, prières, rapport).
+
+**À noter** : la modération exige le rôle Pasteur (ou tout rôle avec `pastorale.manage`) — l'accès transitoire
+des comptes staff ne la donne pas. Les modules de formation se créent encore dans l'ancienne interface.
 
 ## 4. Déploiement de la console (quand validé)
 
@@ -107,12 +137,12 @@ Légende : **Existant** (en production) · **Partiel** (base présente, à compl
 | INN-06 | Prédications intelligentes | À développer | — | — |
 | INN-07 | Parcours spirituel | Partiel | Verset du jour par assemblée, lecteur Bible | Oui (verset du jour) |
 | INN-08 | Traduction | À développer | — | — |
-| INN-09 | Mur de prières | Partiel | Demandes publiques / anonymes, « J'aime », commentaires, audio | Oui (API + appareil) |
+| INN-09 | Mur de prières | Partiel | Demandes publiques / anonymes, « J'aime », commentaires, audio, modération réversible (lot 02) | Oui (API + appareil + modération) |
 | INN-10 | Rendez-vous pastoral | Partiel | Entretiens pastoraux, rendez-vous et visites (web) | Oui (accès web) |
 | INN-11 | Journal spirituel | À développer | — | — |
 | INN-12 | Salons de prière | À développer | — | — |
 | INN-13 | Église en ligne | Partiel | Hub YouTube (directs / replays) dans l'app | — |
-| INN-14 | Événements intelligents | Partiel | Événements, récurrence, QR de participation, calendrier | Oui (API + appareil) |
+| INN-14 | Événements intelligents | Partiel | Événements, récurrence, QR de présence, inscriptions et présences, calendrier (console lot 02) | Oui (API + appareil + console) |
 | INN-15 | Cartographie | Partiel | Assemblées géolocalisées (PostGIS), « églises proches » | — |
 | INN-16 | Alliance ID | À développer | Référentiel des fidèles (console, lot 02), identifiant QL | Oui (référentiel) |
 | INN-17 | Alliance Solidarité | Partiel | Signalements d'assistance (affectation, statut, échéance) | Oui (back-office) |
@@ -120,12 +150,12 @@ Légende : **Existant** (en production) · **Partiel** (base présente, à compl
 | INN-19 | Alliance Business | À développer | Profession / entreprise du fidèle | — |
 | INN-20 | Bénévolat | Partiel | Services, compétences, permanences | — |
 | INN-21 | Financement participatif | Partiel | Catégories de dons, paiements Paystack signés | Oui (webhook Paystack) |
-| INN-22 | Alliance Academy | Partiel | Formations, sessions, modules, inscriptions, présences | Oui (API + appareil) |
+| INN-22 | Alliance Academy | Partiel | Formations, sessions, modules, inscriptions, présences, notes (console lot 02) | Oui (API + appareil + console) |
 | INN-23 | Quiz bibliques | À développer | — | — |
 | INN-24 | Alliance Kids | À développer | — | — |
 | INN-25 | Mentorat | À développer | Sacrements (suivi) | — |
 | INN-26 | Découverte | À développer | — | — |
 | INN-27 | Invitation digitale | À développer | Partage du verset du jour | — |
 | INN-28 | Radio et médiathèque | À développer | — | — |
-| INN-29 | Observatoire | Partiel | Tableau de bord React (lot 01), exports cloisonnés (lot 02) | Oui (lots 01-02) |
+| INN-29 | Observatoire | Partiel | Tableau de bord (lot 01), rapports périodiques par assemblée et exports cloisonnés (lot 02) | Oui (lots 01-02) |
 | INN-30 | Copilote administratif IA | À développer | Périmètres RBAC prêts | — |

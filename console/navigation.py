@@ -25,22 +25,28 @@ MODULES = [
         ("Ancienne interface", "legacy", "membres", None),
     ]),
     ("pastorale", "Pastorale", "heart-handshake", "pastorale.view", None, [
+        ("Prières (modération)", "spa", "/pastorale/prieres", None),
+        ("Eden — fiançailles et mariages", "spa", "/pastorale/eden", None),
         ("Accompagnement", "legacy", "pastorale_index", None),
         ("Rendez-vous", "legacy", "pastorale_rdv", None),
         ("Visites", "legacy", "pastorale_visites", None),
         ("Permanences", "legacy", "pastorale_permanences", None),
         ("Signalements", "legacy", "problemreport_list", None),
-        ("Fiançailles et mariages", "legacy", "fiancailles-list", None),
     ]),
     ("evenements", "Événements", "calendar-days", "evenements.view", None, [
-        ("Calendrier", "legacy", "event-calend", None),
-        ("Liste des événements", "legacy", "event-list", None),
+        ("Agenda", "spa", "/evenements", None),
+        ("Nouvel événement", "spa", "/evenements/nouveau", "evenements.create"),
+        ("Ancienne interface", "legacy", "event-calend", None),
     ]),
     ("formation", "Formation", "graduation-cap", "formation.view", None, [
-        ("Parcours et sessions", "legacy", "formations_index", None),
+        ("Parcours et sessions", "spa", "/formations", None),
+        ("Ancienne interface", "legacy", "formations_index", None),
     ]),
     ("finances", "Finances", "wallet", "finances.view", None, [
         ("Dons", "legacy", "donation-list", None),
+    ]),
+    ("rapports", "Rapports", "bar-chart", "rapports.view", None, [
+        ("Activité par assemblée", "spa", "/rapports", None),
     ]),
     ("parametres", "Paramètres", "settings", "parametres.view", None, [
         ("Rôles", "spa", "/parametres/roles", None),

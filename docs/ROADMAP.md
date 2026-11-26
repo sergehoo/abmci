@@ -6,7 +6,7 @@ Référence : `docs/CAHIER_DES_CHARGES_V2.md` (§18). Chaque lot est testé puis
 |---|---|---|---|
 | 00 | Sécurité, continuité, staging, compatibilité API | P0 | **Partiel** — P0/P1 en production, tests sous Django 4.2, API v2 versionnée ; reste : staging, rotation des secrets, Django 5.2 LTS |
 | 01 | Fondations React PWA, design, auth, RBAC, navigation | P0 | **Livré (branche `v2/lot00-01-console`, non déployé)** |
-| 02 | Migration administration : fidèles, assemblées, événements, formations, Eden, prières, rapports | P0 | **Vague 1 livrée** (fidèles, assemblées, paramètres) — vague 2 : événements, formations, Eden, prières, rapports |
+| 02 | Migration administration : fidèles, assemblées, événements, formations, Eden, prières, rapports | P0 | **Livré (vagues 1 et 2, non déployé)** — reste : parité validée par les utilisateurs, modules de formation, dons |
 | 03 | Flutter : design, navigation, sessions, push, parcours existants | P0 | Avancé (1.1.0+19 prête) — reste flags distants, biométrie, liens profonds |
 | 04 | Alliance ID, réseau social, groupes, messagerie, stories | P1 | À faire |
 | 05 | Portail communautaire web | P1 | À faire |
@@ -16,15 +16,16 @@ Référence : `docs/CAHIER_DES_CHARGES_V2.md` (§18). Chaque lot est testé puis
 | 09 | IA spirituelle, prédications, traduction, copilote | P2 | À faire |
 | 10 | Recette, sécurité, stores, supervision, publication | P0 | À faire |
 
-## Prochaines étapes : fin du lot 00 + lot 02 (vague 2)
+## Prochaines étapes : fin du lot 00, recette du lot 02, lot 03
 
 1. **Staging** : sous-domaine, base copie anonymisée, déploiement de la branche v2, validation PWA sous Chrome.
 2. **Django 5.2 LTS** sur staging (4.2 n'est plus maintenue), suite de tests + contrats mobiles.
 3. ~~Paramètres, Fidèles, Assemblées en React~~ (vague 1 livrée) — retirer l'entrée « ancienne interface » des
    fidèles après validation de la parité par les utilisateurs (et passer l'ancienne suppression en corbeille).
-4. **Événements** : calendrier, création / récurrence, inscriptions, présences et QR (réutiliser l'API de scan).
-5. **Formations, Eden, prières** (modération), **rapports** (exports périodiques).
-6. Recherche globale serveur (ADM-12), MFA des administrateurs, régions / districts après validation.
+4. ~~Événements, formations, Eden, prières, rapports~~ (vague 2 livrée) — compléter : modules de formation,
+   finances (dons) en React, retrait progressif des entrées « ancienne interface » après validation.
+5. **Recette utilisateurs** sur staging (opérateurs réels, rôles attribués) avant d'ouvrir la console en production.
+6. Recherche globale serveur (ADM-12), MFA des administrateurs, notifications temps réel, régions / districts.
 
 ## Règles de migration (expand & contract)
 

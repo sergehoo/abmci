@@ -1,10 +1,10 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Loader2, Save, X } from "lucide-react";
+import { ArrowLeft, Loader2, Save } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm, type UseFormRegister } from "react-hook-form";
 import { Link, useNavigate, useParams } from "react-router";
-import type { Page } from "@/components/data/DataTable";
+import { FidelePicker } from "@/components/data/FidelePicker";
 import { Button } from "@/components/ui/button";
 import { Field, Textarea } from "@/components/ui/field";
 import { Card, CardHeader, CardTitle, Input, Select, Skeleton } from "@/components/ui/primitives";
@@ -13,7 +13,7 @@ import { useToast } from "@/components/ui/toast";
 import { useSession } from "@/features/auth/session";
 import { api, ApiError } from "@/lib/api";
 import { useReferentiels } from "@/lib/queries";
-import type { FideleFiche, FideleLigne, Ref } from "@/lib/types";
+import type { FideleFiche, Ref } from "@/lib/types";
 import { z } from "@/lib/zod";
 
 const optionnel = z.string().trim().optional();
@@ -69,56 +69,6 @@ function depuisFiche(f: FideleFiche): Valeurs {
     profession: s(f.profession), entreprise: s(f.entreprise), membre: s(f.membre ?? 0), type_membre: s(f.type_membre?.id),
     departement: s(f.departement?.id), fonction: s(f.fonction?.id),
   };
-}
-
-/** Choix d'un fidèle du périmètre (lien familial) par recherche serveur. */
-function FidelePicker({ label, value, onChange, exclure }: { label: string; value: Ref | null; onChange: (r: Ref | null) => void; exclure?: number }) {
-  const [q, setQ] = useState("");
-  const [debounced, setDebounced] = useState("");
-  useEffect(() => {
-    const t = setTimeout(() => setDebounced(q.trim()), 300);
-    return () => clearTimeout(t);
-  }, [q]);
-  const res = useQuery({
-    queryKey: ["fideles-picker", debounced],
-    queryFn: () => api<Page<FideleLigne>>(`/console/fideles/?q=${encodeURIComponent(debounced)}&page_size=8`),
-    enabled: debounced.length >= 2,
-  });
-  if (value) {
-    return (
-      <div className="space-y-1.5">
-        <span className="text-sm font-medium">{label}</span>
-        <div className="flex h-10 items-center justify-between rounded-lg border border-border px-3 text-sm">
-          {value.name}
-          <button type="button" aria-label={`Retirer ${label.toLowerCase()}`} onClick={() => onChange(null)} className="text-subtle hover:text-foreground">
-            <X className="size-4" />
-          </button>
-        </div>
-      </div>
-    );
-  }
-  return (
-    <Field label={label} hint="Tapez au moins 2 lettres">
-      {(p) => (
-        <div className="relative">
-          <Input {...p} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher un fidèle…" autoComplete="off" />
-          {debounced.length >= 2 && res.data && (
-            <ul className="absolute z-10 mt-1 max-h-56 w-full overflow-y-auto rounded-lg border border-border bg-surface p-1 shadow-lg">
-              {res.data.results.filter((f) => f.id !== exclure).length === 0 && <li className="px-3 py-2 text-sm text-muted">Aucun résultat</li>}
-              {res.data.results.filter((f) => f.id !== exclure).map((f) => (
-                <li key={f.id}>
-                  <button type="button" className="w-full rounded-md px-3 py-1.5 text-left text-sm hover:bg-surface-muted"
-                    onClick={() => { onChange({ id: f.id, name: f.nom }); setQ(""); }}>
-                    {f.nom} <span className="text-xs text-subtle">{f.eglise?.name}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      )}
-    </Field>
-  );
 }
 
 function Choix({ name, label, options, register, error, vide = "—" }: {

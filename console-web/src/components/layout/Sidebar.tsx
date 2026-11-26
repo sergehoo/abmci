@@ -14,7 +14,7 @@ function EntryLink({ item, onNavigate }: { item: NavItem; onNavigate?: () => voi
     return (
       <NavLink
         to={item.href}
-        end={item.href === "/" || item.href.endsWith("/nouveau") || item.href.endsWith("/corbeille")}
+        end={item.href === "/" || item.href.endsWith("/nouveau") || item.href.endsWith("/corbeille") || item.href === "/evenements"}
         onClick={onNavigate}
         className={({ isActive }) => cn(itemClass, isActive && "bg-accent font-medium text-primary")}
       >

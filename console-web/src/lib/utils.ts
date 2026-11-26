@@ -50,3 +50,19 @@ export function formatDate(value: string | null | undefined) {
   const d = /^\d{4}-\d{2}-\d{2}$/.test(value) ? new Date(`${value}T00:00:00`) : new Date(value);
   return Number.isNaN(d.getTime()) ? value : dateSeule.format(d);
 }
+
+/** ISO → valeur d'un <input type="datetime-local"> (heure locale). */
+export function versSaisieLocale(iso: string | null | undefined) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
+/** Valeur d'un <input type="datetime-local"> → ISO (fuseau du navigateur). */
+export function depuisSaisieLocale(v: string) {
+  return v ? new Date(v).toISOString() : null;
+}
+
+const heure = new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit" });
+export const formatHeure = (iso: string) => heure.format(new Date(iso));

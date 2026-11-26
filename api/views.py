@@ -418,11 +418,14 @@ class PrayerRequestViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         # Chargement optimal des relations
-        qs = PrayerRequest.objects.select_related('user', 'category') \
+        user = self.request.user
+        # Contenus masqués par la modération : visibles de leur seul auteur
+        visibles = models.Q(masque=False) | models.Q(user=user)
+        qs = PrayerRequest.objects.filter(visibles).select_related('user', 'category') \
             .prefetch_related(
             'likes',
             Prefetch('comments',
-                     queryset=PrayerComment.objects.select_related('user')
+                     queryset=PrayerComment.objects.filter(visibles).select_related('user')
                      .only('id', 'content', 'created_at', 'user_id', 'prayer_id')
                      )
         )
@@ -451,6 +454,7 @@ class PrayerRequestViewSet(viewsets.ModelViewSet):
         if request.method == 'GET':
             qs = (PrayerComment.objects
                   .filter(prayer_id=prayer.id)
+                  .filter(models.Q(masque=False) | models.Q(user=request.user))
                   .select_related('user')
                   .order_by('created_at'))
             data = PrayerCommentSerializer(qs, many=True).data

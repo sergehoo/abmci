@@ -21,6 +21,6 @@ export function RequireSession() {
       </div>
     );
   }
-  if (!session.data) return <Navigate to="/connexion" replace state={{ from: location.pathname }} />;
+  if (!session.data) return <Navigate to="/connexion" replace state={{ from: location.pathname + location.search }} />;
   return <Outlet />;
 }
