@@ -10,7 +10,8 @@ export type EvenementResume = {
   type: string | null;
   banniere: string | null;
 };
-export type Evenement = EvenementResume & { description: string };
+export type SequenceProgramme = { id: number; debut: string; fin: string | null; titre: string; intervenant: string; fonction: string; description: string; lieu: string };
+export type Evenement = EvenementResume & { description: string; programme?: SequenceProgramme[] };
 
 export type Verset = { texte: string; reference: string; date: string } | null;
 
@@ -89,7 +90,17 @@ export type Accueil = {
 
 export type Paginated<T> = { count: number; page: number; pages: number; results: T[] };
 
-export type Espaces = { fil: boolean; prieres: boolean; messagerie: boolean; dons: boolean; entraide: boolean; rendez_vous?: boolean };
+export type Espaces = {
+  fil: boolean;
+  prieres: boolean;
+  messagerie: boolean;
+  dons: boolean;
+  entraide: boolean;
+  rendez_vous?: boolean;
+  parcours?: boolean;
+  journal?: boolean;
+  salons_priere?: boolean;
+};
 
 export type Membre = {
   id: number;
@@ -274,3 +285,39 @@ export type EntraideData = {
   assemblee: string;
   demandes: DemandeAide[];
 };
+
+// ---- Lot 06, vague 2 ----------------------------------------------------------------------------------
+export type Lecture = { livre: string; debut: number; fin: number };
+export type JourLecture = { numero: number; libelle: string; lectures: Lecture[]; meditation: string; lu?: boolean };
+export type Suivi = {
+  debut: string;
+  heure_rappel: string | null;
+  total: number;
+  lus: number;
+  termine: boolean;
+  jour_calendrier: number;
+  prochain_a_lire: number | null;
+  retard: number;
+  du_jour: JourLecture | null;
+  jours_lus: number[];
+};
+export type PlanResume = { slug: string; titre: string; description: string; version: string; jours: number | null; eglise: string | null; inscrit: boolean };
+export type PlanDetail = PlanResume & { programme: JourLecture[]; suivi: Suivi | null };
+export type MonPlan = Suivi & { plan: { slug: string; titre: string; version: string } };
+export type NoteJournal = { id: number; titre: string; texte: string; references: string; favori: boolean; created_at: string; updated_at: string };
+export type Salon = {
+  id: number;
+  titre: string;
+  sujets: string;
+  debut: string;
+  fin: string;
+  eglise: string | null;
+  visibilite: string;
+  moderateurs: string[];
+  inscrits: number | null;
+  inscrit: boolean;
+  en_cours: boolean;
+  lien: string | null;
+  ouverture: string;
+};
+export type Attestation = { code: string; titre: string; debut: string; eglise: string | null };

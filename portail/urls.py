@@ -5,6 +5,8 @@ from communaute import api as social
 from console.views import CsrfView
 from messagerie import api as messagerie
 from pastorale import api as rendez_vous
+from spiritualite import api as spirituel
+from event import api_v2 as evenements_v2
 
 from . import dons, espace, prieres, public, solidarite
 from .membre import TicketMessagerieView, pour_le_web as web
@@ -71,4 +73,21 @@ urlpatterns = [
     path("portail/rendez-vous/creneaux/", web(rendez_vous.CreneauxView).as_view(), name="rdv-creneaux"),
     path("portail/rendez-vous/", web(rendez_vous.MesRendezVousView).as_view(), name="rdv"),
     path("portail/rendez-vous/<int:pk>/annuler/", web(rendez_vous.AnnulerView).as_view(), name="rdv-annuler"),
+    # Lot 06, vague 2 : vie spirituelle et attestations (vues de l'application en version session)
+    path("portail/parcours/", web(spirituel.MonParcoursView).as_view(), name="parcours"),
+    path("portail/parcours/plans/", web(spirituel.PlansView).as_view(), name="parcours-plans"),
+    path("portail/parcours/plans/<slug:slug>/", web(spirituel.PlanView).as_view(), name="parcours-plan"),
+    path("portail/parcours/plans/<slug:slug>/inscription/", web(spirituel.InscriptionPlanView).as_view(),
+         name="parcours-inscription"),
+    path("portail/parcours/plans/<slug:slug>/jours/<int:numero>/lu/", web(spirituel.JourLuView).as_view(),
+         name="parcours-jour-lu"),
+    path("portail/journal/", web(spirituel.JournalView).as_view(), name="journal"),
+    path("portail/journal/export/", web(spirituel.ExportJournalView).as_view(), name="journal-export"),
+    path("portail/journal/<int:pk>/", web(spirituel.NoteView).as_view(), name="journal-note"),
+    path("portail/salons-priere/", web(spirituel.SalonsView).as_view(), name="salons"),
+    path("portail/salons-priere/<int:pk>/inscription/", web(spirituel.InscriptionSalonView).as_view(),
+         name="salon-inscription"),
+    path("portail/attestations/", web(evenements_v2.MesAttestationsView).as_view(), name="attestations"),
+    path("portail/evenements/<str:code>/attestation/", web(evenements_v2.AttestationView).as_view(),
+         name="attestation"),
 ]

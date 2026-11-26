@@ -5,7 +5,7 @@ import { Partage } from "@/components/Partage";
 import { Button } from "@/components/ui/button";
 import { usePublic, useTitre } from "@/lib/queries";
 import type { Evenement } from "@/lib/types";
-import { formatPlage } from "@/lib/utils";
+import { formatHeure, formatPlage } from "@/lib/utils";
 
 export default function EvenementPage() {
   const { code = "" } = useParams();
@@ -53,6 +53,25 @@ export default function EvenementPage() {
             </Button>
           </div>
           {e.description && <p className="whitespace-pre-line leading-relaxed text-foreground">{e.description}</p>}
+          {e.programme && e.programme.length > 0 && (
+            <section aria-label="Programme" className="space-y-3">
+              <h2 className="text-xl font-bold text-foreground">Programme</h2>
+              <ol className="divide-y divide-border rounded-(--radius-card) border border-border bg-surface">
+                {e.programme.map((i) => (
+                  <li key={i.id} className="flex gap-4 px-4 py-3 text-sm">
+                    <span className="w-14 shrink-0 font-semibold tabular-nums text-primary">{formatHeure(i.debut)}</span>
+                    <span className="min-w-0">
+                      <span className="block font-medium text-foreground">{i.titre}</span>
+                      {(i.intervenant || i.lieu) && (
+                        <span className="block text-muted">{[i.intervenant && `${i.intervenant}${i.fonction ? `, ${i.fonction}` : ""}`, i.lieu].filter(Boolean).join(" · ")}</span>
+                      )}
+                      {i.description && <span className="block text-subtle">{i.description}</span>}
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            </section>
+          )}
           <section aria-label="Partager l'événement" className="rounded-(--radius-card) border border-border bg-surface p-5">
             <h2 className="mb-3 font-semibold text-foreground">Venez nombreux : faites passer le mot</h2>
             <Partage titre={e.titre} chemin={`/evenements/${e.code}`} evenement={e.code} />

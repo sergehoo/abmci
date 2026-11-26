@@ -323,6 +323,44 @@ portail — 20 Vitest ; Flutter — 35 tests. Recette locale : import YouTube r�
 **Vague 2 prévue** : parcours spirituel (plans de lecture, rappels — INN-07), journal spirituel privé (INN-11),
 événements intelligents (programme, intervenants, attestations — INN-14), salons de prière programmés (INN-12).
 
+### Lot 06 — vague 2 (non déployée) : parcours spirituel, journal privé, salons de prière, événements intelligents
+
+**Parcours spirituel** (INN-07, app `spiritualite`, flag `parcours`) : plans de lecture **générés à partir des
+livres et chapitres de la Bible enregistrée** (aucun contenu inventé), méditation quotidienne facultative rédigée
+par l'équipe (Médiathèque → Plans de lecture, portée nationale ou par assemblée) ; le membre s'inscrit, lit le
+jour (lien direct vers le lecteur Bible de l'application ou du portail), marque ses lectures, voit son retard ;
+rappel quotidien à l'heure choisie, une fois par jour, seulement si la lecture n'est pas faite. **Suivi privé** : la
+console ne voit que le nombre d'inscrits ; se désinscrire efface la progression.
+
+**Journal spirituel** (INN-11, flag `journal`) : notes, références bibliques, favoris, recherche, export personnel
+(texte ou JSON). **Strictement privé** : aucune vue console, aucune administration Django, aucun historique ;
+chaque requête est limitée à son auteur (testé).
+
+**Salons de prière** (INN-12, flag `salons_priere`) : rencontres d'intercession programmées (avec répétition
+hebdomadaire), sujets d'intercession, modérateurs, ouverture à la communauté ou à l'assemblée, inscription
+« Je participe » et rappel 20 min avant ; le **lien du salon audio** (Jitsi, Meet, Zoom… https uniquement) n'est
+communiqué qu'aux inscrits, 15 min avant le début. Gestion : Événements → Salons de prière (`evenements.*`).
+
+**Événements intelligents** (INN-14) : programme (séquences, intervenants, fonctions, salles) saisi dans la fiche
+événement de la console et affiché sur le portail et dans l'application ; **attestation de présence PDF** (présence
+enregistrée, événement terminé) téléchargeable par le participant (application, portail) et par l'équipe
+(console), avec code signé et QR menant à la page publique de vérification `/attestations/<code>` (non indexée ;
+invalide si la présence est retirée ou le code altéré).
+
+**Application 1.7.0+25** : Parcours, Journal, Salons de prière (menu de l'accueil selon les flags), programme et
+« Mon attestation de présence » sur la fiche événement, notifications PARCOURS et SALON_PRIERE. Correctif : les
+rechargements d'écran de la 1.6.0 (rendez-vous, médiathèque) appelaient `setState` avec une `Future`
+(assertion en mode debug) — corrigé partout. Installée sur le Samsung.
+
+**Migrations** (additives) : `spiritualite.0001-0002` (flags `parcours`, `journal`, `salons_priere` désactivés),
+`event.0005_programmeitem`.
+
+**Tests** : Django 4.2 — 204 tests OK (dont 13 vie spirituelle / événements) ; console — 22 Vitest ; portail —
+24 Vitest ; Flutter — 39 tests. Rendu de l'attestation PDF vérifié visuellement.
+
+**Non couvert** : billetterie payante (lot 07 avec les finances), salons audio intégrés (WebRTC) — le salon reste
+un service externe choisi par l'équipe.
+
 ## 6. Déploiement de la console (quand validé)
 
 Le code est monté dans le conteneur (`.:/app`) : la build doit exister sur l'hôte.
@@ -341,8 +379,9 @@ Puis rédiger les pages, publier des événements, renseigner la chaîne YouTube
 portail) et activer le flag `portail` (Paramètres → Fonctionnalités). La vague 2 modifie le consommateur
 WebSocket de la messagerie (ticket du portail) : redémarrer les workers web.
 
-Lot 06 : `python manage.py migrate fidele pastorale mediatheque`, redémarrer **Celery beat** (rappels des
-rendez-vous), publier les créneaux et les contenus, puis activer les flags `rendez_vous` et `mediatheque`.
+Lot 06 : `python manage.py migrate fidele pastorale mediatheque spiritualite event`, redémarrer **Celery beat**
+(rappels des rendez-vous, des lectures et des salons), publier créneaux, contenus et plans, puis activer les
+flags `rendez_vous`, `mediatheque`, `parcours`, `journal` et `salons_priere`.
 
 ## 7. Matrice des 30 innovations
 
@@ -356,14 +395,14 @@ Légende : **Existant** (en production) · **Partiel** (base présente, à compl
 | INN-04 | Stories | Existant (non activé) | Stories 24 h, audience, vues, réactions (lot 04 v2) | Oui (API + Flutter) |
 | INN-05 | Assistant spirituel | À développer | Bible hors ligne (sources) | — |
 | INN-06 | Prédications intelligentes | À développer | — | — |
-| INN-07 | Parcours spirituel | Partiel | Verset du jour par assemblée, lecteur Bible | Oui (verset du jour) |
+| INN-07 | Parcours spirituel | Existant (non activé) | Plans de lecture générés depuis la Bible, méditations, rappel quotidien, suivi privé (lot 06 v2) ; verset du jour, lecteur Bible | Oui (API + console + portail + Flutter) |
 | INN-08 | Traduction | À développer | — | — |
 | INN-09 | Mur de prières | Partiel | Demandes publiques / anonymes, « Je prie pour toi », commentaires, audio, modération réversible (lot 02), mur web (lot 05 v2), témoignages d'exaucement (lot 06) ; reste : demandes privées réservées aux pasteurs | Oui (API + appareil + Vitest + Flutter) |
 | INN-10 | Rendez-vous pastoral | Existant (non activé) | Disponibilités, réservation, demande libre, confirmation, rappels, annulation, sur place / téléphone / visio, confidentialité tracée (lot 06) | Oui (API + console + portail + Flutter) |
-| INN-11 | Journal spirituel | À développer | — | — |
-| INN-12 | Salons de prière | À développer | — | — |
+| INN-11 | Journal spirituel | Existant (non activé) | Notes privées, références, favoris, recherche, export texte / JSON (lot 06 v2) | Oui (API + portail + Flutter) |
+| INN-12 | Salons de prière | Partiel | Programmation, sujets, modérateurs, inscriptions, rappels, lien audio externe réservé aux inscrits (lot 06 v2) ; reste : audio intégré | Oui (API + console + portail + Flutter) |
 | INN-13 | Église en ligne | Partiel | Hub YouTube, prédications du portail (lot 05 v2), médiathèque éditorialisée avec références bibliques et podcasts (lot 06) ; reste : commentaires des replays | Oui (flux réel + tests) |
-| INN-14 | Événements intelligents | Partiel | Événements, récurrence, QR de présence, inscriptions et présences, calendrier (console lot 02) | Oui (API + appareil + console) |
+| INN-14 | Événements intelligents | Partiel | Événements, récurrence, QR de présence, inscriptions et présences (lot 02), programme et intervenants, attestations PDF vérifiables (lot 06 v2) ; reste : billetterie | Oui (API + console + portail + Flutter) |
 | INN-15 | Cartographie | Partiel | Assemblées géolocalisées (PostGIS), carte OpenStreetMap publique et « près de moi » (lot 05) | Oui (API portail) |
 | INN-16 | Alliance ID | Existant (non déployé) | Numéro permanent, carte à QR signé révocable, rattachements, doublons (lot 04) | Oui (API + console + Flutter) |
 | INN-17 | Alliance Solidarité | Partiel | Signalements d'assistance (affectation, statut, échéance), demande d'aide depuis le portail (lot 05 v2) | Oui (back-office + API portail) |

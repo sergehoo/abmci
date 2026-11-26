@@ -62,7 +62,9 @@ def evenement_public(request, e, detail=False):
         "banniere": absolu(request, e.banner),
     }
     if detail:
+        from event.api_v2 import programme
         data["description"] = e.description
+        data["programme"] = programme(e)
     return data
 
 

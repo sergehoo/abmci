@@ -46,10 +46,12 @@ MODULES = [
     ("evenements", "Événements", "calendar-days", "evenements.view", None, [
         ("Agenda", "spa", "/evenements", None),
         ("Nouvel événement", "spa", "/evenements/nouveau", "evenements.create"),
+        ("Salons de prière", "spa", "/evenements/salons", None),
         ("Ancienne interface", "legacy", "event-calend", None),
     ]),
     ("mediatheque", "Médiathèque", "library", "mediatheque.view", None, [
         ("Contenus", "spa", "/mediatheque", None),
+        ("Plans de lecture", "spa", "/mediatheque/plans", None),
     ]),
     ("formation", "Formation", "graduation-cap", "formation.view", None, [
         ("Parcours et sessions", "spa", "/formations", None),

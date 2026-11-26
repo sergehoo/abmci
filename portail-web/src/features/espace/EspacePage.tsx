@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Eye, MessageCircle, Share2, UserPlus, XCircle } from "lucide-react";
+import { Award, Eye, MessageCircle, Share2, UserPlus, XCircle } from "lucide-react";
 import QRCode from "qrcode";
 import { useEffect, useState } from "react";
 import { LiensApplication } from "@/app/Layout";
@@ -11,7 +11,7 @@ import { useToast } from "@/components/ui/toast";
 import { api, ensureCsrf } from "@/lib/api";
 import { lienWhatsApp, partager } from "@/lib/partage";
 import { useTitre } from "@/lib/queries";
-import type { Carte, MonInvitation } from "@/lib/types";
+import type { Attestation, Carte, MonInvitation } from "@/lib/types";
 import { formatDate } from "@/lib/utils";
 
 function QrCarte({ contenu }: { contenu: string }) {
@@ -170,6 +170,31 @@ function Invitations() {
   );
 }
 
+function MesAttestations() {
+  const q = useQuery({ queryKey: ["attestations"], queryFn: () => api<Attestation[]>("/portail/attestations/") });
+  if (!q.data?.length) return null;
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Mes attestations de présence</CardTitle>
+      </CardHeader>
+      <ul className="divide-y divide-border px-5 pb-3">
+        {q.data.map((a) => (
+          <li key={a.code} className="flex flex-wrap items-center gap-3 py-3 text-sm">
+            <span className="min-w-0 flex-1">
+              <span className="block font-medium text-foreground">{a.titre}</span>
+              <span className="block text-xs text-subtle">{formatDate(a.debut)}{a.eglise ? ` · ${a.eglise}` : ""}</span>
+            </span>
+            <Button variant="outline" size="sm" asChild>
+              <a href={`/api/v2/portail/evenements/${encodeURIComponent(a.code)}/attestation/`} download><Award /> PDF</a>
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}
+
 export default function EspacePage() {
   useTitre("Mon espace");
   return (
@@ -178,6 +203,7 @@ export default function EspacePage() {
         <CarteAlliance />
         <Invitations />
       </div>
+      <MesAttestations />
       <Card className="p-5">
         <LiensApplication titre="Stories, appels et notifications : dans l'application Alliance Connect" />
       </Card>

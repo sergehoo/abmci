@@ -476,3 +476,35 @@ export type MediasPage = {
   series: { id: number; titre: string }[];
   droits: { national: boolean; create: boolean };
 };
+
+// ---- Lot 06, vague 2 ----------------------------------------------------------------------------------
+export type ProgrammeItem = { id: number; debut: string; fin: string | null; titre: string; intervenant: string; fonction: string; description: string; lieu: string };
+export type JourPlan = { numero: number; libelle: string; lectures: { livre: string; debut: number; fin: number }[]; meditation: string };
+export type PlanLecture = {
+  id: number;
+  slug: string;
+  titre: string;
+  description: string;
+  version: string;
+  publie: boolean;
+  eglise: Ref | null;
+  jours: number | null;
+  inscrits: number | null;
+  droits: { update: boolean; delete: boolean };
+  programme?: JourPlan[];
+};
+export type SalonPriere = {
+  id: number;
+  serie: string;
+  titre: string;
+  sujets: string;
+  debut: string;
+  duree_minutes: number;
+  lien_audio: string;
+  visibilite: "tous" | "assemblee";
+  eglise: Ref | null;
+  annule: boolean;
+  moderateurs: { id: number; nom: string }[];
+  inscrits: number | null;
+  droits: { update: boolean; delete: boolean };
+};

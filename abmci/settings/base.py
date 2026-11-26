@@ -97,6 +97,7 @@ INSTALLED_APPS = [
     'portail',
     'pastorale',
     'mediatheque',
+    'spiritualite',
 ]
 
 MIDDLEWARE = [
@@ -310,6 +311,11 @@ CELERY_BEAT_SCHEDULE = {
     # Rappels des rendez-vous pastoraux confirmés (veille et heure précédente)
     "rappels-rendez-vous-pastoraux": {
         "task": "pastorale.tasks.envoyer_rappels",
+        "schedule": crontab(minute="*/15"),
+    },
+    # Rappels du parcours spirituel (lecture du jour, à l'heure choisie) et des salons de prière
+    "rappels-vie-spirituelle": {
+        "task": "spiritualite.tasks.envoyer_rappels",
         "schedule": crontab(minute="*/15"),
     },
     "purger-stories-expirees": {

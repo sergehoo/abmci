@@ -277,3 +277,71 @@ class TypesEvenementView(ConsoleAPIView):
     def get(self, request):
         return Response({"types": [_ref(t) for t in TypeEvent.objects.order_by("name")],
                          "regles": [{"id": k, "name": v} for k, v in REGLES.items()]})
+
+
+# ---- Lot 06 : programme et attestations ------------------------------------------------------------------
+class ProgrammeSerializer(serializers.Serializer):
+    debut = serializers.DateTimeField()
+    fin = serializers.DateTimeField(required=False, allow_null=True)
+    titre = serializers.CharField(max_length=200)
+    intervenant = serializers.CharField(max_length=120, required=False, allow_blank=True, default="")
+    fonction = serializers.CharField(max_length=120, required=False, allow_blank=True, default="")
+    description = serializers.CharField(required=False, allow_blank=True, default="")
+    lieu = serializers.CharField(max_length=120, required=False, allow_blank=True, default="")
+
+    def validate(self, data):
+        if data.get("fin") and data["fin"] < data["debut"]:
+            raise serializers.ValidationError({"fin": "La fin doit suivre le début."})
+        return data
+
+
+class ProgrammeConsoleView(EvenementBase):
+    def get(self, request, pk):
+        from event.api_v2 import programme
+        return Response(programme(self.objet(pk)))
+
+    def post(self, request, pk):
+        evenement = self.objet(pk)
+        self.exiger("update", evenement.eglise_id)
+        ser = ProgrammeSerializer(data=request.data)
+        ser.is_valid(raise_exception=True)
+        from event.models import ProgrammeItem
+        ProgrammeItem.objects.create(evenement=evenement, **ser.validated_data)
+        tracer(request, "programme_evenement", evenement)
+        from event.api_v2 import programme
+        return Response(programme(evenement), status=status.HTTP_201_CREATED)
+
+
+class ProgrammeItemConsoleView(EvenementBase):
+    def patch(self, request, pk, item):
+        evenement = self.objet(pk)
+        self.exiger("update", evenement.eglise_id)
+        from event.models import ProgrammeItem
+        obj = get_object_or_404(ProgrammeItem, pk=item, evenement=evenement)
+        ser = ProgrammeSerializer(data={**{f: getattr(obj, f) for f in ProgrammeSerializer().fields}, **request.data})
+        ser.is_valid(raise_exception=True)
+        for k, v in ser.validated_data.items():
+            setattr(obj, k, v)
+        obj.save()
+        from event.api_v2 import programme
+        return Response(programme(evenement))
+
+    def delete(self, request, pk, item):
+        evenement = self.objet(pk)
+        self.exiger("update", evenement.eglise_id)
+        from event.models import ProgrammeItem
+        get_object_or_404(ProgrammeItem, pk=item, evenement=evenement).delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class AttestationConsoleView(EvenementBase):
+    def get(self, request, pk, participation):
+        from event.attestations import attestation_pdf, attestation_valide
+        evenement = self.objet(pk)
+        p = get_object_or_404(ParticipationEvenement.objects.select_related("fidele__user", "evenement__eglise"),
+                              pk=participation, evenement=evenement)
+        if not attestation_valide(p):
+            return Response({"detail": "Attestation disponible après l'événement, pour une présence enregistrée."},
+                            status=400)
+        tracer(request, "attestation_presence", evenement, participation=p.pk)
+        return attestation_pdf(request, p)

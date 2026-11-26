@@ -8,7 +8,7 @@ from messagerie import api as messagerie
 
 from . import communaute as moderation
 from . import (evenements, fideles, formations, mediatheque, mobile, organisation, parametres, pastorale, portail,
-               rapports, rendez_vous, views)
+               rapports, rendez_vous, spiritualite, views)
 
 app_name = "console"
 
@@ -135,4 +135,15 @@ urlpatterns = [
     path("console/mediatheque/series/", mediatheque.SeriesView.as_view(), name="series"),
     path("console/mediatheque/import-youtube/", mediatheque.ImportYoutubeView.as_view(), name="import-youtube"),
     path("console/mediatheque/<int:pk>/", mediatheque.MediaView.as_view(), name="media"),
+    path("console/evenements/<int:pk>/programme/", evenements.ProgrammeConsoleView.as_view(), name="programme"),
+    path("console/evenements/<int:pk>/programme/<int:item>/", evenements.ProgrammeItemConsoleView.as_view(),
+         name="programme-item"),
+    path("console/evenements/<int:pk>/participants/<int:participation>/attestation/",
+         evenements.AttestationConsoleView.as_view(), name="attestation"),
+    path("console/spiritualite/plans/", spiritualite.PlansView.as_view(), name="plans"),
+    path("console/spiritualite/plans/<int:pk>/", spiritualite.PlanView.as_view(), name="plan"),
+    path("console/spiritualite/plans/<int:pk>/jours/<int:numero>/", spiritualite.JourView.as_view(), name="plan-jour"),
+    path("console/spiritualite/bible/", spiritualite.BibleLivresView.as_view(), name="bible-livres"),
+    path("console/spiritualite/salons/", spiritualite.SalonsView.as_view(), name="salons"),
+    path("console/spiritualite/salons/<int:pk>/", spiritualite.SalonView.as_view(), name="salon"),
 ]

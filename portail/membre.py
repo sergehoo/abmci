@@ -56,6 +56,9 @@ def espaces(user):
         "dons": True,  # déjà en production dans l'application
         "entraide": bool(fidele and fidele.eglise_id),  # signalement rattaché à l'assemblée
         "rendez_vous": bool(flags.get("rendez_vous") and fidele and fidele.eglise_id),
+        "parcours": bool(flags.get("parcours")),
+        "journal": bool(flags.get("journal")),
+        "salons_priere": bool(flags.get("salons_priere")),
     }
 
 

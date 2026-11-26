@@ -260,6 +260,24 @@ class Evenement(models.Model):
         return invites
 
 
+class ProgrammeItem(models.Model):
+    """Programme d'un événement (INN-14) : séquences, intervenants, salles."""
+    evenement = models.ForeignKey(Evenement, on_delete=models.CASCADE, related_name="programme")
+    debut = models.DateTimeField()
+    fin = models.DateTimeField(null=True, blank=True)
+    titre = models.CharField(max_length=200)
+    intervenant = models.CharField(max_length=120, blank=True, default="")
+    fonction = models.CharField("fonction de l'intervenant", max_length=120, blank=True, default="")
+    description = models.TextField(blank=True, default="")
+    lieu = models.CharField("salle / lieu", max_length=120, blank=True, default="")
+
+    class Meta:
+        ordering = ["debut", "pk"]
+
+    def __str__(self):
+        return self.titre
+
+
 class ParticipationEvenement(models.Model):
     # from fidele.models import Fidele
     fidele = models.ForeignKey('fidele.Fidele', on_delete=models.CASCADE)
