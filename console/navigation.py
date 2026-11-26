@@ -61,7 +61,12 @@ MODULES = [
         ("Pages du portail", "spa", "/communication/pages", None),
         ("Paramètres du portail", "spa", "/communication/parametres", None),
     ]),
+    ("solidarite", "Solidarité", "hand-heart", "solidarite.view", None, [
+        ("Demandes d'aide", "spa", "/solidarite", None),
+        ("Bénévolat", "spa", "/solidarite/benevolat", None),
+    ]),
     ("finances", "Finances", "wallet", "finances.view", None, [
+        ("Campagnes", "spa", "/finances/campagnes", None),
         ("Dons", "legacy", "donation-list", None),
     ]),
     ("rapports", "Rapports", "bar-chart", "rapports.view", None, [

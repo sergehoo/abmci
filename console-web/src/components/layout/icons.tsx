@@ -4,6 +4,7 @@ import {
   CalendarDays,
   Circle,
   GraduationCap,
+  HandHeart,
   HeartHandshake,
   LayoutDashboard,
   Library,
@@ -28,6 +29,7 @@ const ICONS: Record<string, LucideIcon> = {
   wallet: Wallet,
   megaphone: Megaphone,
   library: Library,
+  "hand-heart": HandHeart,
   settings: Settings,
 };
 

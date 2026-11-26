@@ -47,7 +47,8 @@ export default defineConfig({
           {
             urlPattern: ({ url }) =>
               (url.pathname.startsWith("/api/v2/public/") && !url.pathname.includes("/invitations/")) ||
-              url.pathname.startsWith("/api/v2/mediatheque/"),
+              url.pathname.startsWith("/api/v2/mediatheque/") ||
+              (url.pathname.startsWith("/api/v2/campagnes/") && !url.pathname.endsWith("/don/")),
             handler: "NetworkFirst",
             options: {
               cacheName: "portail-public",

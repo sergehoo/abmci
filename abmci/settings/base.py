@@ -98,6 +98,9 @@ INSTALLED_APPS = [
     'pastorale',
     'mediatheque',
     'spiritualite',
+    'solidarite',
+    'financement',
+    'benevolat',
 ]
 
 MIDDLEWARE = [
@@ -317,6 +320,11 @@ CELERY_BEAT_SCHEDULE = {
     "rappels-vie-spirituelle": {
         "task": "spiritualite.tasks.envoyer_rappels",
         "schedule": crontab(minute="*/15"),
+    },
+    # Rappels des missions de bénévolat (veille)
+    "rappels-benevolat": {
+        "task": "benevolat.tasks.envoyer_rappels",
+        "schedule": crontab(minute=0),
     },
     "purger-stories-expirees": {
         "task": "communaute.tasks.purger_stories_expirees",

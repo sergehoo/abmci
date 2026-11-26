@@ -208,6 +208,25 @@ def meta_pour(request, chemin):
                                       " · ".join(x for x in [m.orateur, m.date.strftime("%d/%m/%Y") if m.date else ""] if x),
                                       m.references, m.description))
 
+    if tete == "campagnes":
+        from financement.api import avec_collecte, ouvert
+        from financement.models import Campagne
+        if not ouvert():
+            return _introuvable()
+        campagnes = avec_collecte(Campagne.objects.filter(publiee=True))
+        if len(morceaux) == 1:
+            return Meta("Soutenir un projet", "Campagnes de financement participatif de l'ABMCI : objectifs, progression, justificatifs.",
+                        corps=format_html("<h1>Campagnes</h1>{}", _liens(
+                            (f"/portail/campagnes/{c.slug}", c.titre, f" — {c.collecte or 0} / {c.objectif} {c.devise}")
+                            for c in campagnes.order_by("-debut")[:50])))
+        c = campagnes.filter(slug=morceaux[1]).first()
+        if not c or len(morceaux) > 2:
+            return _introuvable()
+        return Meta(c.titre, c.resume or _court(c.description),
+                    image=request.build_absolute_uri(c.image.url) if c.image else None, type_og="article",
+                    corps=format_html("<h1>{}</h1><p>{}</p><p>Collecté : {} / {} {}</p><p>{}</p>", c.titre, c.resume,
+                                      c.collecte or 0, c.objectif, c.devise, c.description))
+
     if tete == "predications" and len(morceaux) == 1:
         d = predications(ParametresPortail.courant(), limite=15)
         return Meta("Prédications", "Les dernières prédications et cultes de l'ABMCI en vidéo.",
@@ -341,6 +360,11 @@ def sitemap_xml(request):
     urls += [(f"{base}assemblees/{pk}", None) for pk in Eglise.objects.order_by("pk").values_list("pk", flat=True)]
     urls += [(f"{base}formations/{slug}", None) for slug in
              Formation.objects.filter(actif=True).values_list("slug", flat=True)]
+    from financement.api import ouvert as financement_ouvert
+    from financement.models import Campagne
+    if financement_ouvert():
+        urls.append((f"{base}campagnes", None))
+        urls += [(f"{base}campagnes/{slug}", None) for slug in Campagne.objects.filter(publiee=True).values_list("slug", flat=True)]
     from mediatheque.api import ouverte, publies
     if ouverte():
         urls.append((f"{base}mediatheque", None))

@@ -508,3 +508,84 @@ export type SalonPriere = {
   inscrits: number | null;
   droits: { update: boolean; delete: boolean };
 };
+
+// ---- Lot 07 -------------------------------------------------------------------------------------------
+export type DemandeAideLigne = {
+  id: number;
+  numero: string;
+  beneficiaire: { id: number; nom: string };
+  type: string;
+  type_label: string;
+  statut: "deposee" | "instruction" | "validee" | "refusee" | "attribuee" | "cloturee";
+  statut_label: string;
+  urgence: boolean;
+  eglise: Ref;
+  instructeur: string | null;
+  created_at: string;
+};
+export type DemandeAideDetail = DemandeAideLigne & {
+  situation: string;
+  personnes_foyer: number | null;
+  montant_demande: number | null;
+  avis: string;
+  aide_accordee: string;
+  montant_accorde: number | null;
+  message: string;
+  consentement_temoignage: boolean;
+  decide_par: string | null;
+  decide_le: string | null;
+  total_remis: number;
+  telephone: string;
+  etapes: { texte: string; auteur: string | null; date: string; visible: boolean }[];
+  attributions: { id: number; date: string; nature: string; montant: number | null; notes: string; remis_par: string | null }[];
+  droits: { update: boolean; manage: boolean };
+};
+export type StatsSolidarite = {
+  par_statut: Record<string, number>;
+  par_type: { type: string; n: number }[];
+  montant_accorde: number;
+  montant_remis: number;
+  remises: number;
+  foyers_aides: number;
+};
+export type CampagneConsole = {
+  id: number;
+  slug: string;
+  titre: string;
+  resume: string;
+  objectif: number;
+  devise: string;
+  debut: string;
+  fin: string | null;
+  publiee: boolean;
+  cloturee: boolean;
+  eglise: Ref | null;
+  collecte: number;
+  dons: number;
+  image: string | null;
+  droits: { update: boolean; delete: boolean; export: boolean };
+  description?: string;
+  justificatifs?: { id: number; titre: string; texte: string; montant_utilise: number | null; fichier: string | null; date: string }[];
+  par_mois?: { mois: string | null; total: number; dons: number }[];
+  en_attente?: number;
+};
+export type MissionConsole = {
+  id: number;
+  titre: string;
+  type: string;
+  type_label: string;
+  description: string;
+  competences: string;
+  lieu: string;
+  debut: string;
+  fin: string;
+  places: number;
+  engages: number;
+  publiee: boolean;
+  annulee: boolean;
+  responsable: string | null;
+  eglise: Ref | null;
+  derniere_mobilisation: string | null;
+  droits: { update: boolean; delete: boolean };
+  benevoles?: { id: number; nom: string; statut: string; statut_label: string; message: string; telephone: string; inscrit_le: string }[];
+};

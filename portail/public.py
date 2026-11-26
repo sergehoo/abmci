@@ -183,6 +183,7 @@ class AccueilView(PublicView):
             "application": {"android": p.url_android or None, "ios": p.url_ios or None},
             "predications": predications(reglages, limite=3)["videos"],
             "mediatheque": mediatheque_accueil(request),
+            "campagnes": campagnes_accueil(request),
             "contact": contact(reglages),
             "apercu": self.apercu,
         })
@@ -193,6 +194,15 @@ def mediatheque_accueil(request):
     if not ouverte():
         return None
     return [presenter(request, m) for m in publies().order_by("-date", "-created_at")[:3]]
+
+
+def campagnes_accueil(request):
+    from financement.api import active, avec_collecte, ouvert, presenter
+    from financement.models import Campagne
+    if not ouvert():
+        return None
+    return [presenter(request, c) for c in avec_collecte(Campagne.objects.filter(publiee=True, cloturee=False)
+                                                         .select_related("eglise")).order_by("-debut")[:6] if active(c)][:3]
 
 
 def contact(r):

@@ -115,3 +115,14 @@ class ConsolePermission(BasePermission):
         request.grants = grants
         required = getattr(view, "required_permission", None)
         return grants.has(required) if required else not grants.is_empty
+
+
+def utilisateurs_avec(permission, eglise_id):
+    """Utilisateurs actifs disposant de `permission` sur l'assemblée (attribution locale ou nationale)."""
+    from django.db.models import Q
+    ids = set()
+    for a in (RoleAssignment.objects.filter(is_active=True, user__is_active=True)
+              .filter(Q(eglise_id=eglise_id) | Q(eglise__isnull=True)).select_related("role")):
+        if permission in (a.role.permissions or []):  # permissions déjà développées (« module.action »)
+            ids.add(a.user_id)
+    return ids

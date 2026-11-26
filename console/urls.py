@@ -9,6 +9,9 @@ from messagerie import api as messagerie
 from . import communaute as moderation
 from . import (evenements, fideles, formations, mediatheque, mobile, organisation, parametres, pastorale, portail,
                rapports, rendez_vous, spiritualite, views)
+from . import benevolat as benevolat_console
+from . import financement as financement_console
+from . import solidarite as solidarite_console
 
 app_name = "console"
 
@@ -146,4 +149,19 @@ urlpatterns = [
     path("console/spiritualite/bible/", spiritualite.BibleLivresView.as_view(), name="bible-livres"),
     path("console/spiritualite/salons/", spiritualite.SalonsView.as_view(), name="salons"),
     path("console/spiritualite/salons/<int:pk>/", spiritualite.SalonView.as_view(), name="salon"),
+    # Lot 07 : solidarité, financement participatif, bénévolat
+    path("console/solidarite/demandes/", solidarite_console.DemandesView.as_view(), name="demandes-aide"),
+    path("console/solidarite/demandes/<int:pk>/", solidarite_console.DemandeView.as_view(), name="demande-aide"),
+    path("console/solidarite/statistiques/", solidarite_console.StatistiquesView.as_view(), name="solidarite-stats"),
+    path("console/financement/campagnes/", financement_console.CampagnesView.as_view(), name="campagnes"),
+    path("console/financement/campagnes/<int:pk>/", financement_console.CampagneView.as_view(), name="campagne"),
+    path("console/financement/campagnes/<int:pk>/justificatifs/", financement_console.JustificatifsView.as_view(),
+         name="justificatifs"),
+    path("console/financement/campagnes/<int:pk>/dons/", financement_console.DonsCampagneView.as_view(),
+         name="dons-campagne"),
+    path("console/benevolat/missions/", benevolat_console.MissionsView.as_view(), name="missions"),
+    path("console/benevolat/missions/<int:pk>/", benevolat_console.MissionView.as_view(), name="mission"),
+    path("console/benevolat/missions/<int:pk>/benevoles/<int:engagement>/", benevolat_console.EngagementConsoleView.as_view(),
+         name="engagement"),
+    path("console/benevolat/missions/<int:pk>/mobiliser/", benevolat_console.MobiliserView.as_view(), name="mobiliser"),
 ]

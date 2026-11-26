@@ -1067,6 +1067,9 @@ class Donation(models.Model):
     paid_at = models.DateTimeField(null=True, blank=True)
 
     meta = models.JSONField(default=dict, blank=True)  # optionnel
+    # Financement participatif (lot 07) : don rattaché à une campagne
+    campagne = models.ForeignKey("financement.Campagne", on_delete=models.SET_NULL, null=True, blank=True,
+                                 related_name="dons")
 
     def mark_success(self):
         if self.status != 'success':

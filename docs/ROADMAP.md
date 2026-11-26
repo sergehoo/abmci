@@ -11,7 +11,7 @@ Référence : `docs/CAHIER_DES_CHARGES_V2.md` (§18). Chaque lot est testé puis
 | 04 | Alliance ID, réseau social, groupes, messagerie, stories | P1 | **Livré (vagues 1 et 2, non déployé)** — fonctions sociales derrière flags désactivés ; recette sur staging |
 | 05 | Portail communautaire web | P1 | **Livré (vagues 1 et 2, branches `v2/lot05-portail` et `v2/lot05-vague2`, non déployé)** — portail public + SEO, prédications, espace membre complet (carte, invitations, fil, prières, messagerie, dons, entraide) ; app 1.5.0+23 (invitation) ; flag `portail` désactivé |
 | 06 | Spiritualité, pastorale, Bible, directs, événements, médiathèque | P1 | **Livré (vagues 1 et 2, branches `v2/lot06-pastorale-medias` et `v2/lot06-vague2`, non déployé)** — rendez-vous pastoral, médiathèque + podcast, témoignages, parcours et journal spirituels, salons de prière, programme et attestations ; app 1.7.0+25 ; flags désactivés |
-| 07 | Solidarité, emploi, business, bénévolat, financement | P2 | À faire |
+| 07 | Solidarité, emploi, business, bénévolat, financement | P2 | **Vague 1 livrée (branche `v2/lot07-solidarite`, non déployée)** — demandes d'aide, campagnes de financement, bénévolat ; app 1.8.0+26 ; flags désactivés. Vague 2 : emploi, business, billetterie |
 | 08 | Academy, Kids, quiz, mentorat | P2 | À faire |
 | 09 | IA spirituelle, prédications, traduction, copilote | P2 | À faire |
 | 10 | Recette, sécurité, stores, supervision, publication | P0 | À faire |

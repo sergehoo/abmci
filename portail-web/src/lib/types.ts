@@ -79,6 +79,7 @@ export type Accueil = {
   verset: Verset;
   predications: Video[];
   mediatheque: ContenuMedia[] | null;
+  campagnes?: Campagne[] | null;
   contact: Contact;
   evenements: EvenementResume[];
   formations: FormationResume[];
@@ -100,6 +101,8 @@ export type Espaces = {
   parcours?: boolean;
   journal?: boolean;
   salons_priere?: boolean;
+  solidarite?: boolean;
+  benevolat?: boolean;
 };
 
 export type Membre = {
@@ -321,3 +324,59 @@ export type Salon = {
   ouverture: string;
 };
 export type Attestation = { code: string; titre: string; debut: string; eglise: string | null };
+
+// ---- Lot 07 -------------------------------------------------------------------------------------------
+export type Campagne = {
+  slug: string;
+  titre: string;
+  resume: string;
+  objectif: number;
+  devise: string;
+  collecte: number;
+  dons: number;
+  pourcentage: number;
+  debut: string;
+  fin: string | null;
+  active: boolean;
+  cloturee: boolean;
+  image: string | null;
+  eglise: string | null;
+};
+export type CampagneDetail = Campagne & {
+  description: string;
+  utilise: number;
+  justificatifs: { titre: string; texte: string; montant_utilise: number | null; fichier: string | null; date: string }[];
+};
+export type DemandeSolidarite = {
+  id: number;
+  numero: string;
+  type: string;
+  type_label: string;
+  statut: string;
+  statut_label: string;
+  urgence: boolean;
+  situation: string;
+  created_at: string;
+  aide_accordee: string;
+  message: string;
+  etapes: { texte: string; date: string }[];
+  remises: { date: string; nature: string }[];
+};
+export type MissionBenevole = {
+  id: number;
+  titre: string;
+  type: string;
+  type_label: string;
+  description: string;
+  competences: string;
+  lieu: string;
+  debut: string;
+  fin: string;
+  places: number;
+  places_restantes: number;
+  eglise: string | null;
+  responsable: string | null;
+  mon_statut: string | null;
+  mon_statut_label: string | null;
+};
+export type ProfilBenevole = { competences: string; disponibilites: string[]; creneaux: string; accepte_sollicitations: boolean; updated_at: string | null };

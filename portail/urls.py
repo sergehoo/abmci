@@ -7,6 +7,8 @@ from messagerie import api as messagerie
 from pastorale import api as rendez_vous
 from spiritualite import api as spirituel
 from event import api_v2 as evenements_v2
+from solidarite import api as solidarite_api
+from benevolat import api as benevolat_api
 
 from . import dons, espace, prieres, public, solidarite
 from .membre import TicketMessagerieView, pour_le_web as web
@@ -90,4 +92,11 @@ urlpatterns = [
     path("portail/attestations/", web(evenements_v2.MesAttestationsView).as_view(), name="attestations"),
     path("portail/evenements/<str:code>/attestation/", web(evenements_v2.AttestationView).as_view(),
          name="attestation"),
+    # Lot 07 : solidarité et bénévolat (vues de l'application en version session)
+    path("portail/solidarite/demandes/", web(solidarite_api.MesDemandesView).as_view(), name="solidarite"),
+    path("portail/benevolat/missions/", web(benevolat_api.MissionsView).as_view(), name="missions"),
+    path("portail/benevolat/missions/<int:pk>/engagement/", web(benevolat_api.EngagementView).as_view(),
+         name="mission-engagement"),
+    path("portail/benevolat/engagements/", web(benevolat_api.MesEngagementsView).as_view(), name="engagements"),
+    path("portail/benevolat/profil/", web(benevolat_api.ProfilView).as_view(), name="profil-benevole"),
 ]

@@ -73,7 +73,8 @@ class SessionEtCloisonnementTests(Base):
         u = self.membre()
         espaces = self.web(u).get(reverse("portail:session")).json()["membre"]["espaces"]
         self.assertEqual(espaces, {"fil": False, "prieres": True, "messagerie": False, "dons": True, "entraide": True,
-                                   "rendez_vous": False, "parcours": False, "journal": False, "salons_priere": False})
+                                   "rendez_vous": False, "parcours": False, "journal": False, "salons_priere": False,
+                                   "solidarite": False, "benevolat": False})
         sans_assemblee = self.membre("Paul", eglise=None)
         self.assertFalse(self.web(sans_assemblee).get(reverse("portail:session")).json()["membre"]["espaces"]["entraide"])
 

@@ -59,6 +59,8 @@ def espaces(user):
         "parcours": bool(flags.get("parcours")),
         "journal": bool(flags.get("journal")),
         "salons_priere": bool(flags.get("salons_priere")),
+        "solidarite": bool(flags.get("solidarite") and fidele and fidele.eglise_id),
+        "benevolat": bool(flags.get("benevolat")),
     }
 
 

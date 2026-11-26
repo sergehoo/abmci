@@ -824,7 +824,8 @@ PAYSTACK_SECRET = os.getenv('PAYSTACK_SECRET_KEY', getattr(settings, 'PAYSTACK_S
 
 
 class CategoryListView(generics.ListAPIView):
-    queryset = DonationCategory.objects.all().order_by('name')
+    # La catégorie « financement participatif » ne s'utilise qu'à travers une campagne (lot 07)
+    queryset = DonationCategory.objects.exclude(code='financement-participatif').order_by('name')
     serializer_class = DonationCategorySerializer
     permission_classes = [permissions.IsAuthenticated]
 

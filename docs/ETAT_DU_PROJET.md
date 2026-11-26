@@ -361,6 +361,43 @@ rechargements d'écran de la 1.6.0 (rendez-vous, médiathèque) appelaient `setS
 **Non couvert** : billetterie payante (lot 07 avec les finances), salons audio intégrés (WebRTC) — le salon reste
 un service externe choisi par l'équipe.
 
+## 5 quater. Lot 07 — vague 1 (non déployée) : solidarité, financement participatif, bénévolat
+
+**Alliance Solidarité** (INN-17, app `solidarite`, flag `solidarite`) : demande d'aide (alimentaire, scolaire,
+santé, logement, soutien familial, insertion) déposée par le membre (application, portail) ou par l'accueil pour
+un fidèle ; **instruction** (prise en charge, avis interne), **décision** (aide accordée, montant, message) réservée
+à `solidarite.manage`, **remises** successives (date, nature, montant), clôture ; journal du dossier. Identité
+protégée : accès `solidarite.*` de l'assemblée seulement (refusé au secrétariat, au pasteur, au trésorier — testé),
+consultation tracée, notifications sans détail, avis interne jamais montré au bénéficiaire, **statistiques et
+export anonymisés** (numéro de dossier SOL-AAAA-NNNNN, aucun nom) ; consentement explicite à un témoignage.
+
+**Financement participatif** (INN-21, app `financement`, flag `financement`) : campagnes (objectif, dates, image,
+assemblée ou national) gérées par les finances (`finances.*`, rôle Trésorier) ; dons Paystack rattachés à la
+campagne (application en JWT avec retour vers l'application, portail en session) — même initialisation et
+vérification que les dons existants, catégorie dédiée « Financement participatif » retirée des listes de dons
+généraux ; **progression** sur les seuls paiements confirmés ; **justificatifs** publiés (texte, montant utilisé,
+pièce PDF / image) ; rapport mensuel et liste des dons en CSV (`finances.export`). Aucun nom de donateur public.
+Pages publiques `/portail/campagnes` (référencées, sitemap) et bloc « Soutenir un projet » sur l'accueil.
+
+**Bénévolat** (INN-20, app `benevolat`, flag `benevolat`) : missions (accueil, visites, don de sang, logistique,
+enseignement, distribution solidaire, technique) avec places, compétences souhaitées, assemblée ; engagement /
+désistement des membres (places garanties sous verrou), profil bénévole (compétences, jours, accepte d'être
+sollicité) ; console (`solidarite.*`) : engagés et téléphones, confirmation, présence / absence, annulation
+(bénévoles prévenus), **mobilisation** ciblée (profils de l'assemblée, compétence) une fois par 24 h ; rappel la
+veille.
+
+**Application 1.8.0+26** : Soutenir un projet (campagnes, justificatifs, don Paystack — redirection vers
+paystack.com seulement), Alliance Solidarité (demande, suivi), Bénévolat (missions, engagement) ; menu de l'accueil
+selon les flags ; notifications SOLIDARITE et BENEVOLAT. Installée sur le Samsung.
+
+**Migrations** (additives) : `solidarite.0001`, `financement.0001-0002` (catégorie de don), `benevolat.0001-0002`
+(flag `benevolat`), `fidele.0006_donation_campagne` (lien facultatif don → campagne).
+
+**Tests** : Django 4.2 — 217 tests OK (dont 13 lot 07) ; console — 24 Vitest ; portail — 28 Vitest ; Flutter —
+43 tests.
+
+**Vague 2 prévue** : Alliance Emploi (INN-18), Alliance Business (INN-19), billetterie des événements (INN-14).
+
 ## 6. Déploiement de la console (quand validé)
 
 Le code est monté dans le conteneur (`.:/app`) : la build doit exister sur l'hôte.
@@ -382,6 +419,10 @@ WebSocket de la messagerie (ticket du portail) : redémarrer les workers web.
 Lot 06 : `python manage.py migrate fidele pastorale mediatheque spiritualite event`, redémarrer **Celery beat**
 (rappels des rendez-vous, des lectures et des salons), publier créneaux, contenus et plans, puis activer les
 flags `rendez_vous`, `mediatheque`, `parcours`, `journal` et `salons_priere`.
+
+Lot 07 : `python manage.py migrate fidele solidarite financement benevolat`, redémarrer Celery beat (rappels des
+missions), attribuer les rôles (Trésorier pour les campagnes, `solidarite.manage` pour les décisions d'aide), puis
+activer les flags `solidarite`, `financement` et `benevolat`.
 
 ## 7. Matrice des 30 innovations
 
@@ -405,11 +446,11 @@ Légende : **Existant** (en production) · **Partiel** (base présente, à compl
 | INN-14 | Événements intelligents | Partiel | Événements, récurrence, QR de présence, inscriptions et présences (lot 02), programme et intervenants, attestations PDF vérifiables (lot 06 v2) ; reste : billetterie | Oui (API + console + portail + Flutter) |
 | INN-15 | Cartographie | Partiel | Assemblées géolocalisées (PostGIS), carte OpenStreetMap publique et « près de moi » (lot 05) | Oui (API portail) |
 | INN-16 | Alliance ID | Existant (non déployé) | Numéro permanent, carte à QR signé révocable, rattachements, doublons (lot 04) | Oui (API + console + Flutter) |
-| INN-17 | Alliance Solidarité | Partiel | Signalements d'assistance (affectation, statut, échéance), demande d'aide depuis le portail (lot 05 v2) | Oui (back-office + API portail) |
+| INN-17 | Alliance Solidarité | Existant (non activé) | Demandes d'aide, instruction, décision, remises, suivi, statistiques anonymisées (lot 07) ; signalements d'assistance (lot 05 v2) | Oui (API + console + portail + Flutter) |
 | INN-18 | Alliance Emploi | À développer | — | — |
 | INN-19 | Alliance Business | À développer | Profession / entreprise du fidèle | — |
-| INN-20 | Bénévolat | Partiel | Services, compétences, permanences | — |
-| INN-21 | Financement participatif | Partiel | Catégories de dons, paiements Paystack signés, dons web avec vérification serveur (lot 05 v2) ; reste : campagnes, reçus | Oui (webhook + API portail) |
+| INN-20 | Bénévolat | Existant (non activé) | Missions, engagements, profil (compétences, disponibilités), mobilisation ciblée, présences, rappels (lot 07) | Oui (API + console + portail + Flutter) |
+| INN-21 | Financement participatif | Existant (non activé) | Campagnes, objectifs, dons Paystack, progression, justificatifs, rapports (lot 07) ; reste : reçus fiscaux | Oui (API + console + portail + Flutter) |
 | INN-22 | Alliance Academy | Partiel | Formations, sessions, modules, inscriptions, présences, notes (console lot 02) | Oui (API + appareil + console) |
 | INN-23 | Quiz bibliques | À développer | — | — |
 | INN-24 | Alliance Kids | À développer | — | — |

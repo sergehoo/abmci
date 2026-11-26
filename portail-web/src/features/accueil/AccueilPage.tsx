@@ -4,6 +4,7 @@ import { LiensApplication } from "@/app/Layout";
 import { Etat } from "@/components/Etat";
 import { EvenementCarte } from "@/components/EvenementCarte";
 import { Section } from "@/components/Section";
+import { CarteCampagne } from "@/features/campagnes/CampagnesPage";
 import { CarteMedia } from "@/features/mediatheque/MediathequePage";
 import { EmptyState } from "@/components/ui/states";
 import { useAccueil, useTitre } from "@/lib/queries";
@@ -85,6 +86,12 @@ export default function AccueilPage() {
                     </Link>
                   ))}
                 </div>
+              </Section>
+            )}
+
+            {d.campagnes && d.campagnes.length > 0 && (
+              <Section titre="Soutenir un projet" lien={{ to: "/campagnes", label: "Toutes les campagnes" }}>
+                <div className="grid gap-4 sm:grid-cols-3">{d.campagnes.map((c) => <CarteCampagne key={c.slug} c={c} />)}</div>
               </Section>
             )}
 

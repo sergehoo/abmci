@@ -47,7 +47,8 @@ def presenter(d):
 
 
 class DonSerializer(serializers.Serializer):
-    categorie = serializers.PrimaryKeyRelatedField(queryset=DonationCategory.objects.all())
+    categorie = serializers.PrimaryKeyRelatedField(
+        queryset=DonationCategory.objects.exclude(code="financement-participatif"))
     montant = serializers.IntegerField(min_value=1, max_value=100_000_000)
     devise = serializers.CharField(max_length=3, required=False, default="XOF")
     anonyme = serializers.BooleanField(default=False)
@@ -66,6 +67,34 @@ class DonSerializer(serializers.Serializer):
         return data
 
 
+class PaiementIndisponible(Exception):
+    pass
+
+
+def initier_paiement(request, *, categorie, montant, devise, anonyme, retour, source, campagne=None):
+    """Initialise la transaction Paystack (clé secrète côté serveur) et enregistre le don en attente.
+    Renvoie (référence, URL de paiement paystack.com) ; aucun détail Paystack n'est transmis au client."""
+    reference = make_reference("DON")
+    metadata = {"source": source, "categorie": categorie.code, **({"campagne": campagne.slug} if campagne else {})}
+    try:
+        r = ps_initialize(to_base_units(montant), request.user.email or "noreply@example.com", reference, retour, devise,
+                          metadata=metadata)
+        corps = r.json()
+        url = corps["data"]["authorization_url"] if r.status_code in (200, 201) and corps.get("status") else None
+    except Exception:  # réseau, JSON inattendu
+        logger.exception("Initialisation Paystack impossible (%s)", source)
+        url = None
+    if not url_paystack(url):
+        raise PaiementIndisponible()
+    Donation.objects.create(user=None if anonyme else request.user, anonymous=anonyme, category=categorie, amount=montant,
+                            currency=devise, reference=reference, authorization_url=url, status="pending",
+                            meta={"source": source}, campagne=campagne)
+    return reference, url
+
+
+CATEGORIE_CAMPAGNES = "financement-participatif"  # réservée aux dons rattachés à une campagne
+
+
 class DonsView(EspaceView):
     throttle_scope = "portail-don"
 
@@ -76,7 +105,7 @@ class DonsView(EspaceView):
         mes_dons = Donation.objects.filter(user=request.user).select_related("category").order_by("-created_at")[:50]
         return Response({
             "categories": [{"id": c.pk, "nom": c.name, "minimum": c.min_amount, "maximum": c.max_amount}
-                           for c in DonationCategory.objects.order_by("name")],
+                           for c in DonationCategory.objects.exclude(code=CATEGORIE_CAMPAGNES).order_by("name")],
             "devises": devises(),
             "dons": [presenter(d) for d in mes_dons],
             "disponible": bool(getattr(settings, "PAYSTACK_SECRET_KEY", "")),
@@ -88,22 +117,12 @@ class DonsView(EspaceView):
         ser = DonSerializer(data=request.data)
         ser.is_valid(raise_exception=True)
         v = ser.validated_data
-        reference = make_reference("DON")
-        retour = request.build_absolute_uri("/portail/espace/dons")
         try:
-            r = ps_initialize(to_base_units(v["montant"]), request.user.email or "noreply@example.com", reference,
-                              retour, v["devise"], metadata={"source": "portail", "categorie": v["categorie"].code})
-            corps = r.json()
-            url = corps["data"]["authorization_url"] if r.status_code in (200, 201) and corps.get("status") else None
-        except Exception:  # réseau, JSON inattendu : aucun détail Paystack renvoyé au navigateur
-            logger.exception("Initialisation Paystack impossible (portail)")
-            url = None
-        if not url_paystack(url):
+            reference, url = initier_paiement(request, categorie=v["categorie"], montant=v["montant"], devise=v["devise"],
+                                              anonyme=v["anonyme"], retour=request.build_absolute_uri("/portail/espace/dons"),
+                                              source="portail")
+        except PaiementIndisponible:
             return Response({"detail": "Le service de paiement ne répond pas. Réessayez dans un instant."}, status=502)
-        Donation.objects.create(user=None if v["anonyme"] else request.user, anonymous=v["anonyme"],
-                                category=v["categorie"], amount=v["montant"], currency=v["devise"],
-                                reference=reference, authorization_url=url, status="pending",
-                                meta={"source": "portail"})
         if v["anonyme"]:
             request.session[CLE_SESSION] = (request.session.get(CLE_SESSION, []) + [reference])[-10:]
         return Response({"reference": reference, "authorization_url": url}, status=status.HTTP_201_CREATED)
