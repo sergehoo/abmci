@@ -48,4 +48,24 @@ describe("Alliance ID et modération", () => {
     await user.click(within(dialog).getByRole("button", { name: "Masquer" }));
     await waitFor(() => expect(JSON.parse(decision!)).toEqual({ decision: "masquer", motif: "Publicité" }));
   });
+
+  it("doublons : choisir le compte conservé puis rapprocher", async () => {
+    const fiche = (user: number, nom: string) => ({ fidele: user + 100, user, nom, email: `${user}@ex.ci`, telephone: "+2250707070707", naissance: null, eglise: "ABMCI Cocody", inscrit_le: "2025-01-01T00:00:00Z", derniere_connexion: null, numero: `ALC-00000000${user}` });
+    let corps: string | undefined;
+    mockApi((url, init) => {
+      if (url.endsWith("/console/session/")) return { body: { ...session, permissions: { ...session.permissions, "fideles.update": [3] } } };
+      if (url.endsWith("/doublons/decision/")) { corps = init?.body as string; return { status: 201, body: { id: 1, decision: "rapproches" } }; }
+      if (url.endsWith("/doublons/decisions/")) return { body: [] };
+      if (url.endsWith("/console/alliance-id/doublons/")) return { body: [{ a: fiche(1, "Awa Koné"), b: fiche(2, "Awa Kone"), score: 60, raisons: ["Même téléphone"] }] };
+      return { status: 404 };
+    });
+    renderRoutes(routes, "/fideles/doublons");
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: /même personne/i }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByRole("button", { name: "Rapprocher" })).toBeDisabled();
+    await user.click(within(dialog).getAllByRole("button", { pressed: false })[0]);
+    await user.click(within(dialog).getByRole("button", { name: "Rapprocher" }));
+    await waitFor(() => expect(JSON.parse(corps!)).toEqual({ a: 1, b: 2, decision: "rapproches", principal: 1 }));
+  });
 });

@@ -97,3 +97,28 @@ class DemandeRattachement(models.Model):
 
     def __str__(self):
         return f"{self.user} → {self.eglise} ({self.get_statut_display()})"
+
+
+class DecisionDoublon(models.Model):
+    """Décision sur une paire de comptes suspectés en double (cahier §8 : doublons, rapprochements).
+
+    « Rapprocher » ne fusionne rien : le compte en double est désactivé et sa carte suspendue, toutes ses données
+    sont conservées et la décision est annulable."""
+    class Decision(models.TextChoices):
+        DISTINCTS = "distincts", "Personnes distinctes"
+        RAPPROCHES = "rapproches", "Même personne (doublon désactivé)"
+
+    user_a = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="+")
+    user_b = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="+")
+    decision = models.CharField(max_length=12, choices=Decision.choices)
+    principal = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+                                  related_name="+")
+    note = models.CharField(max_length=300, blank=True, default="")
+    par = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="+")
+    le = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("-le",)
+        unique_together = [("user_a", "user_b")]
+        verbose_name = "décision sur un doublon"
+        verbose_name_plural = "décisions sur les doublons"

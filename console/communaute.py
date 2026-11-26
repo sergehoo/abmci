@@ -49,6 +49,11 @@ def _eglise_du_signalement(s):
         return s.publication.eglise_id
     if s.commentaire_id:
         return s.commentaire.publication.eglise_id
+    if s.story_id:
+        return s.story.eglise_id
+    if s.message_id:  # message privé : assemblée de son auteur
+        f = getattr(s.message.auteur, "fidele", None) if s.message.auteur_id else None
+        return f.eglise_id if f else None
     f = getattr(s.utilisateur, "fidele", None)
     return f.eglise_id if f else None
 
@@ -57,11 +62,13 @@ class SignalementsView(CommunauteBase):
     def get(self, request):
         g = request.grants
         qs = Signalement.objects.select_related("auteur", "publication__auteur", "commentaire__auteur",
-                                                "commentaire__publication", "utilisateur__fidele", "traite_par")
+                                                "commentaire__publication", "utilisateur__fidele", "traite_par",
+                                                "story__auteur", "message__auteur__fidele")
         portee = g.eglises_for("communaute.view")
         if portee is not None:  # national : aucun filtre (attention : Q() | Q(x) vaudrait Q(x))
             qs = qs.filter(Q(publication__eglise__in=portee) | Q(commentaire__publication__eglise__in=portee)
-                           | Q(utilisateur__fidele__eglise__in=portee))
+                           | Q(utilisateur__fidele__eglise__in=portee) | Q(story__eglise__in=portee)
+                           | Q(message__auteur__fidele__eglise__in=portee))
         statut = request.query_params.get("statut", Signalement.Statut.OUVERT)
         if statut in Signalement.Statut.values:
             qs = qs.filter(statut=statut)
@@ -75,6 +82,13 @@ class SignalementsView(CommunauteBase):
             elif s.commentaire_id:
                 cible = {"type": "commentaire", "id": s.commentaire_id, "auteur": _nom(s.commentaire.auteur),
                          "texte": s.commentaire.texte[:500], "masque": s.commentaire.masque}
+            elif s.story_id:
+                cible = {"type": "story", "id": s.story_id, "auteur": _nom(s.story.auteur),
+                         "texte": s.story.texte or "(story photo)", "masque": s.story.masque}
+            elif s.message_id:
+                cible = {"type": "message", "id": s.message_id, "auteur": _nom(s.message.auteur),
+                         "texte": s.message.texte[:500] if not s.message.supprime else "(message supprimé)",
+                         "masque": s.message.supprime}
             else:
                 cible = {"type": "utilisateur", "id": s.utilisateur_id, "auteur": _nom(s.utilisateur), "texte": "",
                          "masque": False}
@@ -92,7 +106,8 @@ class SignalementsView(CommunauteBase):
 class DecisionSignalementView(CommunauteBase):
     def post(self, request, pk):
         s = get_object_or_404(Signalement.objects.select_related("publication", "commentaire__publication",
-                                                                 "utilisateur__fidele"), pk=pk)
+                                                                 "utilisateur__fidele", "story",
+                                                                 "message__auteur__fidele"), pk=pk)
         if not self.peut("manage", _eglise_du_signalement(s)):
             raise PermissionDenied("Modération non autorisée pour cette assemblée.")
         if s.statut != Signalement.Statut.OUVERT:
@@ -104,12 +119,19 @@ class DecisionSignalementView(CommunauteBase):
         if decision == "masquer" and (s.utilisateur_id or len(motif) < 3):
             return Response({"motif": ["Indiquez le motif du masquage (un compte ne se masque pas : utilisez « sans suite »)."]},
                             status=400)
-        cible = s.publication or s.commentaire
+        cible = s.publication or s.commentaire or s.story
         with transaction.atomic():
             if decision == "masquer":
-                _masquer(cible, True, motif, request.user)
-            filtre = {"publication": s.publication} if s.publication_id else (
-                {"commentaire": s.commentaire} if s.commentaire_id else {"utilisateur": s.utilisateur})
+                if s.message_id:  # message privé : contenu effacé pour tous les participants (trace conservée)
+                    m = s.message
+                    if m.fichier:
+                        m.fichier.delete(save=False)
+                    m.supprime, m.texte, m.nom_fichier = True, "", ""
+                    m.save(update_fields=["supprime", "texte", "fichier", "nom_fichier"])
+                else:
+                    _masquer(cible, True, motif, request.user)
+            filtre = next({k: getattr(s, k)} for k in ("publication", "commentaire", "story", "message", "utilisateur")
+                          if getattr(s, f"{k}_id"))
             # Clôt tous les signalements ouverts sur la même cible
             Signalement.objects.filter(statut=Signalement.Statut.OUVERT, **filtre).update(
                 statut=Signalement.Statut.TRAITE if decision == "masquer" else Signalement.Statut.REJETE,

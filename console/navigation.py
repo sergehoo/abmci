@@ -23,6 +23,7 @@ MODULES = [
         ("Corbeille", "spa", "/fideles/corbeille", "fideles.delete"),
         ("Rattachements", "spa", "/fideles/rattachements", None),
         ("Vérifier une carte Alliance ID", "spa", "/fideles/verifier-carte", None),
+        ("Doublons", "spa", "/fideles/doublons", "fideles.update"),
         ("Suivi des fidèles", "legacy", "suivie", None),
         ("Ancienne interface", "legacy", "membres", None),
     ]),

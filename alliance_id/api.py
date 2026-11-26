@@ -200,3 +200,98 @@ class CarteFideleView(ConsoleAPIView):
         carte.save()
         tracer(request, f"carte_{action}", carte)
         return Response({"numero": carte.numero, "statut": carte.statut, "version": carte.version_carte})
+
+
+# ---- Doublons (console) -------------------------------------------------------------------------------
+def _resume(request, f):
+    carte = AllianceId.pour(f.user)
+    return {"fidele": f.pk, "user": f.user_id, "nom": _nom(f.user), "email": f.user.email,
+            "telephone": str(f.phone) if f.phone else None, "naissance": f.birthdate,
+            "eglise": f.eglise.name if f.eglise_id else None, "inscrit_le": f.created_at,
+            "derniere_connexion": f.user.last_login, "numero": carte.numero}
+
+
+class DoublonsView(ConsoleAPIView):
+    required_permission = "fideles.view"
+
+    def get(self, request):
+        from .doublons import candidats
+        fideles = request.grants.filter(Fidele.objects.exclude(is_deleted=1).select_related("user", "eglise"),
+                                        "fideles.view")
+        return Response([{"a": _resume(request, a), "b": _resume(request, b), "score": score, "raisons": raisons}
+                         for a, b, score, raisons in candidats(list(fideles))])
+
+
+class DecisionDoublonView(ConsoleAPIView):
+    required_permission = "fideles.update"
+
+    def _peut(self, request, f):
+        g = request.grants
+        return g.has("fideles.update", f.eglise_id) if f.eglise_id else g.is_national("fideles.update")
+
+    def post(self, request):
+        from .models import DecisionDoublon
+        visibles = request.grants.filter(Fidele.objects.select_related("user"), "fideles.view")
+        fa = get_object_or_404(visibles, user_id=request.data.get("a") or 0)
+        fb = get_object_or_404(visibles, user_id=request.data.get("b") or 0)
+        if fa.pk == fb.pk or not (self._peut(request, fa) and self._peut(request, fb)):
+            raise PermissionDenied("Décision réservée aux responsables des deux fiches.")
+        a, b = sorted((fa, fb), key=lambda f: f.user_id)
+        decision = request.data.get("decision")
+        note = (request.data.get("note") or "")[:300]
+        if decision == DecisionDoublon.Decision.DISTINCTS:
+            d, _ = DecisionDoublon.objects.update_or_create(user_a=a.user, user_b=b.user, defaults={
+                "decision": decision, "principal": None, "par": request.user, "note": note})
+        elif decision == DecisionDoublon.Decision.RAPPROCHES:
+            principal = a if str(request.data.get("principal")) == str(a.user_id) else (
+                b if str(request.data.get("principal")) == str(b.user_id) else None)
+            if principal is None:
+                return Response({"principal": ["Choisissez le compte à conserver."]}, status=400)
+            doublon = b if principal is a else a
+            if doublon.user_id == request.user.pk:
+                raise PermissionDenied("Vous ne pouvez pas désactiver votre propre compte.")
+            with transaction.atomic():
+                d, _ = DecisionDoublon.objects.update_or_create(user_a=a.user, user_b=b.user, defaults={
+                    "decision": decision, "principal": principal.user, "par": request.user, "note": note})
+                doublon.user.is_active = False  # connexion impossible ; données conservées
+                doublon.user.save(update_fields=["is_active"])
+                carte = AllianceId.pour(doublon.user)
+                carte.statut = AllianceId.Statut.SUSPENDU
+                carte._history_user = request.user
+                carte.save()
+        else:
+            return Response({"decision": ["Décision attendue : distincts ou rapproches."]}, status=400)
+        tracer(request, f"doublon_{decision}", d, a=a.user_id, b=b.user_id)
+        return Response({"id": d.pk, "decision": d.decision}, status=status.HTTP_201_CREATED)
+
+
+class DecisionsDoublonsView(ConsoleAPIView):
+    required_permission = "fideles.update"
+
+    def get(self, request):
+        from .models import DecisionDoublon
+        qs = DecisionDoublon.objects.select_related("user_a", "user_b", "principal", "par")[:100]
+        visibles = set(request.grants.filter(Fidele.objects.all(), "fideles.view").values_list("user_id", flat=True))
+        return Response([{"id": d.pk, "decision": d.decision, "decision_label": d.get_decision_display(),
+                          "a": _nom(d.user_a), "b": _nom(d.user_b), "principal": _nom(d.principal) if d.principal_id else None,
+                          "par": _nom(d.par), "le": d.le, "note": d.note}
+                         for d in qs if d.user_a_id in visibles or d.user_b_id in visibles])
+
+    def delete(self, request, pk):
+        """Annule une décision ; un rapprochement réactive le compte désactivé et sa carte."""
+        from .models import DecisionDoublon
+        d = get_object_or_404(DecisionDoublon.objects.select_related("user_a", "user_b"), pk=pk)
+        for u in (d.user_a, d.user_b):
+            f = getattr(u, "fidele", None)
+            if f and not (request.grants.has("fideles.update", f.eglise_id) if f.eglise_id
+                          else request.grants.is_national("fideles.update")):
+                raise PermissionDenied("Annulation réservée aux responsables des deux fiches.")
+        with transaction.atomic():
+            if d.decision == DecisionDoublon.Decision.RAPPROCHES and d.principal_id:
+                doublon = d.user_b if d.principal_id == d.user_a_id else d.user_a
+                doublon.is_active = True
+                doublon.save(update_fields=["is_active"])
+                AllianceId.objects.filter(user=doublon).update(statut=AllianceId.Statut.ACTIF)
+            tracer(request, "doublon_annulation", d)
+            d.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)

@@ -51,6 +51,7 @@ export const routes: RouteObject[] = [
                 lazy: () => import("@/features/fideles/FidelesListPage").then((m) => ({ Component: () => <m.FidelesListPage corbeille /> })),
               },
               { path: "fideles/rattachements", lazy: () => import("@/features/alliance/RattachementsPage").then((m) => ({ Component: m.RattachementsPage })) },
+              { path: "fideles/doublons", lazy: () => import("@/features/alliance/DoublonsPage").then((m) => ({ Component: m.DoublonsPage })) },
               { path: "fideles/verifier-carte", lazy: () => import("@/features/alliance/VerifierCartePage").then((m) => ({ Component: m.VerifierCartePage })) },
               { path: "communaute/signalements", lazy: () => import("@/features/communaute/ModerationPages").then((m) => ({ Component: m.SignalementsPage })) },
               { path: "communaute/publications", lazy: () => import("@/features/communaute/ModerationPages").then((m) => ({ Component: m.PublicationsPage })) },

@@ -48,3 +48,11 @@ CELERY_ACCEPT_CONTENT = ["json"]
 CELERY_TASK_SERIALIZER = "json"
 CELERY_RESULT_SERIALIZER = "json"
 CELERY_TIMEZONE = TIME_ZONE
+
+# Messagerie temps réel : plusieurs workers Uvicorn → couche de canaux partagée par Redis
+CHANNEL_LAYERS = {
+    "default": {
+        "BACKEND": "channels_redis.core.RedisChannelLayer",
+        "CONFIG": {"hosts": [os.getenv("CHANNELS_REDIS_URL", "redis://abmciredis:6379/2")]},
+    }
+}

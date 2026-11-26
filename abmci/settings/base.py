@@ -93,6 +93,7 @@ INSTALLED_APPS = [
     'console',
     'alliance_id',
     'communaute',
+    'messagerie',
 ]
 
 MIDDLEWARE = [
@@ -294,6 +295,11 @@ LOGGING = {
 # n'existaient pas : ces entrées ne s'exécutaient jamais). Le push du verset du jour est assuré par
 # send_daily_vod ; l'ancienne entrée push_vod_daily (doublon) est retirée.
 CELERY_BEAT_SCHEDULE = {
+    # Stories expirées depuis plus de 7 jours : fichiers et lignes supprimés (03:30)
+    "purger-stories-expirees": {
+        "task": "communaute.tasks.purger_stories_expirees",
+        "schedule": crontab(hour=3, minute=30),
+    },
     # Génère le verset du jour de chaque église (aucun producteur n'était planifié : verset figé)
     "update-daily-verses-0600": {
         "task": "abmci.tasks.update_daily_verses_for_all_eglisess",

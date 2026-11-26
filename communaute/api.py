@@ -52,11 +52,17 @@ def publications_visibles(user):
 
 class CommunauteView(APIView):
     permission_classes = [IsAuthenticated]
+    flags_requis = ("reseau_social",)  # l'un d'eux suffit
 
     def initial(self, request, *args, **kwargs):
         super().initial(request, *args, **kwargs)
-        if not flags_for(request.user).get("reseau_social"):
+        flags = flags_for(request.user)
+        if not any(flags.get(f) for f in self.flags_requis):
             raise PermissionDenied("Le réseau social n'est pas encore ouvert pour votre assemblée.")
+
+
+# Signaler et bloquer doivent rester possibles dès qu'un espace d'échange est ouvert (messagerie seule, par exemple)
+ESPACES_SOCIAUX = ("reseau_social", "messagerie", "stories")
 
 
 def _auteur(request, u):
@@ -217,6 +223,7 @@ class CommentaireView(CommunauteView):
 
 class SignalementView(CommunauteView):
     throttle_scope = "communaute-ecriture"
+    flags_requis = ESPACES_SOCIAUX
 
     def post(self, request):
         motif = request.data.get("motif")
@@ -229,6 +236,13 @@ class SignalementView(CommunauteView):
         elif str(request.data.get("commentaire", "")).isdigit():
             cible["commentaire"] = get_object_or_404(Commentaire, pk=int(request.data["commentaire"]),
                                                      publication__in=publications_visibles(request.user))
+        elif str(request.data.get("message", "")).isdigit():
+            from messagerie.models import Message
+            cible["message"] = get_object_or_404(Message, pk=int(request.data["message"]),
+                                                 conversation__participants__user=request.user)
+        elif str(request.data.get("story", "")).isdigit():
+            from .stories import stories_visibles
+            cible["story"] = get_object_or_404(stories_visibles(request.user), pk=int(request.data["story"]))
         elif str(request.data.get("utilisateur", "")).isdigit():
             from django.contrib.auth import get_user_model
             cible["utilisateur"] = get_object_or_404(get_user_model(), pk=int(request.data["utilisateur"]))
@@ -242,6 +256,8 @@ class SignalementView(CommunauteView):
 
 
 class BlocagesView(CommunauteView):
+    flags_requis = ESPACES_SOCIAUX
+
     def get(self, request):
         return Response([{"id": b.bloque_id, "nom": _nom(b.bloque), "depuis": b.created_at}
                          for b in Blocage.objects.filter(bloqueur=request.user).select_related("bloque")])
@@ -257,6 +273,8 @@ class BlocagesView(CommunauteView):
 
 
 class BlocageView(CommunauteView):
+    flags_requis = ESPACES_SOCIAUX
+
     def delete(self, request, user_id):
         Blocage.objects.filter(bloqueur=request.user, bloque_id=user_id).delete()
         return Response(status=status.HTTP_204_NO_CONTENT)

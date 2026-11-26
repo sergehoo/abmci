@@ -143,6 +143,10 @@ class Signalement(models.Model):
                                     related_name="signalements")
     utilisateur = models.ForeignKey(User, on_delete=models.CASCADE, null=True, blank=True,
                                     related_name="signalements_recus")
+    # Message privé signalé par l'un des participants : seul ce message est soumis aux modérateurs
+    message = models.ForeignKey("messagerie.Message", on_delete=models.CASCADE, null=True, blank=True,
+                                related_name="signalements")
+    story = models.ForeignKey("Story", on_delete=models.CASCADE, null=True, blank=True, related_name="signalements")
     motif = models.CharField(max_length=15, choices=Motif.choices)
     details = models.CharField(max_length=1000, blank=True, default="")
     statut = models.CharField(max_length=10, choices=Statut.choices, default=Statut.OUVERT, db_index=True)
@@ -155,7 +159,8 @@ class Signalement(models.Model):
         ordering = ("-created_at",)
         constraints = [models.CheckConstraint(
             check=models.Q(publication__isnull=False) | models.Q(commentaire__isnull=False)
-            | models.Q(utilisateur__isnull=False), name="signalement_avec_cible")]
+            | models.Q(utilisateur__isnull=False) | models.Q(message__isnull=False) | models.Q(story__isnull=False),
+            name="signalement_avec_cible")]
 
 
 class Blocage(models.Model):
@@ -166,3 +171,32 @@ class Blocage(models.Model):
 
     class Meta:
         unique_together = [("bloqueur", "bloque")]
+
+
+class Story(Moderable):
+    """Story (cahier INN-04) : photo ou texte visible 24 h, audience choisie, vues et réactions."""
+    class Audience(models.TextChoices):
+        TOUS = "tous", "Toute la communauté"
+        ASSEMBLEE = "assemblee", "Mon assemblée"
+
+    auteur = models.ForeignKey(User, on_delete=models.CASCADE, related_name="stories")
+    image = models.ImageField(upload_to="stories/%Y/%m/", blank=True)
+    texte = models.CharField(max_length=300, blank=True, default="")
+    couleur = models.CharField(max_length=7, default="#3730A3")  # fond d'une story texte
+    audience = models.CharField(max_length=10, choices=Audience.choices, default=Audience.TOUS)
+    eglise = models.ForeignKey("fidele.Eglise", on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+    expire_le = models.DateTimeField(db_index=True)
+
+    class Meta:
+        ordering = ("-created_at",)
+
+
+class StoryVue(models.Model):
+    story = models.ForeignKey(Story, on_delete=models.CASCADE, related_name="vues")
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="+")
+    vue_le = models.DateTimeField(auto_now_add=True)
+    reaction = models.CharField(max_length=10, blank=True, default="")  # amen | coeur | priere
+
+    class Meta:
+        unique_together = [("story", "user")]

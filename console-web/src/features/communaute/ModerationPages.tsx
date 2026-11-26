@@ -31,6 +31,7 @@ function MotifDialog({ titre, open, onClose, onValider }: { titre: string; open:
 }
 
 const STATUTS = [["ouvert", "À traiter"], ["traite", "Contenus masqués"], ["rejete", "Sans suite"]] as const;
+const LIBELLE_CIBLE = { publication: "Publication", commentaire: "Commentaire", utilisateur: "Compte", story: "Story", message: "Message privé" } as const;
 
 export function SignalementsPage() {
   const qc = useQueryClient();
@@ -72,7 +73,7 @@ export function SignalementsPage() {
               <Card className="space-y-3 p-4">
                 <div className="flex flex-wrap items-center gap-2 text-sm">
                   <Badge className="bg-warning/15 text-warning">{s.motif}</Badge>
-                  <span className="text-muted">{s.cible.type === "utilisateur" ? "Compte" : s.cible.type === "commentaire" ? "Commentaire" : "Publication"} de <strong>{s.cible.auteur ?? "—"}</strong></span>
+                  <span className="text-muted">{LIBELLE_CIBLE[s.cible.type]} de <strong>{s.cible.auteur ?? "—"}</strong></span>
                   <span className="text-xs text-subtle">· signalé par {s.signale_par ?? "un membre"} le {formatDateTime(s.created_at)}</span>
                 </div>
                 {s.cible.texte && <blockquote className="rounded-lg border-l-4 border-border bg-surface-muted px-3 py-2 text-sm whitespace-pre-line">{s.cible.texte}</blockquote>}
@@ -81,7 +82,11 @@ export function SignalementsPage() {
                 {s.decidable && (
                   <div className="flex flex-wrap gap-2">
                     <Button size="sm" variant="outline" onClick={() => decider(s, "rejeter").catch((e) => toast.error(e.message))}><ShieldCheck /> Sans suite</Button>
-                    {s.cible.type !== "utilisateur" && <Button size="sm" className="bg-danger text-white" onClick={() => setCible(s)}><EyeOff /> Masquer le contenu</Button>}
+                    {s.cible.type !== "utilisateur" && (
+                      <Button size="sm" className="bg-danger text-white" onClick={() => setCible(s)}>
+                        <EyeOff /> {s.cible.type === "message" ? "Supprimer le message" : "Masquer le contenu"}
+                      </Button>
+                    )}
                   </div>
                 )}
               </Card>
@@ -89,7 +94,7 @@ export function SignalementsPage() {
           ))}
         </ul>
       )}
-      <MotifDialog titre="Masquer le contenu signalé" open={!!cible} onClose={() => setCible(null)}
+      <MotifDialog titre={cible?.cible.type === "message" ? "Supprimer le message signalé (définitif pour tous les participants)" : "Masquer le contenu signalé"} open={!!cible} onClose={() => setCible(null)}
         onValider={async (motif) => { await decider(cible!, "masquer", motif); setCible(null); }} />
     </div>
   );

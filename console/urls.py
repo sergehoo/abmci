@@ -3,6 +3,8 @@ from django.urls import path
 
 from alliance_id import api as alliance
 from communaute import api as social
+from communaute import stories
+from messagerie import api as messagerie
 
 from . import communaute as moderation
 from . import evenements, fideles, formations, mobile, organisation, parametres, pastorale, rapports, views
@@ -80,6 +82,23 @@ urlpatterns = [
     path("console/rattachements/<int:pk>/refuser/", alliance.DecisionRattachementView.as_view(),
          {"decision": "refuser"}, name="rattachement-refuser"),
     path("console/fideles/<int:pk>/alliance-id/", alliance.CarteFideleView.as_view(), name="carte-fidele"),
+    path("console/alliance-id/doublons/", alliance.DoublonsView.as_view(), name="doublons"),
+    path("console/alliance-id/doublons/decision/", alliance.DecisionDoublonView.as_view(), name="doublon-decision"),
+    path("console/alliance-id/doublons/decisions/", alliance.DecisionsDoublonsView.as_view(), name="doublon-decisions"),
+    path("console/alliance-id/doublons/decisions/<int:pk>/", alliance.DecisionsDoublonsView.as_view(),
+         name="doublon-annuler"),
+    # Messagerie (mobile, flag « messagerie ») — réception instantanée : ws/messagerie/
+    path("messagerie/conversations/", messagerie.ConversationsView.as_view(), name="conversations"),
+    path("messagerie/conversations/<int:pk>/messages/", messagerie.MessagesView.as_view(), name="messages"),
+    path("messagerie/conversations/<int:pk>/lu/", messagerie.LuView.as_view(), name="lu"),
+    path("messagerie/conversations/<int:pk>/participants/", messagerie.ParticipantsView.as_view(),
+         name="participants-conversation"),
+    path("messagerie/messages/<int:pk>/", messagerie.MessageView.as_view(), name="message"),
+    path("messagerie/contacts/", messagerie.ContactsView.as_view(), name="contacts"),
+    # Stories (mobile, flag « stories »)
+    path("communaute/stories/", stories.StoriesView.as_view(), name="stories"),
+    path("communaute/stories/<int:pk>/", stories.StoryDetailView.as_view(), name="story"),
+    path("communaute/stories/<int:pk>/vue/", stories.StoryVueView.as_view(), name="story-vue"),
     # Réseau social (mobile, flag « reseau_social »)
     path("communaute/fil/", social.FilView.as_view(), name="fil"),
     path("communaute/publications/<int:pk>/", social.PublicationView.as_view(), name="publication"),

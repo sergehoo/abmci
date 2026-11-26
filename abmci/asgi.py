@@ -18,9 +18,14 @@ from notifications.routing import websocket_urlpatterns
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "abmci.settings")
 django.setup()
 
+django_asgi = get_asgi_application()
+
+from messagerie.routing import websocket_urlpatterns as messagerie_ws  # noqa: E402 (après django.setup)
+
 application = ProtocolTypeRouter({
-    "http": get_asgi_application(),
+    "http": django_asgi,
+    # Messagerie en premier : la route générique de django-notifications capte un segment quelconque
     "websocket": AuthMiddlewareStack(
-        URLRouter(websocket_urlpatterns)
+        URLRouter(messagerie_ws + websocket_urlpatterns)
     ),
 })

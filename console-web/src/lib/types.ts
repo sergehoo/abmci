@@ -328,7 +328,7 @@ export type SignalementLigne = {
   statut_label: string;
   created_at: string;
   signale_par: string | null;
-  cible: { type: "publication" | "commentaire" | "utilisateur"; id: number; auteur: string | null; texte: string; masque: boolean };
+  cible: { type: "publication" | "commentaire" | "utilisateur" | "story" | "message"; id: number; auteur: string | null; texte: string; masque: boolean };
   decision: string;
   traite_par: string | null;
   decidable: boolean;
@@ -363,3 +363,18 @@ export type GroupeLigne = {
   membres: number | null;
   en_attente: number | null;
 };
+
+export type FicheDoublon = {
+  fidele: number;
+  user: number;
+  nom: string;
+  email: string;
+  telephone: string | null;
+  naissance: string | null;
+  eglise: string | null;
+  inscrit_le: string;
+  derniere_connexion: string | null;
+  numero: string;
+};
+export type CandidatDoublon = { a: FicheDoublon; b: FicheDoublon; score: number; raisons: string[] };
+export type DecisionDoublon = { id: number; decision: string; decision_label: string; a: string; b: string; principal: string | null; par: string | null; le: string; note: string };
