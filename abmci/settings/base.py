@@ -91,6 +91,8 @@ INSTALLED_APPS = [
     'formation',
     'rbac',
     'console',
+    'alliance_id',
+    'communaute',
 ]
 
 MIDDLEWARE = [
@@ -169,6 +171,8 @@ REST_FRAMEWORK = {
         "dj_rest_auth": os.getenv("THROTTLE_AUTH_RATE", "20/min"),
         "qr-scan": os.getenv("THROTTLE_QR_SCAN_RATE", "30/min"),
         "console-login": os.getenv("THROTTLE_CONSOLE_LOGIN_RATE", "10/min"),
+        "communaute-ecriture": os.getenv("THROTTLE_COMMUNAUTE_RATE", "60/hour"),
+        "alliance-verification": os.getenv("THROTTLE_ALLIANCE_VERIF_RATE", "60/min"),
     },
 }
 

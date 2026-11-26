@@ -32,6 +32,7 @@ const fiche: FideleFiche = {
   date_bapteme: null, type_bapteme: null, lieu_bapteme: null, profession: "Comptable", entreprise: null, type_membre: null,
   membre: 1, conjoint: null, pere: null, mere: null, roles: [], transferts: [],
   droits: { update: true, delete: true, transfer: true }, derniere_connexion: null,
+  alliance_id: { numero: "ALC-000000007", statut: "actif", version: 1 },
 };
 const page = (results: FideleLigne[]) => ({ count: results.length, page: 1, pages: 1, page_size: 25, results });
 

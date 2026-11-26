@@ -1,6 +1,10 @@
 """API v2 (versionnée, cahier PROD-07) : administration React et paramétrage distant."""
 from django.urls import path
 
+from alliance_id import api as alliance
+from communaute import api as social
+
+from . import communaute as moderation
 from . import evenements, fideles, formations, mobile, organisation, parametres, pastorale, rapports, views
 
 app_name = "console"
@@ -63,4 +67,39 @@ urlpatterns = [
     # Application mobile
     path("flags/", views.FlagsView.as_view(), name="flags"),
     path("app/config/", mobile.AppConfigView.as_view(), name="app-config"),
+    # Alliance ID (mobile)
+    path("alliance-id/", alliance.MaCarteView.as_view(), name="ma-carte"),
+    path("alliance-id/rattachements/", alliance.MesRattachementsView.as_view(), name="mes-rattachements"),
+    path("alliance-id/rattachements/<int:pk>/annuler/", alliance.AnnulerRattachementView.as_view(),
+         name="annuler-rattachement"),
+    # Alliance ID (console)
+    path("console/alliance-id/verifier/", alliance.VerifierCarteView.as_view(), name="verifier-carte"),
+    path("console/rattachements/", alliance.RattachementsConsoleView.as_view(), name="rattachements"),
+    path("console/rattachements/<int:pk>/accepter/", alliance.DecisionRattachementView.as_view(),
+         {"decision": "accepter"}, name="rattachement-accepter"),
+    path("console/rattachements/<int:pk>/refuser/", alliance.DecisionRattachementView.as_view(),
+         {"decision": "refuser"}, name="rattachement-refuser"),
+    path("console/fideles/<int:pk>/alliance-id/", alliance.CarteFideleView.as_view(), name="carte-fidele"),
+    # Réseau social (mobile, flag « reseau_social »)
+    path("communaute/fil/", social.FilView.as_view(), name="fil"),
+    path("communaute/publications/<int:pk>/", social.PublicationView.as_view(), name="publication"),
+    path("communaute/publications/<int:pk>/reaction/", social.ReactionView.as_view(), name="reaction"),
+    path("communaute/publications/<int:pk>/commentaires/", social.CommentairesView.as_view(), name="commentaires"),
+    path("communaute/commentaires/<int:pk>/", social.CommentaireView.as_view(), name="commentaire-social"),
+    path("communaute/signalements/", social.SignalementView.as_view(), name="signaler"),
+    path("communaute/blocages/", social.BlocagesView.as_view(), name="blocages"),
+    path("communaute/blocages/<int:user_id>/", social.BlocageView.as_view(), name="blocage"),
+    path("communaute/groupes/", social.GroupesView.as_view(), name="groupes"),
+    path("communaute/groupes/<int:pk>/<str:action>/", social.AdhesionView.as_view(), name="adhesion"),
+    # Réseau social (console : modération et groupes)
+    path("console/communaute/signalements/", moderation.SignalementsView.as_view(), name="mod-signalements"),
+    path("console/communaute/signalements/<int:pk>/decision/", moderation.DecisionSignalementView.as_view(),
+         name="mod-decision"),
+    path("console/communaute/publications/", moderation.PublicationsModerationView.as_view(), name="mod-publications"),
+    path("console/communaute/publications/<int:pk>/", moderation.PublicationModerationView.as_view(),
+         name="mod-publication"),
+    path("console/communaute/groupes/", moderation.GroupesConsoleView.as_view(), name="mod-groupes"),
+    path("console/communaute/groupes/<int:pk>/", moderation.GroupeConsoleView.as_view(), name="mod-groupe"),
+    path("console/communaute/groupes/<int:pk>/membres/", moderation.MembresGroupeView.as_view(), name="mod-membres"),
+    path("console/communaute/adhesions/<int:pk>/", moderation.AdhesionConsoleView.as_view(), name="mod-adhesion"),
 ]

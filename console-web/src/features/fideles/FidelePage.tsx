@@ -103,6 +103,23 @@ function TransfertDialog({ fidele, open, onOpenChange }: { fidele: FideleFiche; 
   );
 }
 
+function CarteAction({ id, action, label, message, danger }: { id: number; action: string; label: string; message: string; danger?: boolean }) {
+  const qc = useQueryClient();
+  const toast = useToast();
+  const [ouvert, setOuvert] = useState(false);
+  return (
+    <>
+      <Button size="sm" variant={danger ? "ghost" : "outline"} className={danger ? "text-danger" : undefined} onClick={() => setOuvert(true)}>{label}</Button>
+      <ConfirmDialog open={ouvert} onOpenChange={setOuvert} danger={danger} title={`${label} ?`} message={message} confirmLabel={label}
+        onConfirm={async () => {
+          await api(`/console/fideles/${id}/alliance-id/`, { method: "POST", body: { action } });
+          qc.invalidateQueries({ queryKey: ["fidele", id] });
+          toast.success("Carte Alliance ID mise à jour.");
+        }} />
+    </>
+  );
+}
+
 function Historique({ id }: { id: number }) {
   const q = useQuery({ queryKey: ["fidele", id, "historique"], queryFn: () => api<HistoriqueEntree[]>(`/console/fideles/${id}/historique/`) });
   if (q.isPending) return <Skeleton className="h-40" />;
@@ -237,6 +254,18 @@ export function FidelePage() {
             <Item label="Fonction">{f.fonction?.name}</Item>
             <Item label="Rôles">{f.roles.join(", ")}</Item>
             <Item label="Église d'origine">{f.eglise_origine}</Item>
+          </Section>
+          <Section title="Alliance ID">
+            <Item label="Numéro">{f.alliance_id.numero}</Item>
+            <Item label="Carte">{f.alliance_id.statut === "actif" ? `Active (version ${f.alliance_id.version})` : "Suspendue"}</Item>
+            {f.droits.update && (
+              <div className="flex flex-wrap gap-2 sm:col-span-2 print:hidden">
+                <CarteAction id={f.id} action="reemettre" label="Réémettre la carte" message="Une nouvelle carte est émise : les cartes précédentes (perdue, capture d'écran…) ne sont plus valides." />
+                {f.alliance_id.statut === "actif"
+                  ? <CarteAction id={f.id} action="suspendre" label="Suspendre" message="La carte ne sera plus acceptée tant qu'elle n'est pas réactivée." danger />
+                  : <CarteAction id={f.id} action="reactiver" label="Réactiver" message="La carte redevient valide." />}
+              </div>
+            )}
           </Section>
           <Section title="Baptême, famille, profession">
             <Item label="Baptême">{[f.type_bapteme, f.date_bapteme && formatDate(f.date_bapteme), f.lieu_bapteme].filter(Boolean).join(" · ")}</Item>

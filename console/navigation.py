@@ -21,8 +21,15 @@ MODULES = [
         ("Référentiel", "spa", "/fideles", None),
         ("Ajouter un fidèle", "spa", "/fideles/nouveau", "fideles.create"),
         ("Corbeille", "spa", "/fideles/corbeille", "fideles.delete"),
+        ("Rattachements", "spa", "/fideles/rattachements", None),
+        ("Vérifier une carte Alliance ID", "spa", "/fideles/verifier-carte", None),
         ("Suivi des fidèles", "legacy", "suivie", None),
         ("Ancienne interface", "legacy", "membres", None),
+    ]),
+    ("communaute", "Communauté", "messages-square", "communaute.view", "reseau_social", [
+        ("Signalements", "spa", "/communaute/signalements", None),
+        ("Publications", "spa", "/communaute/publications", None),
+        ("Groupes", "spa", "/communaute/groupes", None),
     ]),
     ("pastorale", "Pastorale", "heart-handshake", "pastorale.view", None, [
         ("Prières (modération)", "spa", "/pastorale/prieres", None),

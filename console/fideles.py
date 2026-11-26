@@ -106,7 +106,14 @@ class FideleFicheSerializer(FideleLigneSerializer):
             "first_name", "last_name", "qlook_id", "birthdate", "age", "situation_matrimoniale", "signe",
             "nbr_enfants", "contry", "nationalite", "eglise_origine", "date_bapteme", "type_bapteme",
             "lieu_bapteme", "profession", "entreprise", "type_membre", "membre", "conjoint", "pere", "mere",
-            "roles", "transferts", "droits", "derniere_connexion"]
+            "roles", "transferts", "droits", "derniere_connexion", "alliance_id"]
+
+    alliance_id = serializers.SerializerMethodField()
+
+    def get_alliance_id(self, f):
+        from alliance_id.models import AllianceId
+        carte = AllianceId.pour(f.user)
+        return {"numero": carte.numero, "statut": carte.statut, "version": carte.version_carte}
 
     def get_type_membre(self, f):
         return _ref(f.type_membre)

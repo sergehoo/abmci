@@ -97,6 +97,7 @@ export type FideleFiche = FideleLigne & {
   transferts: { date: string; de: Ref | null; vers: Ref | null; motif: string; par: string | null }[];
   droits: { update: boolean; delete: boolean; transfer: boolean };
   derniere_connexion: string | null;
+  alliance_id: { numero: string; statut: string; version: number };
 };
 
 export type Referentiels = {
@@ -290,4 +291,75 @@ export type Rapport = {
   colonnes: { code: string; label: string }[];
   lignes: ({ eglise: Ref } & Record<string, number | null | Ref>)[];
   totaux: Record<string, number>;
+};
+
+// ---- Lot 04 ----------------------------------------------------------------------------------------
+export type Rattachement = {
+  id: number;
+  eglise: Ref;
+  message: string;
+  statut: "en_attente" | "acceptee" | "refusee" | "annulee";
+  statut_label: string;
+  created_at: string;
+  traite_le: string | null;
+  motif_refus: string;
+  demandeur: { id: number; name: string; email: string; fidele: number | null; eglise_actuelle: string | null };
+  traite_par: string | null;
+  decidable: boolean;
+};
+
+export type VerificationCarte = {
+  valide: boolean;
+  motif: string | null;
+  numero?: string;
+  statut?: string;
+  nom?: string;
+  photo?: string | null;
+  eglise?: Ref | null;
+  statut_membre?: string | null;
+  membre_depuis?: string | null;
+};
+
+export type SignalementLigne = {
+  id: number;
+  motif: string;
+  details: string;
+  statut: string;
+  statut_label: string;
+  created_at: string;
+  signale_par: string | null;
+  cible: { type: "publication" | "commentaire" | "utilisateur"; id: number; auteur: string | null; texte: string; masque: boolean };
+  decision: string;
+  traite_par: string | null;
+  decidable: boolean;
+};
+
+export type PublicationModeration = {
+  id: number;
+  auteur: string | null;
+  texte: string;
+  images: number;
+  groupe: string | null;
+  eglise: string | null;
+  visibilite: string;
+  created_at: string;
+  commentaires: number;
+  signalements: number;
+  masque: boolean;
+  masque_motif: string;
+  masque_par: string | null;
+  moderable: boolean;
+};
+
+export type GroupeLigne = {
+  id: number;
+  nom: string;
+  description: string;
+  categorie: string;
+  categorie_label: string;
+  visibilite: "public" | "prive";
+  eglise: Ref | null;
+  actif: boolean;
+  membres: number | null;
+  en_attente: number | null;
 };

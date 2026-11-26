@@ -1,0 +1,168 @@
+"""Réseau social Alliance Connect (cahier INN-01 fil d'actualité, INN-02 communautés, MOB-15 signalement
+et blocage). Activé par le feature flag « reseau_social » ; modération réversible (masquage motivé)."""
+from django.conf import settings
+from django.db import models
+
+User = settings.AUTH_USER_MODEL
+
+
+class Moderable(models.Model):
+    masque = models.BooleanField(default=False, db_index=True)
+    masque_motif = models.CharField(max_length=300, blank=True, default="")
+    masque_par = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    masque_le = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        abstract = True
+
+
+class Groupe(models.Model):
+    class Categorie(models.TextChoices):
+        JEUNESSE = "jeunesse", "Jeunesse"
+        FEMMES = "femmes", "Femmes"
+        HOMMES = "hommes", "Hommes"
+        COUPLES = "couples", "Couples"
+        CHORALE = "chorale", "Chorale"
+        ETUDIANTS = "etudiants", "Étudiants"
+        PROFESSIONNELS = "professionnels", "Professionnels"
+        DIASPORA = "diaspora", "Diaspora"
+        PRIERE = "priere", "Prière"
+        AUTRE = "autre", "Autre"
+
+    class Visibilite(models.TextChoices):
+        PUBLIC = "public", "Public (adhésion libre)"
+        PRIVE = "prive", "Privé (adhésion validée)"
+
+    nom = models.CharField(max_length=120)
+    description = models.TextField(blank=True, default="")
+    categorie = models.CharField(max_length=20, choices=Categorie.choices, default=Categorie.AUTRE)
+    visibilite = models.CharField(max_length=10, choices=Visibilite.choices, default=Visibilite.PUBLIC)
+    eglise = models.ForeignKey("fidele.Eglise", on_delete=models.CASCADE, null=True, blank=True,
+                               related_name="groupes", help_text="Vide : groupe national.")
+    actif = models.BooleanField(default=True)
+    created_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("nom",)
+
+    def __str__(self):
+        return self.nom
+
+
+class Adhesion(models.Model):
+    class Role(models.TextChoices):
+        MEMBRE = "membre", "Membre"
+        RESPONSABLE = "responsable", "Responsable"
+
+    class Statut(models.TextChoices):
+        EN_ATTENTE = "en_attente", "En attente"
+        ACTIF = "actif", "Active"
+
+    groupe = models.ForeignKey(Groupe, on_delete=models.CASCADE, related_name="adhesions")
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="adhesions_groupes")
+    role = models.CharField(max_length=12, choices=Role.choices, default=Role.MEMBRE)
+    statut = models.CharField(max_length=12, choices=Statut.choices, default=Statut.ACTIF)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = [("groupe", "user")]
+
+
+class Publication(Moderable):
+    class Visibilite(models.TextChoices):
+        TOUS = "tous", "Toute la communauté"
+        ASSEMBLEE = "assemblee", "Mon assemblée"
+
+    auteur = models.ForeignKey(User, on_delete=models.CASCADE, related_name="publications")
+    texte = models.TextField(blank=True, default="")
+    groupe = models.ForeignKey(Groupe, on_delete=models.CASCADE, null=True, blank=True, related_name="publications")
+    # Assemblée de l'auteur au moment de publier : cloisonnement de la modération et visibilité « assemblée »
+    eglise = models.ForeignKey("fidele.Eglise", on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    visibilite = models.CharField(max_length=10, choices=Visibilite.choices, default=Visibilite.TOUS)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    modifie_le = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ("-created_at",)
+        indexes = [models.Index(fields=["groupe", "-created_at"]), models.Index(fields=["eglise", "-created_at"])]
+
+
+class PublicationImage(models.Model):
+    publication = models.ForeignKey(Publication, on_delete=models.CASCADE, related_name="images")
+    image = models.ImageField(upload_to="communaute/%Y/%m/")
+    ordre = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ("ordre", "pk")
+
+
+class Reaction(models.Model):
+    class Type(models.TextChoices):
+        AMEN = "amen", "Amen"
+        COEUR = "coeur", "J'aime"
+        PRIERE = "priere", "Je prie"
+
+    publication = models.ForeignKey(Publication, on_delete=models.CASCADE, related_name="reactions")
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="reactions_communaute")
+    type = models.CharField(max_length=10, choices=Type.choices, default=Type.AMEN)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = [("publication", "user")]
+
+
+class Commentaire(Moderable):
+    publication = models.ForeignKey(Publication, on_delete=models.CASCADE, related_name="commentaires")
+    auteur = models.ForeignKey(User, on_delete=models.CASCADE, related_name="commentaires_communaute")
+    texte = models.CharField(max_length=2000)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ("created_at",)
+
+
+class Signalement(models.Model):
+    class Motif(models.TextChoices):
+        SPAM = "spam", "Spam ou publicité"
+        INAPPROPRIE = "inapproprie", "Contenu inapproprié"
+        HARCELEMENT = "harcelement", "Harcèlement"
+        FAUSSE_INFO = "fausse_info", "Fausse information"
+        DONNEES = "donnees", "Données personnelles exposées"
+        AUTRE = "autre", "Autre"
+
+    class Statut(models.TextChoices):
+        OUVERT = "ouvert", "À traiter"
+        TRAITE = "traite", "Contenu masqué"
+        REJETE = "rejete", "Sans suite"
+
+    auteur = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, related_name="signalements_emis")
+    publication = models.ForeignKey(Publication, on_delete=models.CASCADE, null=True, blank=True,
+                                    related_name="signalements")
+    commentaire = models.ForeignKey(Commentaire, on_delete=models.CASCADE, null=True, blank=True,
+                                    related_name="signalements")
+    utilisateur = models.ForeignKey(User, on_delete=models.CASCADE, null=True, blank=True,
+                                    related_name="signalements_recus")
+    motif = models.CharField(max_length=15, choices=Motif.choices)
+    details = models.CharField(max_length=1000, blank=True, default="")
+    statut = models.CharField(max_length=10, choices=Statut.choices, default=Statut.OUVERT, db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    traite_par = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    traite_le = models.DateTimeField(null=True, blank=True)
+    decision = models.CharField(max_length=300, blank=True, default="")
+
+    class Meta:
+        ordering = ("-created_at",)
+        constraints = [models.CheckConstraint(
+            check=models.Q(publication__isnull=False) | models.Q(commentaire__isnull=False)
+            | models.Q(utilisateur__isnull=False), name="signalement_avec_cible")]
+
+
+class Blocage(models.Model):
+    """Un utilisateur bloqué ne voit plus les contenus de celui qui le bloque, et inversement."""
+    bloqueur = models.ForeignKey(User, on_delete=models.CASCADE, related_name="blocages_emis")
+    bloque = models.ForeignKey(User, on_delete=models.CASCADE, related_name="blocages_recus")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = [("bloqueur", "bloque")]
