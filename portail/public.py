@@ -25,7 +25,8 @@ from formation.models import Formation, FormationInscription, FormationSession
 from rbac.models import FeatureFlag, ParametresMobile
 from rbac.services import resolve_grants
 
-from .models import Invitation, PagePortail
+from .medias import predications
+from .models import Invitation, PagePortail, ParametresPortail
 
 
 def portail_ouvert():
@@ -169,6 +170,7 @@ class AccueilView(PublicView):
                 vues.add(s.formation_id)
                 formations.append(formation_publique(s.formation, [s]))
         p = ParametresMobile.courant()
+        reglages = ParametresPortail.courant()
         return Response({
             "verset": verset_du_jour(),
             "evenements": [evenement_public(request, e) for e in evenements],
@@ -177,8 +179,22 @@ class AccueilView(PublicView):
             "chiffres": {"assemblees": Eglise.objects.count(),
                          "evenements_a_venir": evenements_publics().filter(date_fin__gte=maintenant).count()},
             "application": {"android": p.url_android or None, "ios": p.url_ios or None},
+            "predications": predications(reglages, limite=3)["videos"],
+            "contact": contact(reglages),
             "apercu": self.apercu,
         })
+
+
+def contact(r):
+    return {"email": r.email_contact or None, "telephone": r.telephone_contact or None, "adresse": r.adresse or None,
+            "facebook": r.lien_facebook or None, "youtube": r.lien_youtube or None}
+
+
+class PredicationsView(PublicView):
+    duree_cache = 600
+
+    def get(self, request):
+        return Response(predications(ParametresPortail.courant()))
 
 
 class AssembleesView(PublicView):

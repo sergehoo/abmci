@@ -1,7 +1,7 @@
 from django.contrib import admin
 from simple_history.admin import SimpleHistoryAdmin
 
-from .models import Invitation, PagePortail
+from .models import Invitation, PagePortail, ParametresPortail
 
 
 @admin.register(PagePortail)
@@ -17,3 +17,8 @@ class InvitationAdmin(admin.ModelAdmin):
     list_filter = ("active",)
     raw_id_fields = ("auteur", "evenement")
     readonly_fields = ("jeton", "vues")
+
+
+@admin.register(ParametresPortail)
+class ParametresPortailAdmin(SimpleHistoryAdmin):
+    list_display = ("__str__", "youtube_chaine", "updated_at")

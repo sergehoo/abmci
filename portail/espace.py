@@ -2,13 +2,12 @@
 
 Toute réponse de cet espace est privée : jamais mise en cache, jamais indexée."""
 from django.contrib.auth import authenticate, get_user_model, login, logout
-from django.utils.cache import add_never_cache_headers
 from django.utils.decorators import method_decorator
 from django.views.decorators.csrf import csrf_protect
 from rest_framework import serializers, status
 from rest_framework.authentication import SessionAuthentication
 from rest_framework.exceptions import NotFound
-from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -16,31 +15,17 @@ from alliance_id.api import _identite
 from alliance_id.models import AllianceId
 from dj_rest_auth.jwt_auth import JWTCookieAuthentication
 
+from .membre import EspaceView, espaces
 from .models import Invitation
 from .public import apercu_autorise, evenement_public, evenements_publics, portail_ouvert
-
-
-class EspaceView(APIView):
-    authentication_classes = [SessionAuthentication]
-    permission_classes = [IsAuthenticated]
-
-    def initial(self, request, *args, **kwargs):
-        super().initial(request, *args, **kwargs)
-        if not portail_ouvert() and not apercu_autorise(request.user):
-            raise NotFound("Portail non ouvert.")
-
-    def finalize_response(self, request, response, *args, **kwargs):
-        response = super().finalize_response(request, response, *args, **kwargs)
-        add_never_cache_headers(response)
-        response["X-Robots-Tag"] = "noindex, nofollow"
-        return response
 
 
 def membre(user):
     fidele = getattr(user, "fidele", None)
     return {
-        "prenom": user.first_name or "", "nom": user.last_name or "", "email": user.email,
+        "id": user.pk, "prenom": user.first_name or "", "nom": user.last_name or "", "email": user.email,
         "eglise": {"id": fidele.eglise_id, "nom": fidele.eglise.name} if fidele and fidele.eglise_id else None,
+        "espaces": espaces(user),
     }
 
 

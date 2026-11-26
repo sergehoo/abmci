@@ -1,7 +1,9 @@
 """WebSocket de la messagerie : `wss://…/ws/messagerie/`.
 
 Le jeton JWT est envoyé dans le premier message ({"type": "auth", "token": "…"}) et non dans l'URL
-(les URL finissent dans les journaux des proxys). Sans authentification valide sous 10 s : fermeture 4401.
+(les URL finissent dans les journaux des proxys). Le portail web envoie à la place un ticket signé de 60 s
+({"type": "auth", "ticket": "…"}, délivré à la session par /api/v2/portail/messagerie/ticket/).
+Sans authentification valide sous 10 s : fermeture 4401.
 Le serveur pousse ensuite les évènements de l'utilisateur : message, lecture, suppression."""
 import asyncio
 
@@ -32,7 +34,7 @@ class MessagerieConsumer(AsyncJsonWebsocketConsumer):
 
     async def receive_json(self, content, **kwargs):
         if content.get("type") == "auth" and self.user_id is None:
-            user_id = await self._authentifier(content.get("token"))
+            user_id = await self._authentifier(content.get("token"), content.get("ticket"))
             if user_id is None:
                 await self.close(code=4401)
                 return
@@ -46,17 +48,23 @@ class MessagerieConsumer(AsyncJsonWebsocketConsumer):
         await self.send_json(event["data"])
 
     @database_sync_to_async
-    def _authentifier(self, token):
-        if not token or not isinstance(token, str):
-            return None
+    def _authentifier(self, token, ticket=None):
         from django.contrib.auth import get_user_model
         from rest_framework_simplejwt.exceptions import TokenError
         from rest_framework_simplejwt.tokens import AccessToken
 
         from rbac.services import flags_for
-        try:
-            user_id = AccessToken(token)["user_id"]
-        except (TokenError, KeyError):
+        if isinstance(ticket, str) and ticket:
+            from portail.membre import utilisateur_du_ticket
+            user_id = utilisateur_du_ticket(ticket)
+            if user_id is None:
+                return None
+        elif isinstance(token, str) and token:
+            try:
+                user_id = AccessToken(token)["user_id"]
+            except (TokenError, KeyError):
+                return None
+        else:
             return None
         user = get_user_model().objects.filter(pk=user_id, is_active=True).first()
         if user is None or not flags_for(user).get("messagerie"):

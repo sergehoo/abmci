@@ -19,15 +19,20 @@ from django.utils.text import Truncator
 from fidele.models import BibleVerse, Eglise
 from formation.models import Formation
 
-from .models import Invitation, PagePortail
+from .medias import predications
+from .models import Invitation, PagePortail, ParametresPortail
 from .public import apercu_autorise, evenements_publics, portail_ouvert, prenom
 
 SITE = "ABMCI"
 DESCRIPTION = ("Assemblées, événements, formations et Bible de l'ABMCI : retrouvez la communauté "
                "Alliance Connect près de chez vous.")
-CSP = ("default-src 'self'; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline'; "
-       "font-src 'self' data:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; "
-       "frame-ancestors 'none'; base-uri 'self'; form-action 'self'")
+def csp(request):
+    """WebSocket de messagerie limité à l'hôte du portail ; lecteur vidéo limité à youtube-nocookie."""
+    ws = f"{'wss' if request.is_secure() else 'ws'}://{request.get_host()}"
+    return ("default-src 'self'; img-src 'self' data: blob: https:; media-src 'self' blob:; "
+            "style-src 'self' 'unsafe-inline'; font-src 'self' data:; "
+            f"connect-src 'self' {ws}; manifest-src 'self'; worker-src 'self'; "
+            "frame-src https://www.youtube-nocookie.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'")
 PRIVEES = re.compile(r"^(espace|connexion)(/|$)")
 DEBUT_TETE, FIN_TETE = "<!--portail:head-->", "<!--/portail:head-->"
 PRERENDU = "<!--portail:ssr-->"
@@ -167,6 +172,12 @@ def meta_pour(request, chemin):
                         corps=format_html("<h1>{}</h1>", "La Bible en ligne"))
         return Meta("La Bible en ligne", indexable=False)
 
+    if tete == "predications" and len(morceaux) == 1:
+        d = predications(ParametresPortail.courant(), limite=15)
+        return Meta("Prédications", "Les dernières prédications et cultes de l'ABMCI en vidéo.",
+                    corps=format_html("<h1>Prédications</h1>{}", _liens(
+                        (f"https://www.youtube.com/watch?v={v['id']}", v["titre"], "") for v in d["videos"])))
+
     if tete == "i" and len(morceaux) == 2:
         inv = (Invitation.objects.select_related("auteur", "evenement").filter(jeton=morceaux[1], active=True).first())
         if not inv:
@@ -259,7 +270,7 @@ def portail_spa(request, path=""):
     if meta.corps:
         html = html.replace(PRERENDU, f'<main class="prerendu">{meta.corps}</main>', 1)
     resp = HttpResponse(html, status=meta.statut, content_type="text/html; charset=utf-8")
-    resp["Content-Security-Policy"] = CSP
+    resp["Content-Security-Policy"] = csp(request)
     resp["X-Frame-Options"] = "DENY"
     resp["Referrer-Policy"] = "strict-origin-when-cross-origin"
     if not meta.indexable:
@@ -286,7 +297,8 @@ def sitemap_xml(request):
     if not portail_ouvert():
         raise Http404()
     base = request.build_absolute_uri("/portail/")
-    urls = [(base, None)] + [(f"{base}{p}", None) for p in ("evenements", "assemblees", "formations", "decouvrir", "bible")]
+    rubriques = ("evenements", "assemblees", "formations", "predications", "decouvrir", "bible")
+    urls = [(base, None)] + [(f"{base}{p}", None) for p in rubriques]
     urls += [(f"{base}evenements/{code}", None) for code in
              evenements_publics().filter(date_fin__gte=timezone.now()).order_by("date_debut")
              .values_list("code", flat=True)[:2000]]

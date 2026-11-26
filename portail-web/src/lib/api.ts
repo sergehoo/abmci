@@ -38,23 +38,18 @@ function messageFrom(data: unknown, status: number): string {
   return `Erreur ${status}`;
 }
 
-type Options = { method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE"; body?: unknown; signal?: AbortSignal };
+type Methode = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+type Options = { method?: Methode; body?: unknown; signal?: AbortSignal };
 
-export async function api<T>(path: string, { method = "GET", body, signal }: Options = {}): Promise<T> {
+async function envoyer<T>(path: string, method: Methode, body: BodyInit | undefined, json: boolean, signal?: AbortSignal): Promise<T> {
   const headers: Record<string, string> = { Accept: "application/json" };
   if (method !== "GET") {
-    headers["Content-Type"] = "application/json";
+    if (json) headers["Content-Type"] = "application/json";
     headers["X-CSRFToken"] = getCookie("csrftoken") ?? "";
   }
   let res: Response;
   try {
-    res = await fetch(`/api/v2${path}`, {
-      method,
-      headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
-      credentials: "same-origin",
-      signal,
-    });
+    res = await fetch(`/api/v2${path}`, { method, headers, body, credentials: "same-origin", signal });
   } catch (e) {
     if ((e as Error).name === "AbortError") throw e;
     throw new ApiError(0, "Connexion impossible. Vérifiez votre réseau.");
@@ -63,6 +58,15 @@ export async function api<T>(path: string, { method = "GET", body, signal }: Opt
   const data = await res.json().catch(() => null);
   if (!res.ok) throw new ApiError(res.status, messageFrom(data, res.status), fieldErrors(data));
   return data as T;
+}
+
+export function api<T>(path: string, { method = "GET", body, signal }: Options = {}): Promise<T> {
+  return envoyer<T>(path, method, body === undefined ? undefined : JSON.stringify(body), true, signal);
+}
+
+/** Envoi multipart (photos, fichiers) : le navigateur fixe lui-même l'en-tête Content-Type. */
+export function apiForm<T>(path: string, form: FormData, method: "POST" | "PATCH" = "POST"): Promise<T> {
+  return envoyer<T>(path, method, form, false);
 }
 
 /** Garantit la présence du cookie CSRF (avant la connexion). */

@@ -1,4 +1,5 @@
 from datetime import datetime
+import logging
 import random
 from typing import Optional
 
@@ -67,8 +68,12 @@ def notify_new_prayer(sender, instance: PrayerRequest, created, **kwargs):
     title = 'Nouveau sujet de prière'
     body = instance.title[:120]
     data = {'type': 'prayer', 'prayer_id': instance.id}
-    # Topic global
-    send_to_topic('prayers', title, body, data)
+    # Topic global — une notification en échec ne doit jamais annuler la publication de la demande
+    try:
+        send_to_topic('prayers', title, body, data)
+    except Exception:
+        logging.getLogger(__name__).exception("Notification « nouveau sujet de prière » non envoyée (#%s)",
+                                              instance.pk)
     # Optionnel: topic par église
     # send_to_topic(f'eglise_{instance.user.fidele.eglise_id}', title, body, data)
     # In-app (persistante) pour followers/église par ex. (à adapter)

@@ -1,9 +1,12 @@
 """API du portail communautaire, montée sous /api/v2/ (publique : public/… ; espace membre : portail/…)."""
 from django.urls import path
 
+from communaute import api as social
 from console.views import CsrfView
+from messagerie import api as messagerie
 
-from . import espace, public
+from . import dons, espace, prieres, public, solidarite
+from .membre import TicketMessagerieView, pour_le_web as web
 
 app_name = "portail"
 
@@ -24,6 +27,7 @@ urlpatterns = [
     path("public/bible/<str:version>/<str:livre>/<int:chapitre>/", public.BibleChapitreView.as_view(),
          name="bible-chapitre"),
     path("public/invitations/<str:jeton>/", public.InvitationPubliqueView.as_view(), name="invitation-publique"),
+    path("public/predications/", public.PredicationsView.as_view(), name="predications"),
     # Espace membre
     path("portail/auth/csrf/", CsrfView.as_view(), name="csrf"),
     path("portail/auth/connexion/", espace.ConnexionView.as_view(), name="connexion"),
@@ -32,4 +36,33 @@ urlpatterns = [
     path("portail/carte/", espace.CarteView.as_view(), name="carte"),
     path("portail/invitations/", espace.InvitationsView.as_view(), name="invitations"),
     path("portail/invitations/<str:jeton>/", espace.InvitationDetailView.as_view(), name="invitation"),
+    # Espace membre — vague 2 : mur de prières, dons, entraide
+    path("portail/prieres/", prieres.ListePrieresView.as_view(), name="prieres"),
+    path("portail/prieres/<int:pk>/", prieres.PriereView.as_view(), name="priere"),
+    path("portail/prieres/<int:pk>/amen/", prieres.AmenView.as_view(), name="priere-amen"),
+    path("portail/prieres/<int:pk>/commentaires/", prieres.CommentairesPriereView.as_view(), name="priere-commentaires"),
+    path("portail/dons/", dons.DonsView.as_view(), name="dons"),
+    path("portail/dons/<str:reference>/verifier/", dons.VerifierDonView.as_view(), name="don-verifier"),
+    path("portail/entraide/", solidarite.EntraideView.as_view(), name="entraide"),
+    # Réseau social et messagerie : vues de l'API mobile en version « session » (mêmes règles, mêmes flags)
+    path("portail/communaute/fil/", web(social.FilView).as_view(), name="fil"),
+    path("portail/communaute/publications/<int:pk>/", web(social.PublicationView).as_view(), name="publication"),
+    path("portail/communaute/publications/<int:pk>/reaction/", web(social.ReactionView).as_view(), name="reaction"),
+    path("portail/communaute/publications/<int:pk>/commentaires/", web(social.CommentairesView).as_view(),
+         name="commentaires"),
+    path("portail/communaute/commentaires/<int:pk>/", web(social.CommentaireView).as_view(), name="commentaire"),
+    path("portail/communaute/signalements/", web(social.SignalementView).as_view(), name="signaler"),
+    path("portail/communaute/blocages/", web(social.BlocagesView).as_view(), name="blocages"),
+    path("portail/communaute/blocages/<int:user_id>/", web(social.BlocageView).as_view(), name="blocage"),
+    path("portail/communaute/groupes/", web(social.GroupesView).as_view(), name="groupes"),
+    path("portail/communaute/groupes/<int:pk>/<str:action>/", web(social.AdhesionView).as_view(), name="adhesion"),
+    path("portail/messagerie/ticket/", TicketMessagerieView.as_view(), name="messagerie-ticket"),
+    path("portail/messagerie/conversations/", web(messagerie.ConversationsView).as_view(), name="conversations"),
+    path("portail/messagerie/conversations/<int:pk>/messages/", web(messagerie.MessagesView).as_view(),
+         name="messages"),
+    path("portail/messagerie/conversations/<int:pk>/lu/", web(messagerie.LuView).as_view(), name="lu"),
+    path("portail/messagerie/conversations/<int:pk>/participants/", web(messagerie.ParticipantsView).as_view(),
+         name="participants"),
+    path("portail/messagerie/messages/<int:pk>/", web(messagerie.MessageView).as_view(), name="message"),
+    path("portail/messagerie/contacts/", web(messagerie.ContactsView).as_view(), name="contacts"),
 ]

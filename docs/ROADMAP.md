@@ -9,7 +9,7 @@ Référence : `docs/CAHIER_DES_CHARGES_V2.md` (§18). Chaque lot est testé puis
 | 02 | Migration administration : fidèles, assemblées, événements, formations, Eden, prières, rapports | P0 | **Livré (vagues 1 et 2, non déployé)** — reste : parité validée par les utilisateurs, modules de formation, dons |
 | 03 | Flutter : design, navigation, sessions, push, parcours existants | P0 | **Livré : 1.2.0+20** (paramétrage distant, mises à jour, biométrie, préférences de notification, accessibilité, Crashlytics) — non publié |
 | 04 | Alliance ID, réseau social, groupes, messagerie, stories | P1 | **Livré (vagues 1 et 2, non déployé)** — fonctions sociales derrière flags désactivés ; recette sur staging |
-| 05 | Portail communautaire web | P1 | **Vague 1 livrée (branche `v2/lot05-portail`, non déployée)** — portail public + SEO, espace membre (carte, invitations), pages éditoriales ; flag `portail` désactivé. Vague 2 : fil, prières, dons, messagerie web, prédications, solidarité |
+| 05 | Portail communautaire web | P1 | **Livré (vagues 1 et 2, branches `v2/lot05-portail` et `v2/lot05-vague2`, non déployé)** — portail public + SEO, prédications, espace membre complet (carte, invitations, fil, prières, messagerie, dons, entraide) ; app 1.5.0+23 (invitation) ; flag `portail` désactivé |
 | 06 | Spiritualité, pastorale, Bible, directs, événements, médiathèque | P1 | À faire |
 | 07 | Solidarité, emploi, business, bénévolat, financement | P2 | À faire |
 | 08 | Academy, Kids, quiz, mentorat | P2 | À faire |
@@ -28,7 +28,8 @@ Référence : `docs/CAHIER_DES_CHARGES_V2.md` (§18). Chaque lot est testé puis
 6. Recherche globale serveur (ADM-12), MFA des administrateurs, notifications temps réel, régions / districts.
 7. **Portail (lot 05)** : rédiger les pages « Découvrir » et choisir les événements à publier, valider le rendu
    des liens partagés (WhatsApp, Facebook) sur staging, puis ouvrir le flag `portail` ; déclarer le sitemap à
-   Google Search Console. Vague 2 : espace membre complet et bouton « Inviter » dans l'application.
+   Google Search Console. Renseigner la chaîne YouTube des prédications ; tester un don réel de faible montant
+   sur staging (retour Paystack vers le portail) avant ouverture.
 
 ## Règles de migration (expand & contract)
 

@@ -124,4 +124,5 @@ urlpatterns = [
     # Communication : portail public
     path("console/portail/pages/", portail.PagesView.as_view(), name="portail-pages"),
     path("console/portail/pages/<int:pk>/", portail.PageView.as_view(), name="portail-page"),
+    path("console/portail/parametres/", portail.ParametresPortailView.as_view(), name="portail-parametres"),
 ]

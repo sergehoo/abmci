@@ -36,4 +36,24 @@ describe("Lot 05 — portail public", () => {
     );
     expect(versSlug("Œuvres sociales & Évangélisation")).toBe("oeuvres-sociales-evangelisation");
   });
+
+  it("paramètres du portail : enregistre la chaîne YouTube et affiche l'erreur de format", async () => {
+    let corps: string | undefined;
+    const p = { youtube_chaine: "", lien_youtube: "", lien_facebook: "", email_contact: "", telephone_contact: "", adresse: "", updated_at: "2026-11-26T10:00:00Z", modifiable: true };
+    mockApi((url, init) => {
+      if (url.endsWith("/console/session/")) return { body: communication };
+      if (url.endsWith("/console/portail/parametres/") && init?.method === "PATCH") {
+        corps = init.body as string;
+        return { status: 400, body: { youtube_chaine: ["Identifiant de chaîne attendu (24 caractères commençant par « UC »)."] } };
+      }
+      if (url.endsWith("/console/portail/parametres/")) return { body: p };
+      return { status: 404 };
+    });
+    renderRoutes(routes, "/communication/parametres");
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText(/identifiant de la chaîne/i), "UCabc");
+    await user.click(screen.getByRole("button", { name: /enregistrer/i }));
+    expect(await screen.findByText(/24 caractères commençant/)).toBeInTheDocument();
+    expect(JSON.parse(corps!).youtube_chaine).toBe("UCabc");
+  });
 });

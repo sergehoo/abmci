@@ -236,6 +236,46 @@ Application 1.4.0+22 installée sur le Samsung : fonctionne avec la production a
 **Vague 2 prévue** : espace membre complet (fil, prières, dons, messagerie web), prédications et médiathèque,
 solidarité, partage depuis l'application vers le portail.
 
+### Lot 05 — vague 2 (non déployée) : espace membre complet, prédications, invitation depuis l'application
+
+**Espace membre web** (`/portail/espace/…`, session Django + CSRF, réponses privées jamais mises en cache ni
+indexées) — onglets affichés selon les mêmes flags que l'application :
+- **Communauté** (flag `reseau_social`) : fil, publication avec photos, réactions, commentaires, signalement,
+  blocage, groupes. Les vues de l'API mobile sont **réutilisées telles quelles** sous des routes
+  `/api/v2/portail/communaute/…` en version « session » : mêmes règles et mêmes flags ; les routes mobiles ne
+  changent pas (le JWT est refusé côté portail, la session côté mobile — testé).
+- **Prières** (flag `prieres`) : mur, demande (anonyme possible), « Je prie pour toi », encouragements, retrait de
+  sa demande ; modération réversible respectée ; aucune adresse e-mail exposée.
+- **Messages** (flag `messagerie`) : conversations, recherche de contacts, envoi texte / photo / vocal / PDF,
+  accusés de lecture, suppression. Temps réel par WebSocket authentifié avec un **ticket signé de 60 s** délivré à
+  la session (le cookie n'est pas utilisé par le WebSocket) ; repli automatique sur un rafraîchissement de 10 s.
+- **Dons** (Paystack, comme l'application) : catégories et bornes, franc CFA par défaut, redirection **vers
+  paystack.com uniquement** (contrôle serveur et navigateur), vérification serveur au retour (montant contrôlé),
+  historique personnel ; un don anonyme n'est pas rattaché au compte.
+- **Entraide** (signalements d'assistance) : demande transmise aux responsables de l'assemblée (circuit et
+  notifications existants), suivi de ses seules demandes et de la réponse une fois résolue.
+
+**Prédications** (`/portail/predications`, public, indexable) : dernières vidéos de la chaîne YouTube officielle,
+lues côté serveur dans son flux public (aucune clé d'API, cache 30 min, copie de secours 7 jours), lecteur
+intégré `youtube-nocookie`, bouton « Regarder le direct ». Chaîne, réseaux et contact se règlent dans la console
+(Communication → Paramètres du portail, portée nationale). Identifiant de la chaîne @EGLISEABMCI relevé sur sa
+page publique : `UCi2WIBsPCQycQK2NYwKA61Q` (vérifié : 15 vidéos lues).
+
+**Application 1.5.0+23** : le bouton Partager de la fiche événement (jusqu'ici « à implémenter ») partage titre,
+date et lieu et, si le portail est ouvert, un lien d'invitation personnel ; « Inviter un proche » dans le menu de
+l'accueil (flag `portail`). Testée sur le Samsung avec la production actuelle (partage sans lien, portail fermé).
+
+**Correctif** : une notification Firebase en échec ne bloque plus la publication d'une demande de prière
+(application et portail).
+
+**Tests** : Django 4.2 — 165 tests OK (dont 24 vague 2 : session / CSRF, cloisonnement mobile-web, flags,
+prières, dons Paystack simulés, entraide, flux YouTube, WebSocket par ticket) ; console — 18 Vitest ; portail —
+17 Vitest ; Flutter — 30 tests. Recette dans le navigateur sur données locales (publication, réaction,
+suppression, lecture vidéo sans violation CSP).
+
+**Non couvert dans cette vague** : stories et appels sur le web (application seulement), dons récurrents, reçus
+numériques (cahier §12), médiathèque éditorialisée (lot 06).
+
 ## 6. Déploiement de la console (quand validé)
 
 Le code est monté dans le conteneur (`.:/app`) : la build doit exister sur l'hôte.
@@ -250,7 +290,9 @@ Portail (lot 05), même principe :
 docker run --rm -v "$PWD/portail-web":/w -w /w node:22-alpine sh -c "npm ci && npm run build"
 docker compose exec -T abmciweb python manage.py migrate event portail
 ```
-Puis rédiger les pages, publier des événements et activer le flag `portail` (Paramètres → Fonctionnalités).
+Puis rédiger les pages, publier des événements, renseigner la chaîne YouTube (Communication → Paramètres du
+portail) et activer le flag `portail` (Paramètres → Fonctionnalités). La vague 2 modifie le consommateur
+WebSocket de la messagerie (ticket du portail) : redémarrer les workers web.
 
 ## 7. Matrice des 30 innovations
 
@@ -260,31 +302,31 @@ Légende : **Existant** (en production) · **Partiel** (base présente, à compl
 |---|---|---|---|---|
 | INN-01 | Fil d'actualité | Partiel | Fil communautaire (texte, photos, réactions, commentaires) derrière flag — lot 04 | Oui (API + console + Flutter) |
 | INN-02 | Communautés | Partiel | Groupes publics / privés, adhésions, responsables — lot 04 | Oui (API + console) |
-| INN-03 | Messagerie | Partiel | Conversations privées / collectives, temps réel, vocaux, lecture (lot 04 v2) ; reste : appels | Oui (API + WebSocket + Flutter) |
+| INN-03 | Messagerie | Partiel | Conversations privées / collectives, temps réel, vocaux, lecture (lot 04 v2), messagerie web du portail (lot 05 v2) ; reste : appels | Oui (API + WebSocket + Flutter + Vitest) |
 | INN-04 | Stories | Existant (non activé) | Stories 24 h, audience, vues, réactions (lot 04 v2) | Oui (API + Flutter) |
 | INN-05 | Assistant spirituel | À développer | Bible hors ligne (sources) | — |
 | INN-06 | Prédications intelligentes | À développer | — | — |
 | INN-07 | Parcours spirituel | Partiel | Verset du jour par assemblée, lecteur Bible | Oui (verset du jour) |
 | INN-08 | Traduction | À développer | — | — |
-| INN-09 | Mur de prières | Partiel | Demandes publiques / anonymes, « J'aime », commentaires, audio, modération réversible (lot 02) | Oui (API + appareil + modération) |
+| INN-09 | Mur de prières | Partiel | Demandes publiques / anonymes, « J'aime », commentaires, audio, modération réversible (lot 02), mur de prières web (lot 05 v2) | Oui (API + appareil + modération + Vitest) |
 | INN-10 | Rendez-vous pastoral | Partiel | Entretiens pastoraux, rendez-vous et visites (web) | Oui (accès web) |
 | INN-11 | Journal spirituel | À développer | — | — |
 | INN-12 | Salons de prière | À développer | — | — |
-| INN-13 | Église en ligne | Partiel | Hub YouTube (directs / replays) dans l'app | — |
+| INN-13 | Église en ligne | Partiel | Hub YouTube dans l'app ; prédications publiques du portail (flux de la chaîne, lecteur, direct) (lot 05 v2) | Oui (flux réel + tests) |
 | INN-14 | Événements intelligents | Partiel | Événements, récurrence, QR de présence, inscriptions et présences, calendrier (console lot 02) | Oui (API + appareil + console) |
 | INN-15 | Cartographie | Partiel | Assemblées géolocalisées (PostGIS), carte OpenStreetMap publique et « près de moi » (lot 05) | Oui (API portail) |
 | INN-16 | Alliance ID | Existant (non déployé) | Numéro permanent, carte à QR signé révocable, rattachements, doublons (lot 04) | Oui (API + console + Flutter) |
-| INN-17 | Alliance Solidarité | Partiel | Signalements d'assistance (affectation, statut, échéance) | Oui (back-office) |
+| INN-17 | Alliance Solidarité | Partiel | Signalements d'assistance (affectation, statut, échéance), demande d'aide depuis le portail (lot 05 v2) | Oui (back-office + API portail) |
 | INN-18 | Alliance Emploi | À développer | — | — |
 | INN-19 | Alliance Business | À développer | Profession / entreprise du fidèle | — |
 | INN-20 | Bénévolat | Partiel | Services, compétences, permanences | — |
-| INN-21 | Financement participatif | Partiel | Catégories de dons, paiements Paystack signés | Oui (webhook Paystack) |
+| INN-21 | Financement participatif | Partiel | Catégories de dons, paiements Paystack signés, dons web avec vérification serveur (lot 05 v2) ; reste : campagnes, reçus | Oui (webhook + API portail) |
 | INN-22 | Alliance Academy | Partiel | Formations, sessions, modules, inscriptions, présences, notes (console lot 02) | Oui (API + appareil + console) |
 | INN-23 | Quiz bibliques | À développer | — | — |
 | INN-24 | Alliance Kids | À développer | — | — |
 | INN-25 | Mentorat | À développer | Sacrements (suivi) | — |
 | INN-26 | Découverte | Partiel | Portail public : assemblées sur carte, événements publiés, formations, Bible, pages « Découvrir », SEO (lot 05) | Oui (API + SEO + Vitest) |
-| INN-27 | Invitation digitale | Partiel | Liens d'invitation personnels (prénom seul), événement joint, compteur, WhatsApp / partage natif (lot 05) ; reste : bouton dans l'app | Oui (API + Vitest) |
+| INN-27 | Invitation digitale | Existant (non activé) | Liens d'invitation personnels (prénom seul), événement joint, compteur, WhatsApp / partage natif, partage et « Inviter un proche » dans l'application 1.5.0 (lot 05) | Oui (API + Vitest + Flutter + appareil) |
 | INN-28 | Radio et médiathèque | À développer | — | — |
 | INN-29 | Observatoire | Partiel | Tableau de bord (lot 01), rapports périodiques par assemblée et exports cloisonnés (lot 02) | Oui (lots 01-02) |
 | INN-30 | Copilote administratif IA | À développer | Périmètres RBAC prêts | — |

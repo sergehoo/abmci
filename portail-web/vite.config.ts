@@ -62,6 +62,7 @@ export default defineConfig({
     port: 5174,
     proxy: {
       "^/(api|media|static|robots\\.txt)(/|$)": { target: DJANGO, changeOrigin: false },
+      "/ws": { target: DJANGO.replace(/^http/, "ws"), ws: true },
     },
   },
   build: { outDir: "dist", sourcemap: false },

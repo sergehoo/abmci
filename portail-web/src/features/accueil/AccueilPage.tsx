@@ -68,6 +68,19 @@ export default function AccueilPage() {
               )}
             </Section>
 
+            {d.predications?.length > 0 && (
+              <Section titre="Dernières prédications" lien={{ to: "/predications", label: "Toutes les vidéos" }}>
+                <div className="grid gap-4 sm:grid-cols-3">
+                  {d.predications.map((v) => (
+                    <Link key={v.id} to="/predications" className="overflow-hidden rounded-(--radius-card) border border-border bg-surface hover:shadow-md">
+                      <img src={v.miniature} alt="" loading="lazy" className="aspect-video w-full object-cover" />
+                      <p className="line-clamp-2 p-3 text-sm font-medium text-foreground">{v.titre}</p>
+                    </Link>
+                  ))}
+                </div>
+              </Section>
+            )}
+
             {d.formations.length > 0 && (
               <Section titre="Formations ouvertes" lien={{ to: "/formations", label: "Toutes les formations" }}>
                 <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">

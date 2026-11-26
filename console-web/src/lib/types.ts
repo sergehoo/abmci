@@ -396,3 +396,13 @@ export type PagesPortail = {
   portail_ouvert: boolean;
   droits: { create: boolean; update: boolean; delete: boolean };
 };
+export type ParametresPortail = {
+  youtube_chaine: string;
+  lien_youtube: string;
+  lien_facebook: string;
+  email_contact: string;
+  telephone_contact: string;
+  adresse: string;
+  updated_at: string;
+  modifiable: boolean;
+};

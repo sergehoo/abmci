@@ -1,0 +1,89 @@
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { HandHeart, HeartHandshake, Home, LogOut, MessagesSquare, Newspaper, Sparkles } from "lucide-react";
+import { Navigate, NavLink, Outlet, useLocation } from "react-router";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/primitives";
+import { api, ensureCsrf } from "@/lib/api";
+import { useMembre } from "@/lib/queries";
+import type { Espaces } from "@/lib/types";
+import { cn } from "@/lib/utils";
+
+const ONGLETS: { to: string; label: string; icone: typeof Home; espace?: keyof Espaces }[] = [
+  { to: "/espace", label: "Accueil", icone: Home },
+  { to: "/espace/fil", label: "Communauté", icone: Newspaper, espace: "fil" },
+  { to: "/espace/prieres", label: "Prières", icone: Sparkles, espace: "prieres" },
+  { to: "/espace/messages", label: "Messages", icone: MessagesSquare, espace: "messagerie" },
+  { to: "/espace/dons", label: "Dons", icone: HandHeart, espace: "dons" },
+  { to: "/espace/entraide", label: "Entraide", icone: HeartHandshake, espace: "entraide" },
+];
+
+export function useEspaceOuvert(espace: keyof Espaces) {
+  return Boolean(useMembre().data?.espaces?.[espace]);
+}
+
+export default function EspaceLayout() {
+  const membre = useMembre();
+  const qc = useQueryClient();
+  const { pathname, search } = useLocation();
+  const deconnexion = useMutation({
+    mutationFn: async () => {
+      await ensureCsrf();
+      return api("/portail/auth/deconnexion/", { method: "POST" });
+    },
+    onSuccess: () => {
+      qc.setQueryData(["membre"], null);
+      // Aucune donnée privée ne reste en mémoire après la déconnexion
+      qc.removeQueries({ predicate: (q) => q.queryKey[0] !== "public" && q.queryKey[0] !== "membre" });
+    },
+  });
+
+  if (membre.isPending) return <Skeleton className="h-64 w-full" />;
+  if (!membre.data) return <Navigate to={`/connexion?suite=${encodeURIComponent(pathname + search)}`} replace />;
+  const m = membre.data;
+  const onglets = ONGLETS.filter((o) => !o.espace || m.espaces?.[o.espace]);
+
+  return (
+    <div className="space-y-6">
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold text-foreground">Bonjour {m.prenom || m.email}</h1>
+          {m.eglise && <p className="text-muted">{m.eglise.nom}</p>}
+        </div>
+        <Button variant="outline" onClick={() => deconnexion.mutate()} disabled={deconnexion.isPending}>
+          <LogOut /> Se déconnecter
+        </Button>
+      </header>
+      <nav aria-label="Mon espace" className="-mx-4 overflow-x-auto px-4">
+        <ul className="flex min-w-max gap-1 rounded-xl border border-border bg-surface p-1">
+          {onglets.map((o) => (
+            <li key={o.to}>
+              <NavLink
+                to={o.to}
+                end={o.to === "/espace"}
+                className={({ isActive }) =>
+                  cn(
+                    "flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium",
+                    isActive ? "bg-accent text-primary" : "text-muted hover:bg-surface-muted hover:text-foreground",
+                  )
+                }
+              >
+                <o.icone className="size-4" aria-hidden /> {o.label}
+              </NavLink>
+            </li>
+          ))}
+        </ul>
+      </nav>
+      <Outlet />
+    </div>
+  );
+}
+
+/** Espace fermé par un flag (ou sans assemblée pour l'entraide) : message clair plutôt qu'un écran vide. */
+export function EspaceFerme({ titre, children }: { titre: string; children: React.ReactNode }) {
+  return (
+    <div className="rounded-(--radius-card) border border-border bg-surface p-8 text-center">
+      <h2 className="text-lg font-semibold text-foreground">{titre}</h2>
+      <p className="mx-auto mt-2 max-w-md text-sm text-muted">{children}</p>
+    </div>
+  );
+}

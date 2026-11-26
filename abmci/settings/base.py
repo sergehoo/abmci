@@ -178,6 +178,8 @@ REST_FRAMEWORK = {
         "portail-public": os.getenv("THROTTLE_PORTAIL_PUBLIC_RATE", "120/min"),
         "portail-login": os.getenv("THROTTLE_PORTAIL_LOGIN_RATE", "10/min"),
         "portail-invitation": os.getenv("THROTTLE_PORTAIL_INVITATION_RATE", "30/hour"),
+        "portail-don": os.getenv("THROTTLE_PORTAIL_DON_RATE", "20/hour"),
+        "portail-entraide": os.getenv("THROTTLE_PORTAIL_ENTRAIDE_RATE", "10/hour"),
     },
 }
 

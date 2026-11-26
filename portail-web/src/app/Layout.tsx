@@ -8,6 +8,7 @@ const NAV = [
   { to: "/evenements", label: "Événements" },
   { to: "/assemblees", label: "Assemblées" },
   { to: "/formations", label: "Formations" },
+  { to: "/predications", label: "Prédications" },
   { to: "/bible", label: "Bible" },
   { to: "/decouvrir", label: "Découvrir" },
 ];
@@ -90,6 +91,7 @@ export function Layout() {
           <div className="space-y-1">
             <p className="font-semibold text-foreground">ABMCI — Alliance Connect</p>
             <p className="text-muted">La communauté de l'ABMCI, ses assemblées et ses rendez-vous.</p>
+            <Contact />
           </div>
           <nav aria-label="Pied de page" className="flex flex-col gap-1.5">
             {NAV.map((n) => (
@@ -125,5 +127,42 @@ export function LiensApplication({ titre = "L'application Alliance Connect" }: {
         )}
       </div>
     </div>
+  );
+}
+
+function Contact() {
+  const c = useAccueil().data?.contact;
+  if (!c) return null;
+  const reseaux = [
+    ["Facebook", c.facebook],
+    ["YouTube", c.youtube],
+  ].filter(([, url]) => url && /^https:\/\//.test(url)) as [string, string][];
+  return (
+    <address className="space-y-0.5 pt-2 not-italic text-muted">
+      {c.adresse && <p>{c.adresse}</p>}
+      {c.telephone && (
+        <p>
+          <a href={`tel:${c.telephone.replace(/[^+\d]/g, "")}`} className="hover:text-foreground">
+            {c.telephone}
+          </a>
+        </p>
+      )}
+      {c.email && (
+        <p>
+          <a href={`mailto:${c.email}`} className="hover:text-foreground">
+            {c.email}
+          </a>
+        </p>
+      )}
+      {reseaux.length > 0 && (
+        <p className="flex gap-3 pt-1">
+          {reseaux.map(([nom, url]) => (
+            <a key={nom} href={url} target="_blank" rel="noopener noreferrer" className="font-medium text-primary hover:underline">
+              {nom}
+            </a>
+          ))}
+        </p>
+      )}
+    </address>
   );
 }

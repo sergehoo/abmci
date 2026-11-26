@@ -56,3 +56,32 @@ class Invitation(models.Model):
 
     def __str__(self):
         return f"Invitation {self.jeton}"
+
+
+chaine_youtube = RegexValidator(r"^UC[0-9A-Za-z_-]{22}$", "Identifiant de chaîne attendu (24 caractères commençant par « UC »).")
+
+
+class ParametresPortail(models.Model):
+    """Réglages éditoriaux du portail (singleton), modifiés par la Communication nationale depuis la console."""
+    youtube_chaine = models.CharField("identifiant de chaîne YouTube", max_length=24, blank=True, default="",
+                                      validators=[chaine_youtube],
+                                      help_text="Prédications : dernières vidéos publiées par cette chaîne.")
+    lien_youtube = models.URLField("page YouTube", blank=True, default="")
+    lien_facebook = models.URLField("page Facebook", blank=True, default="")
+    email_contact = models.EmailField("e-mail de contact", blank=True, default="")
+    telephone_contact = models.CharField("téléphone de contact", max_length=40, blank=True, default="")
+    adresse = models.CharField("adresse du siège", max_length=250, blank=True, default="")
+    updated_at = models.DateTimeField(auto_now=True)
+    history = HistoricalRecords()
+
+    class Meta:
+        verbose_name = "paramètres du portail"
+        verbose_name_plural = "paramètres du portail"
+
+    def __str__(self):
+        return "Paramètres du portail"
+
+    @classmethod
+    def courant(cls):
+        obj, _ = cls.objects.get_or_create(pk=1)
+        return obj

@@ -85,3 +85,27 @@ export function pastilleDate(iso: string) {
   const d = new Date(iso);
   return { jour: jourCourt.format(d), mois: moisCourt.format(d).replace(".", "") };
 }
+
+const relatif = new Intl.RelativeTimeFormat("fr-FR", { numeric: "auto" });
+
+/** « il y a 5 minutes », « hier »… puis la date au-delà d'une semaine. */
+export function ilYa(iso: string, maintenant = Date.now()) {
+  const s = Math.round((new Date(iso).getTime() - maintenant) / 1000);
+  const abs = Math.abs(s);
+  if (abs < 60) return "à l'instant";
+  if (abs < 3600) return relatif.format(Math.round(s / 60), "minute");
+  if (abs < 86400) return relatif.format(Math.round(s / 3600), "hour");
+  if (abs < 7 * 86400) return relatif.format(Math.round(s / 86400), "day");
+  return formatDate(iso);
+}
+
+export function initiales(nom: string) {
+  return (
+    nom
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((m) => m[0]?.toUpperCase())
+      .join("") || "?"
+  );
+}

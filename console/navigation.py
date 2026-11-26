@@ -52,6 +52,7 @@ MODULES = [
     ]),
     ("communication", "Communication", "megaphone", "communication.view", None, [
         ("Pages du portail", "spa", "/communication/pages", None),
+        ("Paramètres du portail", "spa", "/communication/parametres", None),
     ]),
     ("finances", "Finances", "wallet", "finances.view", None, [
         ("Dons", "legacy", "donation-list", None),

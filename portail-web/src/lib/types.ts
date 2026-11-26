@@ -48,8 +48,14 @@ export type AssembleeDetail = Assemblee & { verset: Verset; evenements: Evenemen
 
 export type Application = { android: string | null; ios: string | null };
 
+export type Video = { id: string; titre: string; publie: string | null; miniature: string; description: string };
+export type Predications = { configure: boolean; disponible: boolean; videos: Video[]; chaine: string | null; direct: string | null };
+export type Contact = { email: string | null; telephone: string | null; adresse: string | null; facebook: string | null; youtube: string | null };
+
 export type Accueil = {
   verset: Verset;
+  predications: Video[];
+  contact: Contact;
   evenements: EvenementResume[];
   formations: FormationResume[];
   pages: PageResume[];
@@ -60,7 +66,16 @@ export type Accueil = {
 
 export type Paginated<T> = { count: number; page: number; pages: number; results: T[] };
 
-export type Membre = { prenom: string; nom: string; email: string; eglise: { id: number; nom: string } | null };
+export type Espaces = { fil: boolean; prieres: boolean; messagerie: boolean; dons: boolean; entraide: boolean };
+
+export type Membre = {
+  id: number;
+  prenom: string;
+  nom: string;
+  email: string;
+  eglise: { id: number; nom: string } | null;
+  espaces: Espaces;
+};
 
 export type Carte = {
   numero: string;
@@ -95,3 +110,117 @@ export type InvitationPublique = {
 export type VersionBible = { code: string; nom: string; langue: string };
 export type LivreBible = { livre: string; chapitres: number };
 export type Chapitre = { version: string; livre: string; chapitre: number; versets: { numero: number; texte: string }[] };
+
+// ---- Espace membre (vague 2) ----------------------------------------------------------------------------
+export type Auteur = { id: number; nom: string; photo: string | null; eglise: string | null };
+export type Publication = {
+  id: number;
+  auteur: Auteur;
+  texte: string;
+  images: string[];
+  groupe: { id: number; nom: string } | null;
+  visibilite: "tous" | "assemblee";
+  created_at: string;
+  reactions: Record<string, number>;
+  ma_reaction: string | null;
+  commentaires: number | null;
+  est_auteur: boolean;
+  masque: boolean;
+};
+export type CommentaireSocial = { id: number; auteur: Auteur; texte: string; created_at: string; supprimable: boolean };
+export type Groupe = {
+  id: number;
+  nom: string;
+  description: string;
+  categorie: string;
+  categorie_label: string;
+  visibilite: "public" | "prive";
+  eglise: string | null;
+  membres: number | null;
+  mon_statut: string | null;
+  mon_role: string | null;
+};
+
+export type Conversation = {
+  id: number;
+  type: "privee" | "groupe";
+  titre: string;
+  photo: string | null;
+  bloque: boolean;
+  participants: { id: number; nom: string; role: string }[];
+  dernier_message: { texte: string; auteur_id: number | null; created_at: string } | null;
+  non_lus: number;
+  muet: boolean;
+  admin: boolean;
+};
+export type Message = {
+  id: number;
+  conversation: number;
+  type: "texte" | "image" | "audio" | "fichier";
+  auteur: { id: number; nom: string } | null;
+  texte: string;
+  fichier: string | null;
+  nom_fichier: string;
+  created_at: string;
+  supprime: boolean;
+};
+export type PageMessages = { messages: Message[]; plus_anciens: boolean; lectures: { user: number; dernier_lu: number | null }[] };
+export type ContactMessagerie = { id: number; nom: string; photo: string | null; eglise: string | null };
+
+export type Priere = {
+  id: number;
+  titre: string;
+  contenu: string;
+  type: "PR" | "EX" | "IN";
+  type_label: string;
+  categorie: { id: number; nom: string } | null;
+  anonyme: boolean;
+  auteur: string;
+  audio: string | null;
+  amen: number;
+  a_prie: boolean;
+  commentaires: number;
+  created_at: string;
+  est_auteur: boolean;
+  masque: boolean;
+};
+export type PagePrieres = Paginated<Priere> & { categories?: { id: number; nom: string }[] };
+export type CommentairePriere = { id: number; auteur: string; texte: string; created_at: string; est_auteur: boolean };
+
+export type Don = {
+  reference: string;
+  categorie: string;
+  montant: number;
+  devise: string;
+  statut: "pending" | "success" | "failed" | "abandoned";
+  statut_label: string;
+  anonyme: boolean;
+  created_at: string;
+  paye_le: string | null;
+};
+export type DonsData = {
+  categories: { id: number; nom: string; minimum: number; maximum: number }[];
+  devises: string[];
+  dons: Don[];
+  disponible: boolean;
+};
+
+export type DemandeAide = {
+  id: number;
+  titre: string;
+  description: string;
+  categorie: string | null;
+  gravite: string;
+  gravite_label: string;
+  statut: string;
+  statut_label: string;
+  created_at: string;
+  resolu_le: string | null;
+  reponse: string;
+};
+export type EntraideData = {
+  categories: { id: number; nom: string; description: string }[];
+  gravites: { id: string; nom: string }[];
+  assemblee: string;
+  demandes: DemandeAide[];
+};

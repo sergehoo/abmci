@@ -1,8 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Eye, LogOut, MessageCircle, Share2, UserPlus, XCircle } from "lucide-react";
+import { Eye, MessageCircle, Share2, UserPlus, XCircle } from "lucide-react";
 import QRCode from "qrcode";
 import { useEffect, useState } from "react";
-import { Navigate } from "react-router";
 import { LiensApplication } from "@/app/Layout";
 import { Etat } from "@/components/Etat";
 import { Button } from "@/components/ui/button";
@@ -11,7 +10,7 @@ import { EmptyState } from "@/components/ui/states";
 import { useToast } from "@/components/ui/toast";
 import { api, ensureCsrf } from "@/lib/api";
 import { lienWhatsApp, partager } from "@/lib/partage";
-import { useMembre, useTitre } from "@/lib/queries";
+import { useTitre } from "@/lib/queries";
 import type { Carte, MonInvitation } from "@/lib/types";
 import { formatDate } from "@/lib/utils";
 
@@ -173,40 +172,14 @@ function Invitations() {
 
 export default function EspacePage() {
   useTitre("Mon espace");
-  const membre = useMembre();
-  const qc = useQueryClient();
-  const deconnexion = useMutation({
-    mutationFn: async () => {
-      await ensureCsrf();
-      return api("/portail/auth/deconnexion/", { method: "POST" });
-    },
-    onSuccess: () => {
-      qc.setQueryData(["membre"], null);
-      qc.removeQueries({ queryKey: ["carte"] });
-      qc.removeQueries({ queryKey: ["invitations"] });
-    },
-  });
-
-  if (membre.isPending) return <Skeleton className="h-64 w-full" />;
-  if (!membre.data) return <Navigate to="/connexion?suite=%2Fespace" replace />;
-  const m = membre.data;
   return (
     <div className="space-y-6">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold text-foreground">Bonjour {m.prenom || m.email}</h1>
-          {m.eglise && <p className="text-muted">{m.eglise.nom}</p>}
-        </div>
-        <Button variant="outline" onClick={() => deconnexion.mutate()} disabled={deconnexion.isPending}>
-          <LogOut /> Se déconnecter
-        </Button>
-      </header>
       <div className="grid gap-6 lg:grid-cols-2">
         <CarteAlliance />
         <Invitations />
       </div>
       <Card className="p-5">
-        <LiensApplication titre="Prières, dons, communauté et messagerie : dans l'application Alliance Connect" />
+        <LiensApplication titre="Stories, appels et notifications : dans l'application Alliance Connect" />
       </Card>
     </div>
   );
