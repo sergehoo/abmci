@@ -83,6 +83,22 @@ def _evenement_jsonld(request, e):
     return data
 
 
+def _media_jsonld(request, m):
+    url = request.build_absolute_uri(f"/portail/mediatheque/{m.slug}")
+    base = {"@context": "https://schema.org", "name": m.titre, "description": _court(m.description or m.titre, 500),
+            "url": url, "inLanguage": "fr"}
+    if m.date:
+        base["uploadDate" if m.youtube_id else "datePublished"] = m.date.isoformat()
+    if m.youtube_id:
+        return {**base, "@type": "VideoObject",
+                "thumbnailUrl": [f"https://i.ytimg.com/vi/{m.youtube_id}/hqdefault.jpg"],
+                "embedUrl": f"https://www.youtube-nocookie.com/embed/{m.youtube_id}",
+                "uploadDate": m.date.isoformat() if m.date else timezone.localtime(m.created_at).date().isoformat()}
+    if m.type == "audio" and m.fichier:
+        return {**base, "@type": "AudioObject", "contentUrl": request.build_absolute_uri(m.fichier.url)}
+    return None
+
+
 def meta_pour(request, chemin):
     morceaux = [m for m in chemin.strip("/").split("/") if m]
     tete = morceaux[0] if morceaux else ""
@@ -171,6 +187,26 @@ def meta_pour(request, chemin):
             return Meta("La Bible en ligne", "Lire la Bible gratuitement, livre par livre et chapitre par chapitre.",
                         corps=format_html("<h1>{}</h1>", "La Bible en ligne"))
         return Meta("La Bible en ligne", indexable=False)
+
+    if tete == "mediatheque":
+        from mediatheque.api import ouverte, publies
+        if not ouverte():
+            return _introuvable()
+        if len(morceaux) == 1:
+            contenus = publies().order_by("-date", "-created_at")[:60]
+            return Meta("Médiathèque", "Prédications, enseignements, podcasts et documents de l'ABMCI.",
+                        corps=format_html("<h1>Médiathèque</h1>{}", _liens(
+                            (f"/portail/mediatheque/{m.slug}", m.titre, f" — {m.orateur}" if m.orateur else "")
+                            for m in contenus)))
+        m = publies().filter(slug=morceaux[1]).first()
+        if not m or len(morceaux) > 2:
+            return _introuvable()
+        return Meta(m.titre, _court(" · ".join(x for x in [m.orateur, m.references, m.description] if x)),
+                    image=f"https://i.ytimg.com/vi/{m.youtube_id}/hqdefault.jpg" if m.youtube_id else None,
+                    type_og="video.other" if m.youtube_id else "article", jsonld=_media_jsonld(request, m),
+                    corps=format_html("<h1>{}</h1><p>{}</p><p>{}</p><p>{}</p>", m.titre,
+                                      " · ".join(x for x in [m.orateur, m.date.strftime("%d/%m/%Y") if m.date else ""] if x),
+                                      m.references, m.description))
 
     if tete == "predications" and len(morceaux) == 1:
         d = predications(ParametresPortail.courant(), limite=15)
@@ -305,6 +341,11 @@ def sitemap_xml(request):
     urls += [(f"{base}assemblees/{pk}", None) for pk in Eglise.objects.order_by("pk").values_list("pk", flat=True)]
     urls += [(f"{base}formations/{slug}", None) for slug in
              Formation.objects.filter(actif=True).values_list("slug", flat=True)]
+    from mediatheque.api import ouverte, publies
+    if ouverte():
+        urls.append((f"{base}mediatheque", None))
+        urls += [(f"{base}mediatheque/{slug}", maj.date()) for slug, maj in
+                 publies().values_list("slug", "updated_at")[:2000]]
     urls += [(f"{base}decouvrir/{slug}", maj.date()) for slug, maj in
              PagePortail.objects.filter(publiee=True).values_list("slug", "updated_at")]
     corps = "".join(

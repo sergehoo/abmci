@@ -95,6 +95,8 @@ INSTALLED_APPS = [
     'communaute',
     'messagerie',
     'portail',
+    'pastorale',
+    'mediatheque',
 ]
 
 MIDDLEWARE = [
@@ -180,6 +182,7 @@ REST_FRAMEWORK = {
         "portail-invitation": os.getenv("THROTTLE_PORTAIL_INVITATION_RATE", "30/hour"),
         "portail-don": os.getenv("THROTTLE_PORTAIL_DON_RATE", "20/hour"),
         "portail-entraide": os.getenv("THROTTLE_PORTAIL_ENTRAIDE_RATE", "10/hour"),
+        "rendez-vous": os.getenv("THROTTLE_RENDEZ_VOUS_RATE", "10/hour"),
     },
 }
 
@@ -304,6 +307,11 @@ LOGGING = {
 # send_daily_vod ; l'ancienne entrée push_vod_daily (doublon) est retirée.
 CELERY_BEAT_SCHEDULE = {
     # Stories expirées depuis plus de 7 jours : fichiers et lignes supprimés (03:30)
+    # Rappels des rendez-vous pastoraux confirmés (veille et heure précédente)
+    "rappels-rendez-vous-pastoraux": {
+        "task": "pastorale.tasks.envoyer_rappels",
+        "schedule": crontab(minute="*/15"),
+    },
     "purger-stories-expirees": {
         "task": "communaute.tasks.purger_stories_expirees",
         "schedule": crontab(hour=3, minute=30),

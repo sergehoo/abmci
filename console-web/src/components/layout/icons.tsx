@@ -6,6 +6,7 @@ import {
   GraduationCap,
   HeartHandshake,
   LayoutDashboard,
+  Library,
   Megaphone,
   MessagesSquare,
   Settings,
@@ -26,6 +27,7 @@ const ICONS: Record<string, LucideIcon> = {
   "graduation-cap": GraduationCap,
   wallet: Wallet,
   megaphone: Megaphone,
+  library: Library,
   settings: Settings,
 };
 

@@ -264,10 +264,12 @@ export type PriereLigne = {
   masque: boolean;
   masque_motif: string;
   masque_par: string | null;
+  exaucee: boolean;
 };
 
 export type PriereDetail = PriereLigne & {
   contenu: string;
+  temoignage: string;
   fil: { id: number; auteur: string | null; contenu: string; date: string; masque: boolean; masque_motif: string }[];
   droits: { moderer: boolean };
 };
@@ -405,4 +407,72 @@ export type ParametresPortail = {
   adresse: string;
   updated_at: string;
   modifiable: boolean;
+};
+
+// ---- Lot 06 : rendez-vous pastoral et médiathèque -----------------------------------------------------
+export type ModeEntretien = "sur_place" | "telephone" | "visio";
+export type Creneau = {
+  id: number;
+  debut: string;
+  fin: string;
+  quand: string;
+  modes: ModeEntretien[];
+  lieu: string;
+  actif: boolean;
+  pasteur: { id: number; nom: string };
+  eglise: Ref;
+  reserve_par: string | null;
+};
+export type RendezVousLigne = {
+  id: number;
+  statut: "demande" | "confirme" | "refuse" | "annule" | "honore" | "absent";
+  statut_label: string;
+  motif_label: string;
+  mode: ModeEntretien;
+  mode_label: string;
+  debut: string | null;
+  quand: string;
+  demandeur: string;
+  pasteur: string | null;
+  eglise: Ref;
+  created_at: string;
+};
+export type RendezVousDetail = Omit<RendezVousLigne, "eglise"> & {
+  motif: string;
+  message: string;
+  telephone: string;
+  lien_visio: string;
+  lieu: string;
+  note_pasteur: string;
+  fin: string | null;
+  eglise: { id: number; nom: string };
+  droits: { update: boolean };
+};
+export type MediaLigne = {
+  id: number;
+  slug: string;
+  type: "video" | "audio" | "document";
+  type_label: string;
+  titre: string;
+  orateur: string;
+  date: string | null;
+  serie: { id: number; titre: string } | null;
+  eglise: Ref | null;
+  publie: boolean;
+  youtube_id: string;
+  references: string;
+  fichier: string | null;
+  telechargeable: boolean;
+  updated_at: string;
+  description?: string;
+  droits: { update: boolean; delete: boolean };
+};
+export type MediasPage = {
+  count: number;
+  page: number;
+  pages: number;
+  page_size: number;
+  results: MediaLigne[];
+  series: { id: number; titre: string }[];
+  droits: { national: boolean; create: boolean };
 };

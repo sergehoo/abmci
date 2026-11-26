@@ -435,6 +435,8 @@ class PrayerRequestViewSet(viewsets.ModelViewSet):
         q = self.request.query_params.get('q')
         if t in {'PR', 'EX', 'IN'}:
             qs = qs.filter(prayer_type=t)
+        if self.request.query_params.get('exaucees') == '1':
+            qs = qs.filter(exaucee=True)
         if q:
             qs = qs.filter(
                 models.Q(title__icontains=q) |
@@ -488,6 +490,20 @@ class PrayerRequestViewSet(viewsets.ModelViewSet):
             'likes_count': prayer.likes.count(),
             'has_liked': True
         }, status=201)
+
+    @action(detail=True, methods=['post'], permission_classes=[permissions.IsAuthenticated],
+            parser_classes=[JSONParser, FormParser, MultiPartParser])
+    def exaucee(self, request, pk=None):
+        """Témoignage d'exaucement : réservé à l'auteur de la demande."""
+        from fidele.temoignages import TEMOIGNAGE_MAX, marquer_exaucee
+        prayer = self.get_object()
+        if prayer.user_id != request.user.id:
+            return Response({'detail': "Seul l'auteur peut témoigner de l'exaucement."}, status=status.HTTP_403_FORBIDDEN)
+        temoignage = str(request.data.get('temoignage') or '')
+        if len(temoignage) > TEMOIGNAGE_MAX:
+            return Response({'temoignage': [f'{TEMOIGNAGE_MAX} caractères au plus.']}, status=status.HTTP_400_BAD_REQUEST)
+        marquer_exaucee(prayer, temoignage)
+        return Response(self.get_serializer(self.get_queryset().get(pk=prayer.pk)).data)
 
     def get_serializer_context(self):
         ctx = super().get_serializer_context()

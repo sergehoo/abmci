@@ -31,3 +31,13 @@ export function useTitre(titre: string | undefined) {
     if (titre) document.title = titre.startsWith("ABMCI") ? titre : `${titre} · ABMCI`;
   }, [titre]);
 }
+
+/** Médiathèque publique (API /api/v2/mediatheque/, ouverte indépendamment du portail). */
+export function useMediatheque<T>(cle: unknown[], chemin: string | null) {
+  return useQuery({
+    queryKey: ["mediatheque", ...cle],
+    queryFn: ({ signal }) => api<T>(`/mediatheque${chemin}`, { signal }),
+    enabled: chemin !== null,
+    staleTime: 5 * 60_000,
+  });
+}

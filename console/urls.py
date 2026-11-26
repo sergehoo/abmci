@@ -7,7 +7,8 @@ from communaute import stories
 from messagerie import api as messagerie
 
 from . import communaute as moderation
-from . import evenements, fideles, formations, mobile, organisation, parametres, pastorale, portail, rapports, views
+from . import (evenements, fideles, formations, mediatheque, mobile, organisation, parametres, pastorale, portail,
+               rapports, rendez_vous, views)
 
 app_name = "console"
 
@@ -125,4 +126,13 @@ urlpatterns = [
     path("console/portail/pages/", portail.PagesView.as_view(), name="portail-pages"),
     path("console/portail/pages/<int:pk>/", portail.PageView.as_view(), name="portail-page"),
     path("console/portail/parametres/", portail.ParametresPortailView.as_view(), name="portail-parametres"),
+    # Lot 06 : rendez-vous pastoral et médiathèque
+    path("console/pastorale/creneaux/", rendez_vous.CreneauxView.as_view(), name="creneaux"),
+    path("console/pastorale/creneaux/<int:pk>/", rendez_vous.CreneauView.as_view(), name="creneau"),
+    path("console/pastorale/rendez-vous/", rendez_vous.RendezVousListeView.as_view(), name="rendez-vous"),
+    path("console/pastorale/rendez-vous/<int:pk>/", rendez_vous.RendezVousDetailView.as_view(), name="rendez-vous-detail"),
+    path("console/mediatheque/", mediatheque.MediasView.as_view(), name="medias"),
+    path("console/mediatheque/series/", mediatheque.SeriesView.as_view(), name="series"),
+    path("console/mediatheque/import-youtube/", mediatheque.ImportYoutubeView.as_view(), name="import-youtube"),
+    path("console/mediatheque/<int:pk>/", mediatheque.MediaView.as_view(), name="media"),
 ]

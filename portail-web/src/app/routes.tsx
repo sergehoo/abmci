@@ -26,6 +26,8 @@ export const routes: RouteObject[] = [
       { path: "i/:jeton", ...page(() => import("@/features/invitation/InvitationPage")) },
       { path: "connexion", ...page(() => import("@/features/espace/ConnexionPage")) },
       { path: "predications", ...page(() => import("@/features/predications/PredicationsPage")) },
+      { path: "mediatheque", ...page(() => import("@/features/mediatheque/MediathequePage")) },
+      { path: "mediatheque/:slug", ...page(() => import("@/features/mediatheque/ContenuPage")) },
       {
         path: "espace",
         ...page(() => import("@/features/espace/EspaceLayout")),
@@ -37,6 +39,7 @@ export const routes: RouteObject[] = [
           { path: "messages/:id", ...page(() => import("@/features/espace/MessagesPage")) },
           { path: "dons", ...page(() => import("@/features/espace/DonsPage")) },
           { path: "entraide", ...page(() => import("@/features/espace/EntraidePage")) },
+          { path: "rendez-vous", ...page(() => import("@/features/espace/RendezVousPage")) },
         ],
       },
       { path: "*", Component: Introuvable },

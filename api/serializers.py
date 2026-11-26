@@ -430,6 +430,7 @@ class PrayerRequestSerializer(serializers.ModelSerializer):
     likes_count = serializers.IntegerField(source='likes.count', read_only=True)
     has_liked = serializers.SerializerMethodField()
     audio_note_url = serializers.SerializerMethodField()
+    is_mine = serializers.SerializerMethodField()  # l'auteur reconnaît sa demande, même anonyme
 
     class Meta:
         model = PrayerRequest
@@ -438,9 +439,11 @@ class PrayerRequestSerializer(serializers.ModelSerializer):
             'user', 'category', 'category_id',
             'audio_note', 'audio_note_url',
             'likes_count', 'comments_count', 'has_liked',
+            'exaucee', 'exaucee_le', 'temoignage', 'is_mine',
             'created_at', 'updated_at'
         ]
-        read_only_fields = ['user', 'likes_count', 'comments_count', 'has_liked', 'audio_note_url']
+        read_only_fields = ['user', 'likes_count', 'comments_count', 'has_liked', 'audio_note_url',
+                            'exaucee', 'exaucee_le', 'temoignage']
 
     # Le fichier est servi sous /media/ (même domaine que le back-office) : audio uniquement, taille bornée
     AUDIO_EXTENSIONS = {'m4a', 'aac', 'mp3', 'mp4', 'wav', 'ogg', 'oga', 'opus', 'webm', '3gp', 'amr'}
@@ -459,6 +462,10 @@ class PrayerRequestSerializer(serializers.ModelSerializer):
                 'video/mp4', 'video/3gpp', 'video/webm', 'application/octet-stream')):
             raise serializers.ValidationError("Format audio non supporté.")
         return value
+
+    def get_is_mine(self, obj):
+        req = self.context.get('request')
+        return bool(req and req.user.is_authenticated and obj.user_id == req.user.id)
 
     def get_has_liked(self, obj):
         req = self.context.get('request')

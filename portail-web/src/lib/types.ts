@@ -52,9 +52,32 @@ export type Video = { id: string; titre: string; publie: string | null; miniatur
 export type Predications = { configure: boolean; disponible: boolean; videos: Video[]; chaine: string | null; direct: string | null };
 export type Contact = { email: string | null; telephone: string | null; adresse: string | null; facebook: string | null; youtube: string | null };
 
+export type ContenuMedia = {
+  slug: string;
+  type: "video" | "audio" | "document";
+  type_label: string;
+  titre: string;
+  orateur: string;
+  date: string | null;
+  serie: { slug: string; titre: string } | null;
+  references: string;
+  miniature: string | null;
+  youtube_id: string | null;
+  duree_secondes: number | null;
+  eglise: { id: number; nom: string } | null;
+};
+export type ContenuMediaDetail = ContenuMedia & {
+  description: string;
+  telechargeable: boolean;
+  fichier: string | null;
+  dans_la_serie: ContenuMedia[];
+};
+export type SerieMedia = { slug: string; titre: string; description: string; contenus: number; image: string | null };
+
 export type Accueil = {
   verset: Verset;
   predications: Video[];
+  mediatheque: ContenuMedia[] | null;
   contact: Contact;
   evenements: EvenementResume[];
   formations: FormationResume[];
@@ -66,7 +89,7 @@ export type Accueil = {
 
 export type Paginated<T> = { count: number; page: number; pages: number; results: T[] };
 
-export type Espaces = { fil: boolean; prieres: boolean; messagerie: boolean; dons: boolean; entraide: boolean };
+export type Espaces = { fil: boolean; prieres: boolean; messagerie: boolean; dons: boolean; entraide: boolean; rendez_vous?: boolean };
 
 export type Membre = {
   id: number;
@@ -167,6 +190,30 @@ export type Message = {
 export type PageMessages = { messages: Message[]; plus_anciens: boolean; lectures: { user: number; dernier_lu: number | null }[] };
 export type ContactMessagerie = { id: number; nom: string; photo: string | null; eglise: string | null };
 
+export type CreneauRdv = { id: number; debut: string; fin: string; quand: string; modes: ModeRdv[]; lieu: string; pasteur: string };
+export type ModeRdv = "sur_place" | "telephone" | "visio";
+export type RendezVous = {
+  id: number;
+  statut: "demande" | "confirme" | "refuse" | "annule" | "honore" | "absent";
+  statut_label: string;
+  motif: string;
+  motif_label: string;
+  mode: ModeRdv;
+  mode_label: string;
+  debut: string | null;
+  fin: string | null;
+  quand: string;
+  lieu: string;
+  pasteur: string | null;
+  eglise: { id: number; nom: string };
+  note_pasteur: string;
+  lien_visio: string;
+  annulable: boolean;
+  created_at: string;
+  message: string;
+  telephone: string;
+};
+
 export type Priere = {
   id: number;
   titre: string;
@@ -183,6 +230,9 @@ export type Priere = {
   created_at: string;
   est_auteur: boolean;
   masque: boolean;
+  exaucee: boolean;
+  exaucee_le: string | null;
+  temoignage: string;
 };
 export type PagePrieres = Paginated<Priere> & { categories?: { id: number; nom: string }[] };
 export type CommentairePriere = { id: number; auteur: string; texte: string; created_at: string; est_auteur: boolean };

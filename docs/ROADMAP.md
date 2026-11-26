@@ -10,7 +10,7 @@ Référence : `docs/CAHIER_DES_CHARGES_V2.md` (§18). Chaque lot est testé puis
 | 03 | Flutter : design, navigation, sessions, push, parcours existants | P0 | **Livré : 1.2.0+20** (paramétrage distant, mises à jour, biométrie, préférences de notification, accessibilité, Crashlytics) — non publié |
 | 04 | Alliance ID, réseau social, groupes, messagerie, stories | P1 | **Livré (vagues 1 et 2, non déployé)** — fonctions sociales derrière flags désactivés ; recette sur staging |
 | 05 | Portail communautaire web | P1 | **Livré (vagues 1 et 2, branches `v2/lot05-portail` et `v2/lot05-vague2`, non déployé)** — portail public + SEO, prédications, espace membre complet (carte, invitations, fil, prières, messagerie, dons, entraide) ; app 1.5.0+23 (invitation) ; flag `portail` désactivé |
-| 06 | Spiritualité, pastorale, Bible, directs, événements, médiathèque | P1 | À faire |
+| 06 | Spiritualité, pastorale, Bible, directs, événements, médiathèque | P1 | **Vague 1 livrée (branche `v2/lot06-pastorale-medias`, non déployée)** — rendez-vous pastoral, médiathèque + podcast, témoignages ; app 1.6.0+24 ; flags `rendez_vous` et `mediatheque` désactivés. Vague 2 : plans de lecture, journal spirituel, événements intelligents, salons de prière |
 | 07 | Solidarité, emploi, business, bénévolat, financement | P2 | À faire |
 | 08 | Academy, Kids, quiz, mentorat | P2 | À faire |
 | 09 | IA spirituelle, prédications, traduction, copilote | P2 | À faire |

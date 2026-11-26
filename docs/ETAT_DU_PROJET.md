@@ -276,6 +276,53 @@ suppression, lecture vidéo sans violation CSP).
 **Non couvert dans cette vague** : stories et appels sur le web (application seulement), dons récurrents, reçus
 numériques (cahier §12), médiathèque éditorialisée (lot 06).
 
+## 5 ter. Lot 06 — vague 1 (non déployée) : rendez-vous pastoral, médiathèque, témoignages
+
+**Rendez-vous pastoral** (INN-10, app `pastorale`, flag `rendez_vous`, désactivé)
+- Console (Pastorale → Disponibilités) : le pasteur publie des créneaux (sur place, téléphone, visio), avec
+  répétition hebdomadaire jusqu'à 12 semaines et sans chevauchement ; suppression impossible si un rendez-vous y
+  est réservé.
+- Membre (application 1.6.0 et portail → Mon espace → Rendez-vous) : réservation d'un créneau (confirmée
+  d'emblée, sans double réservation : verrou + contrainte d'unicité) ou demande libre que le pasteur planifie ;
+  motif, précisions confidentielles, téléphone, lien de visio ; annulation jusqu'à l'heure du rendez-vous ;
+  3 rendez-vous actifs au plus.
+- Console (Pastorale → Rendez-vous) : demandes, à venir, historique ; confirmer avec date / durée / mode / lien,
+  décliner, annuler, honoré / absence. **Confidentialité** : réservé à `pastorale.*` (rôle Pasteur) sur
+  l'assemblée — refusé aux administrateurs national et local, au super administrateur et au secrétariat (testé) ;
+  les listes n'exposent pas les précisions ; chaque ouverture de fiche est tracée (sans le contenu).
+- Notifications in-app + push **sans contenu confidentiel** (nouvelle demande, confirmation, refus, annulation,
+  lien de visio) ; rappels la veille et une heure avant (tâche Celery toutes les 15 min).
+
+**Médiathèque** (INN-13, INN-28, app `mediatheque`, flag `mediatheque`, désactivé)
+- Contenus : vidéo YouTube (adresse ou identifiant accepté, lecteur sans cookie), audio / podcast (MP3, M4A,
+  AAC, OGG ≤ 150 Mo), document PDF (≤ 25 Mo) ; orateur, date, série, références bibliques, description,
+  téléchargement autorisé ou non ; national ou par assemblée (portée RBAC `mediatheque.*`), brouillon / publié,
+  historique.
+- Console (Médiathèque → Contenus) : création / modification / suppression, **import des vidéos de la chaîne
+  officielle en brouillon** (vérifié sur la vraie chaîne : 15 vidéos importées), flux podcast.
+- Diffusion : API publique `/api/v2/mediatheque/` (un jeton mobile expiré ne bloque pas la lecture), portail
+  `/portail/mediatheque` (recherche, types, séries, fiche avec lecteur, audio, PDF ; données structurées
+  VideoObject / AudioObject, sitemap), flux podcast RSS `/mediatheque/podcast.xml`, écran Médiathèque de
+  l'application (lecteur YouTube, audio, PDF).
+
+**Témoignages d'exaucement** (INN-09) : l'auteur marque sa demande « exaucée » et témoigne (application,
+portail) ; ceux qui ont prié reçoivent une notification (titre seulement) ; filtre « Témoignages » sur le portail,
+badge en modération. Champs ajoutés à l'API mobile (`exaucee`, `temoignage`, `is_mine`) sans rupture : les
+anciennes versions de l'application les ignorent.
+
+**Application 1.6.0+24** : Médiathèque et Rendez-vous pastoral (menu de l'accueil, selon les flags), témoignage
+sur le mur de prières, notifications RENDEZ_VOUS et PRAYER_ANSWERED. Installée sur le Samsung (écran verrouillé :
+recette visuelle à faire).
+
+**Migrations** (additives) : `fidele.0005` (témoignages), `pastorale.0001-0002`, `mediatheque.0001-0002`.
+
+**Tests** : Django 4.2 — 191 tests OK (dont 14 rendez-vous, 12 médiathèque / témoignages) ; console — 20 Vitest ;
+portail — 20 Vitest ; Flutter — 35 tests. Recette locale : import YouTube réel, publication, fiche portail
+(VideoObject), pages console Disponibilités / Rendez-vous.
+
+**Vague 2 prévue** : parcours spirituel (plans de lecture, rappels — INN-07), journal spirituel privé (INN-11),
+événements intelligents (programme, intervenants, attestations — INN-14), salons de prière programmés (INN-12).
+
 ## 6. Déploiement de la console (quand validé)
 
 Le code est monté dans le conteneur (`.:/app`) : la build doit exister sur l'hôte.
@@ -294,6 +341,9 @@ Puis rédiger les pages, publier des événements, renseigner la chaîne YouTube
 portail) et activer le flag `portail` (Paramètres → Fonctionnalités). La vague 2 modifie le consommateur
 WebSocket de la messagerie (ticket du portail) : redémarrer les workers web.
 
+Lot 06 : `python manage.py migrate fidele pastorale mediatheque`, redémarrer **Celery beat** (rappels des
+rendez-vous), publier les créneaux et les contenus, puis activer les flags `rendez_vous` et `mediatheque`.
+
 ## 7. Matrice des 30 innovations
 
 Légende : **Existant** (en production) · **Partiel** (base présente, à compléter) · **À développer** · colonne « Testé » = tests automatisés ou recette appareil existants.
@@ -308,11 +358,11 @@ Légende : **Existant** (en production) · **Partiel** (base présente, à compl
 | INN-06 | Prédications intelligentes | À développer | — | — |
 | INN-07 | Parcours spirituel | Partiel | Verset du jour par assemblée, lecteur Bible | Oui (verset du jour) |
 | INN-08 | Traduction | À développer | — | — |
-| INN-09 | Mur de prières | Partiel | Demandes publiques / anonymes, « J'aime », commentaires, audio, modération réversible (lot 02), mur de prières web (lot 05 v2) | Oui (API + appareil + modération + Vitest) |
-| INN-10 | Rendez-vous pastoral | Partiel | Entretiens pastoraux, rendez-vous et visites (web) | Oui (accès web) |
+| INN-09 | Mur de prières | Partiel | Demandes publiques / anonymes, « Je prie pour toi », commentaires, audio, modération réversible (lot 02), mur web (lot 05 v2), témoignages d'exaucement (lot 06) ; reste : demandes privées réservées aux pasteurs | Oui (API + appareil + Vitest + Flutter) |
+| INN-10 | Rendez-vous pastoral | Existant (non activé) | Disponibilités, réservation, demande libre, confirmation, rappels, annulation, sur place / téléphone / visio, confidentialité tracée (lot 06) | Oui (API + console + portail + Flutter) |
 | INN-11 | Journal spirituel | À développer | — | — |
 | INN-12 | Salons de prière | À développer | — | — |
-| INN-13 | Église en ligne | Partiel | Hub YouTube dans l'app ; prédications publiques du portail (flux de la chaîne, lecteur, direct) (lot 05 v2) | Oui (flux réel + tests) |
+| INN-13 | Église en ligne | Partiel | Hub YouTube, prédications du portail (lot 05 v2), médiathèque éditorialisée avec références bibliques et podcasts (lot 06) ; reste : commentaires des replays | Oui (flux réel + tests) |
 | INN-14 | Événements intelligents | Partiel | Événements, récurrence, QR de présence, inscriptions et présences, calendrier (console lot 02) | Oui (API + appareil + console) |
 | INN-15 | Cartographie | Partiel | Assemblées géolocalisées (PostGIS), carte OpenStreetMap publique et « près de moi » (lot 05) | Oui (API portail) |
 | INN-16 | Alliance ID | Existant (non déployé) | Numéro permanent, carte à QR signé révocable, rattachements, doublons (lot 04) | Oui (API + console + Flutter) |
@@ -327,6 +377,6 @@ Légende : **Existant** (en production) · **Partiel** (base présente, à compl
 | INN-25 | Mentorat | À développer | Sacrements (suivi) | — |
 | INN-26 | Découverte | Partiel | Portail public : assemblées sur carte, événements publiés, formations, Bible, pages « Découvrir », SEO (lot 05) | Oui (API + SEO + Vitest) |
 | INN-27 | Invitation digitale | Existant (non activé) | Liens d'invitation personnels (prénom seul), événement joint, compteur, WhatsApp / partage natif, partage et « Inviter un proche » dans l'application 1.5.0 (lot 05) | Oui (API + Vitest + Flutter + appareil) |
-| INN-28 | Radio et médiathèque | À développer | — | — |
+| INN-28 | Radio et médiathèque | Partiel | Médiathèque (vidéo, audio, PDF, séries, téléchargement autorisé), flux podcast RSS (lot 06) ; reste : radio, Bible audio, playlists | Oui (API + console + portail + Flutter) |
 | INN-29 | Observatoire | Partiel | Tableau de bord (lot 01), rapports périodiques par assemblée et exports cloisonnés (lot 02) | Oui (lots 01-02) |
 | INN-30 | Copilote administratif IA | À développer | Périmètres RBAC prêts | — |

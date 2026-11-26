@@ -180,9 +180,17 @@ class AccueilView(PublicView):
                          "evenements_a_venir": evenements_publics().filter(date_fin__gte=maintenant).count()},
             "application": {"android": p.url_android or None, "ios": p.url_ios or None},
             "predications": predications(reglages, limite=3)["videos"],
+            "mediatheque": mediatheque_accueil(request),
             "contact": contact(reglages),
             "apercu": self.apercu,
         })
+
+
+def mediatheque_accueil(request):
+    from mediatheque.api import ouverte, presenter, publies
+    if not ouverte():
+        return None
+    return [presenter(request, m) for m in publies().order_by("-date", "-created_at")[:3]]
 
 
 def contact(r):

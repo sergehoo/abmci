@@ -4,14 +4,20 @@ import { Link, NavLink, Outlet, ScrollRestoration, useLocation } from "react-rou
 import { useAccueil, useMembre } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 
-const NAV = [
+const ENTREES: { to: string; label: string; alternative?: string }[] = [
   { to: "/evenements", label: "Événements" },
   { to: "/assemblees", label: "Assemblées" },
   { to: "/formations", label: "Formations" },
-  { to: "/predications", label: "Prédications" },
+  { to: "/predications", label: "Prédications", alternative: "/mediatheque" },
   { to: "/bible", label: "Bible" },
   { to: "/decouvrir", label: "Découvrir" },
 ];
+
+/** La médiathèque, une fois ouverte, remplace l'entrée « Prédications » (qui reste accessible depuis elle). */
+function useNav() {
+  const mediatheque = useAccueil().data?.mediatheque;
+  return ENTREES.map((e) => (e.alternative && mediatheque ? { to: e.alternative, label: "Médiathèque" } : e));
+}
 
 function lienNav({ isActive }: { isActive: boolean }) {
   return cn(
@@ -25,6 +31,7 @@ export function Layout() {
   const { pathname } = useLocation();
   const membre = useMembre();
   const accueil = useAccueil();
+  const NAV = useNav();
   useEffect(() => setOuvert(false), [pathname]);
 
   return (

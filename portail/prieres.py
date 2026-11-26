@@ -53,6 +53,7 @@ def presenter(request, p):
         "amen": getattr(p, "nb_amen", 0), "a_prie": bool(getattr(p, "a_prie", False)),
         "commentaires": getattr(p, "nb_commentaires", 0), "created_at": p.created_at,
         "est_auteur": moi, "masque": p.masque if moi else False,
+        "exaucee": p.exaucee, "exaucee_le": p.exaucee_le, "temoignage": p.temoignage if p.exaucee else "",
     }
 
 
@@ -79,6 +80,8 @@ class ListePrieresView(PrieresView):
             qs = qs.filter(prayer_type=p["type"])
         if p.get("miennes") == "1":
             qs = qs.filter(user=request.user)
+        if p.get("temoignages") == "1":
+            qs = qs.filter(exaucee=True)
         if p.get("q"):
             q = p["q"].strip()[:80]
             qs = qs.filter(Q(title__icontains=q) | Q(content__icontains=q))
@@ -134,3 +137,18 @@ class CommentairesPriereView(PrieresView):
         c = PrayerComment.objects.create(prayer=demande, user=request.user, content=texte)
         return Response({"id": c.pk, "auteur": _nom(request.user), "texte": c.content, "created_at": c.created_at,
                          "est_auteur": True}, status=status.HTTP_201_CREATED)
+
+
+class ExauceeView(PrieresView):
+    """Témoignage d'exaucement par l'auteur ; ceux qui ont prié en sont informés."""
+
+    def post(self, request, pk):
+        from fidele.temoignages import TEMOIGNAGE_MAX, marquer_exaucee
+        demande = get_object_or_404(self.visibles(request), pk=pk)
+        if demande.user_id != request.user.pk:
+            raise PermissionDenied("Seul l'auteur peut témoigner de l'exaucement.")
+        temoignage = str(request.data.get("temoignage") or "")
+        if len(temoignage) > TEMOIGNAGE_MAX:
+            return Response({"temoignage": [f"{TEMOIGNAGE_MAX} caractères au plus."]}, status=400)
+        marquer_exaucee(demande, temoignage)
+        return Response(presenter(request, self.visibles(request).get(pk=pk)))

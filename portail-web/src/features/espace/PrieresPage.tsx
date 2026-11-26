@@ -18,6 +18,7 @@ const FILTRES = [
   ["EX", "Exhortations"],
   ["IN", "Intercessions"],
   ["miennes", "Mes demandes"],
+  ["temoignages", "Témoignages"],
 ] as const;
 
 async function ecrire<T>(chemin: string, method: "POST" | "DELETE", body?: unknown) {
@@ -150,9 +151,32 @@ function Commentaires({ p }: { p: Priere }) {
   );
 }
 
+function Temoigner({ p, fermer }: { p: Priere; fermer: () => void }) {
+  const qc = useQueryClient();
+  const notifier = useToast();
+  const [texte, setTexte] = useState(p.temoignage);
+  const envoyer = useMutation({
+    mutationFn: () => ecrire<Priere>(`/portail/prieres/${p.id}/exaucee/`, "POST", { temoignage: texte }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["prieres"] });
+      notifier("Merci pour votre témoignage : ceux qui ont prié en sont informés");
+      fermer();
+    },
+  });
+  return (
+    <form className="space-y-2 rounded-lg bg-success/10 p-3" onSubmit={(e) => { e.preventDefault(); envoyer.mutate(); }}>
+      <label htmlFor={`t-${p.id}`} className="text-sm font-medium text-foreground">Racontez comment Dieu a répondu (facultatif)</label>
+      <textarea id={`t-${p.id}`} rows={3} maxLength={3000} value={texte} onChange={(e) => setTexte(e.target.value)}
+        className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-foreground" />
+      <Button type="submit" size="sm" disabled={envoyer.isPending}>Témoigner de l'exaucement</Button>
+    </form>
+  );
+}
+
 function CartePriere({ p }: { p: Priere }) {
   const qc = useQueryClient();
   const [ouvert, setOuvert] = useState(false);
+  const [temoigner, setTemoigner] = useState(false);
   const prier = useMutation({
     mutationFn: () => ecrire<{ a_prie: boolean; amen: number }>(`/portail/prieres/${p.id}/amen/`, "POST"),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["prieres"] }),
@@ -167,6 +191,7 @@ function CartePriere({ p }: { p: Priere }) {
         <Badge>{p.type_label}</Badge>
         {p.categorie && <Badge className="bg-surface-muted text-muted">{p.categorie.nom}</Badge>}
         {p.masque && <Badge className="bg-warning/15 text-warning">Masquée par la modération</Badge>}
+        {p.exaucee && <Badge className="bg-success/15 text-success">Exaucée 🙏</Badge>}
         <span className="ml-auto text-xs text-subtle">
           {p.auteur}
           {p.est_auteur && p.anonyme ? " (publiée anonymement)" : ""} · {ilYa(p.created_at)}
@@ -175,6 +200,12 @@ function CartePriere({ p }: { p: Priere }) {
       <h3 className="font-semibold text-foreground">{p.titre}</h3>
       <p className="whitespace-pre-line text-foreground">{p.contenu}</p>
       {p.audio && <audio controls preload="none" src={p.audio} className="w-full" aria-label="Message vocal" />}
+      {p.exaucee && p.temoignage && (
+        <blockquote className="whitespace-pre-line rounded-lg border-l-4 border-success bg-success/5 px-3 py-2 text-sm text-foreground">
+          <span className="block text-xs font-semibold uppercase tracking-wide text-success">Témoignage</span>
+          {p.temoignage}
+        </blockquote>
+      )}
       <div className="flex flex-wrap items-center gap-2">
         <button
           type="button"
@@ -195,12 +226,18 @@ function CartePriere({ p }: { p: Priere }) {
         >
           <MessageSquare className="size-4" aria-hidden /> {p.commentaires} encouragement{p.commentaires > 1 ? "s" : ""}
         </button>
+        {p.est_auteur && !p.exaucee && (
+          <Button variant="subtle" size="sm" className="ml-auto" onClick={() => setTemoigner((t) => !t)}>
+            Ma prière est exaucée
+          </Button>
+        )}
         {p.est_auteur && (
-          <Button variant="ghost" size="icon" className="ml-auto" aria-label="Retirer ma demande" onClick={() => retirer.mutate()}>
+          <Button variant="ghost" size="icon" className={p.exaucee ? "ml-auto" : ""} aria-label="Retirer ma demande" onClick={() => retirer.mutate()}>
             <Trash2 />
           </Button>
         )}
       </div>
+      {temoigner && <Temoigner p={p} fermer={() => setTemoigner(false)} />}
       {ouvert && <Commentaires p={p} />}
     </article>
   );
@@ -210,7 +247,7 @@ export default function PrieresPage() {
   useTitre("Mur de prières");
   const ouvert = useEspaceOuvert("prieres");
   const [filtre, setFiltre] = useState("");
-  const params = filtre === "miennes" ? "miennes=1" : filtre ? `type=${filtre}` : "";
+  const params = filtre === "miennes" ? "miennes=1" : filtre === "temoignages" ? "temoignages=1" : filtre ? `type=${filtre}` : "";
   const liste = useInfiniteQuery({
     queryKey: ["prieres", filtre],
     queryFn: ({ pageParam }) => api<PagePrieres>(`/portail/prieres/?page=${pageParam}${params ? `&${params}` : ""}`),

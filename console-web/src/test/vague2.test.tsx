@@ -70,7 +70,7 @@ describe("Pastorale et rapports", () => {
   it("masquer une prière exige un motif et l'envoie", async () => {
     const p: PriereDetail = {
       id: 4, titre: "Travail", type: "Prière", categorie: null, anonyme: true, auteur: null, eglise: null, date: "2026-11-20T10:00:00Z",
-      commentaires: 0, soutiens: 2, audio: false, masque: false, masque_motif: "", masque_par: null, contenu: "Merci de prier", fil: [], droits: { moderer: true },
+      commentaires: 0, soutiens: 2, audio: false, masque: false, masque_motif: "", masque_par: null, exaucee: false, temoignage: "", contenu: "Merci de prier", fil: [], droits: { moderer: true },
     };
     let corps: string | undefined;
     mockApi((url, init) => {

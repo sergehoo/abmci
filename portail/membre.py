@@ -55,6 +55,7 @@ def espaces(user):
         "messagerie": bool(flags.get("messagerie")),
         "dons": True,  # déjà en production dans l'application
         "entraide": bool(fidele and fidele.eglise_id),  # signalement rattaché à l'assemblée
+        "rendez_vous": bool(flags.get("rendez_vous") and fidele and fidele.eglise_id),
     }
 
 

@@ -45,7 +45,9 @@ export default defineConfig({
         // Seules les données publiques sont gardées hors ligne ; l'espace membre (/api/v2/portail/) jamais.
         runtimeCaching: [
           {
-            urlPattern: ({ url }) => url.pathname.startsWith("/api/v2/public/") && !url.pathname.includes("/invitations/"),
+            urlPattern: ({ url }) =>
+              (url.pathname.startsWith("/api/v2/public/") && !url.pathname.includes("/invitations/")) ||
+              url.pathname.startsWith("/api/v2/mediatheque/"),
             handler: "NetworkFirst",
             options: {
               cacheName: "portail-public",

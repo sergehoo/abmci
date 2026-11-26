@@ -30,6 +30,7 @@ export const accueilVide = {
   chiffres: { assemblees: 0, evenements_a_venir: 0 },
   application: { android: null, ios: null },
   predications: [],
+  mediatheque: null,
   contact: { email: null, telephone: null, adresse: null, facebook: null, youtube: null },
   apercu: false,
 };

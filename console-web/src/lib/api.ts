@@ -69,3 +69,21 @@ export async function api<T>(path: string, { method = "GET", body, signal }: Opt
 export function ensureCsrf() {
   return getCookie("csrftoken") ? Promise.resolve() : api("/console/auth/csrf/");
 }
+
+/** Envoi multipart (fichiers) : le navigateur fixe lui-même l'en-tête Content-Type. */
+export async function apiForm<T>(path: string, form: FormData, method: "POST" | "PATCH" = "POST"): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(`/api/v2${path}`, {
+      method,
+      headers: { Accept: "application/json", "X-CSRFToken": getCookie("csrftoken") ?? "" },
+      body: form,
+      credentials: "same-origin",
+    });
+  } catch {
+    throw new ApiError(0, "Connexion impossible. Vérifiez votre réseau.");
+  }
+  const data = await res.json().catch(() => null);
+  if (!res.ok) throw new ApiError(res.status, messageFrom(data, res.status), fieldErrors(data));
+  return data as T;
+}

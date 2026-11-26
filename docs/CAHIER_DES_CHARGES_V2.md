@@ -152,6 +152,8 @@ Sources bibliques et enseignements approuvés ; identifier les contenus IA ; ne 
 | INN-11 | Journal spirituel | Notes privées, méditations, favoris, recherche, export personnel |
 | INN-12 | Salons de prière | Audio, programmation, intercession collective, modérateurs, invitations |
 Confidentialité stricte : un rôle technique ne confère pas un accès pastoral.
+
+*Mise en œuvre (lot 06, vague 1)* : rendez-vous pastoral réservé au rôle Pasteur (`pastorale.*`) de l'assemblée — refusé aux rôles administratifs et techniques, consultations tracées, notifications sans contenu ; témoignages d'exaucement.
 ### 7.4 Église digitale
 | ID | Module | Exigences |
 |---|---|---|

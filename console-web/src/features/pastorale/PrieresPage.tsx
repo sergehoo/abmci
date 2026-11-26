@@ -59,6 +59,12 @@ function PriereDialog({ id, onClose }: { id: number; onClose: () => void }) {
         <div className="space-y-4">
           {p.masque && <p className="rounded-lg bg-warning/10 px-3 py-2 text-sm text-warning">Masquée par {p.masque_par ?? "un modérateur"} : {p.masque_motif}</p>}
           <p className="text-sm whitespace-pre-line">{p.contenu}</p>
+          {p.exaucee && (
+            <div className="rounded-lg bg-success/10 px-3 py-2 text-sm">
+              <p className="font-medium text-success">Prière exaucée</p>
+              {p.temoignage && <p className="mt-1 whitespace-pre-line text-foreground">{p.temoignage}</p>}
+            </div>
+          )}
           {p.audio && <p className="flex items-center gap-1.5 text-xs text-subtle"><Headphones className="size-3.5" /> Note vocale jointe (écoute dans l'application)</p>}
           {p.droits.moderer && <div><Moderation masque={p.masque} cible="La demande" url={`/console/prieres/${p.id}/`} onDone={recharger} /></div>}
           <div>
@@ -104,7 +110,7 @@ export function PrieresPage() {
     { id: "type", header: "Type", meta: { hideBelow: "md" }, cell: ({ row }) => <Badge>{row.original.type}</Badge> },
     { id: "date", header: "Date", meta: { sortKey: "date", hideBelow: "md" }, cell: ({ row }) => formatDateTime(row.original.date) },
     { id: "commentaires", header: "Échanges", meta: { sortKey: "commentaires", align: "right" }, cell: ({ row }) => <span className="inline-flex items-center gap-1"><MessageCircle className="size-3.5 text-subtle" aria-hidden />{row.original.commentaires} · {row.original.soutiens} soutien(s)</span> },
-    { id: "etat", header: "État", cell: ({ row }) => row.original.masque ? <Badge className="bg-warning/15 text-warning">Masquée</Badge> : <Badge>Publiée</Badge> },
+    { id: "etat", header: "État", cell: ({ row }) => row.original.masque ? <Badge className="bg-warning/15 text-warning">Masquée</Badge> : row.original.exaucee ? <Badge className="bg-success/15 text-success">Exaucée</Badge> : <Badge>Publiée</Badge> },
   ], []);
 
   return (

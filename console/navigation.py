@@ -33,6 +33,8 @@ MODULES = [
         ("Groupes", "spa", "/communaute/groupes", None),
     ]),
     ("pastorale", "Pastorale", "heart-handshake", "pastorale.view", None, [
+        ("Rendez-vous", "spa", "/pastorale/rendez-vous", None),
+        ("Disponibilités", "spa", "/pastorale/disponibilites", None),
         ("Prières (modération)", "spa", "/pastorale/prieres", None),
         ("Eden — fiançailles et mariages", "spa", "/pastorale/eden", None),
         ("Accompagnement", "legacy", "pastorale_index", None),
@@ -45,6 +47,9 @@ MODULES = [
         ("Agenda", "spa", "/evenements", None),
         ("Nouvel événement", "spa", "/evenements/nouveau", "evenements.create"),
         ("Ancienne interface", "legacy", "event-calend", None),
+    ]),
+    ("mediatheque", "Médiathèque", "library", "mediatheque.view", None, [
+        ("Contenus", "spa", "/mediatheque", None),
     ]),
     ("formation", "Formation", "graduation-cap", "formation.view", None, [
         ("Parcours et sessions", "spa", "/formations", None),

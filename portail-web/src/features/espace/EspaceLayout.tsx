@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { HandHeart, HeartHandshake, Home, LogOut, MessagesSquare, Newspaper, Sparkles } from "lucide-react";
+import { CalendarCheck, HandHeart, HeartHandshake, Home, LogOut, MessagesSquare, Newspaper, Sparkles } from "lucide-react";
 import { Navigate, NavLink, Outlet, useLocation } from "react-router";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/primitives";
@@ -13,6 +13,7 @@ const ONGLETS: { to: string; label: string; icone: typeof Home; espace?: keyof E
   { to: "/espace/fil", label: "Communauté", icone: Newspaper, espace: "fil" },
   { to: "/espace/prieres", label: "Prières", icone: Sparkles, espace: "prieres" },
   { to: "/espace/messages", label: "Messages", icone: MessagesSquare, espace: "messagerie" },
+  { to: "/espace/rendez-vous", label: "Rendez-vous", icone: CalendarCheck, espace: "rendez_vous" },
   { to: "/espace/dons", label: "Dons", icone: HandHeart, espace: "dons" },
   { to: "/espace/entraide", label: "Entraide", icone: HeartHandshake, espace: "entraide" },
 ];

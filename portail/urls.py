@@ -4,6 +4,7 @@ from django.urls import path
 from communaute import api as social
 from console.views import CsrfView
 from messagerie import api as messagerie
+from pastorale import api as rendez_vous
 
 from . import dons, espace, prieres, public, solidarite
 from .membre import TicketMessagerieView, pour_le_web as web
@@ -41,6 +42,7 @@ urlpatterns = [
     path("portail/prieres/<int:pk>/", prieres.PriereView.as_view(), name="priere"),
     path("portail/prieres/<int:pk>/amen/", prieres.AmenView.as_view(), name="priere-amen"),
     path("portail/prieres/<int:pk>/commentaires/", prieres.CommentairesPriereView.as_view(), name="priere-commentaires"),
+    path("portail/prieres/<int:pk>/exaucee/", prieres.ExauceeView.as_view(), name="priere-exaucee"),
     path("portail/dons/", dons.DonsView.as_view(), name="dons"),
     path("portail/dons/<str:reference>/verifier/", dons.VerifierDonView.as_view(), name="don-verifier"),
     path("portail/entraide/", solidarite.EntraideView.as_view(), name="entraide"),
@@ -65,4 +67,8 @@ urlpatterns = [
          name="participants"),
     path("portail/messagerie/messages/<int:pk>/", web(messagerie.MessageView).as_view(), name="message"),
     path("portail/messagerie/contacts/", web(messagerie.ContactsView).as_view(), name="contacts"),
+    # Lot 06 : rendez-vous pastoral (vues de l'application en version session)
+    path("portail/rendez-vous/creneaux/", web(rendez_vous.CreneauxView).as_view(), name="rdv-creneaux"),
+    path("portail/rendez-vous/", web(rendez_vous.MesRendezVousView).as_view(), name="rdv"),
+    path("portail/rendez-vous/<int:pk>/annuler/", web(rendez_vous.AnnulerView).as_view(), name="rdv-annuler"),
 ]

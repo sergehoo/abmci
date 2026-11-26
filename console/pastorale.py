@@ -62,9 +62,11 @@ def _priere(p, detail=False):
             "eglise": p.user.fidele.eglise.name if getattr(p.user, "fidele", None) and p.user.fidele.eglise_id else None,
             "date": p.created_at, "commentaires": getattr(p, "nb_commentaires", None),
             "soutiens": getattr(p, "nb_soutiens", None), "audio": bool(p.audio_note),
-            "masque": p.masque, "masque_motif": p.masque_motif, "masque_par": _nom(p.masque_par)}
+            "masque": p.masque, "masque_motif": p.masque_motif, "masque_par": _nom(p.masque_par),
+            "exaucee": p.exaucee}
     if detail:
         data["contenu"] = p.content
+        data["temoignage"] = p.temoignage
         data["fil"] = [{"id": c.pk, "auteur": _nom(c.user), "contenu": c.content, "date": c.created_at,
                         "masque": c.masque, "masque_motif": c.masque_motif}
                        for c in p.comments.select_related("user").order_by("created_at")]

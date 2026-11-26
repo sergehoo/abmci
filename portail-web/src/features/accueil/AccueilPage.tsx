@@ -4,6 +4,7 @@ import { LiensApplication } from "@/app/Layout";
 import { Etat } from "@/components/Etat";
 import { EvenementCarte } from "@/components/EvenementCarte";
 import { Section } from "@/components/Section";
+import { CarteMedia } from "@/features/mediatheque/MediathequePage";
 import { EmptyState } from "@/components/ui/states";
 import { useAccueil, useTitre } from "@/lib/queries";
 import { formatDate, formatNumber } from "@/lib/utils";
@@ -68,7 +69,13 @@ export default function AccueilPage() {
               )}
             </Section>
 
-            {d.predications?.length > 0 && (
+            {d.mediatheque && d.mediatheque.length > 0 ? (
+              <Section titre="Médiathèque" lien={{ to: "/mediatheque", label: "Tous les contenus" }}>
+                <div className="grid gap-4 sm:grid-cols-3">
+                  {d.mediatheque.map((m) => <CarteMedia key={m.slug} m={m} />)}
+                </div>
+              </Section>
+            ) : d.predications?.length > 0 && (
               <Section titre="Dernières prédications" lien={{ to: "/predications", label: "Toutes les vidéos" }}>
                 <div className="grid gap-4 sm:grid-cols-3">
                   {d.predications.map((v) => (

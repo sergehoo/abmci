@@ -838,6 +838,10 @@ class PrayerRequest(models.Model):
     masque_motif = models.CharField(max_length=300, blank=True, default="")
     masque_par = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
     masque_le = models.DateTimeField(null=True, blank=True)
+    # Témoignage d'exaucement (INN-09), renseigné par l'auteur
+    exaucee = models.BooleanField(default=False, db_index=True)
+    exaucee_le = models.DateTimeField(null=True, blank=True)
+    temoignage = models.TextField(blank=True, default="")
 
     created_at = models.DateTimeField(auto_now_add=True, db_index=True)
     updated_at = models.DateTimeField(auto_now=True)

@@ -30,6 +30,7 @@ from django.views.generic import TemplateView
 from api.views import schema_view, AccountDeletePerformWebhook
 from console.views import console_spa
 from portail.seo import portail_spa, robots_txt, sitemap_xml
+from mediatheque.api import podcast_xml
 from fidele.views import HomePageView, FideleListView, mark_all_read, mark_read, all_notifications, \
     AccountDeleteRequestView, AccountDeleteDoneView
 
@@ -43,6 +44,9 @@ urlpatterns = [
                   path('admin/', admin.site.urls),
                   path('api/v2/', include('console.urls')),
                   path('api/v2/', include('portail.urls')),
+                  path('api/v2/', include('pastorale.urls')),
+                  path('api/v2/', include('mediatheque.urls')),
+                  path('mediatheque/podcast.xml', podcast_xml, name='podcast'),
                   path('api/', include('api.urls')),
                   path('console/', console_spa, name='console'),
                   re_path(r'^console/(?P<path>.+)$', console_spa, name='console-spa'),
