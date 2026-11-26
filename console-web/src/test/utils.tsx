@@ -3,6 +3,7 @@ import { render } from "@testing-library/react";
 import { createMemoryRouter, type RouteObject } from "react-router";
 import { RouterProvider } from "react-router/dom";
 import { vi } from "vitest";
+import { ToastProvider } from "@/components/ui/toast";
 import type { Session } from "@/lib/types";
 
 export const session: Session = {
@@ -43,7 +44,9 @@ export function renderRoutes(routes: RouteObject[], path = "/") {
   const router = createMemoryRouter(routes, { initialEntries: [path] });
   return render(
     <QueryClientProvider client={client}>
-      <RouterProvider router={router} />
+      <ToastProvider>
+        <RouterProvider router={router} />
+      </ToastProvider>
     </QueryClientProvider>,
   );
 }

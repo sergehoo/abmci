@@ -1,6 +1,6 @@
 # État du projet — Alliance Connect 2.0
 
-_Mis à jour le 26/11/2026 — branche `v2/lot00-01-console` (backend `abmci`)._
+_Mis à jour le 26/11/2026 — branches `v2/lot00-01-console` puis `v2/lot02-administration` (backend `abmci`)._
 
 ## 1. Situation de départ (lot 00 — vérifications)
 
@@ -48,16 +48,52 @@ _Mis à jour le 26/11/2026 — branche `v2/lot00-01-console` (backend `abmci`)._
 - Régions et districts absents du modèle : périmètre limité à l'assemblée (structure organisationnelle à valider, cahier §21).
 - Recherche globale serveur (ADM-12), notifications temps réel (ADM-15), MFA administrateurs : prévus aux lots suivants.
 
-## 3. Déploiement de la console (quand validé)
+## 3. Lot 02 — première vague livrée (non déployée)
+
+**Socle commun des écrans de gestion** (ADM-01 à 10, 13, 14, 16) : listes paginées, triées et filtrées côté serveur
+(état dans l'URL, taille de page mémorisée), export CSV compatible Excel (formules neutralisées, limité au
+périmètre `module.export`, tracé), confirmations des actions sensibles, notifications, impression des fiches,
+erreurs de validation affichées sous chaque champ, journal applicatif `console.audit`.
+
+**Fidèles** (`/console/fideles`) — référentiel cloisonné par assemblée :
+- recherche (nom, e-mail, téléphone, identifiant), filtres (assemblée, département, statut, sexe), tri, export ;
+- fiche complète (identité, coordonnées, vie d'église, baptême, famille, profession), impression ;
+- création (compte sans mot de passe : activation par « mot de passe oublié ») et modification, droits vérifiés
+  par action et par assemblée ; liens familiaux limités au périmètre ;
+- **transfert** historisé (règle métier extraite dans `fidele/transferts.py`, partagée avec l'ancien back-office) ;
+- **corbeille** (suppression logique, restauration) — l'ancien back-office, lui, supprime encore définitivement ;
+- **historique des modifications** lisible (auteur, date, champs avant / après, noms au lieu d'identifiants).
+
+**Organisation** (`/console/organisation/assemblees`) : liste avec effectifs, modification (ville, pasteur,
+coordonnées GPS) selon `organisation.update`, création réservée au niveau national.
+
+**Paramètres** (`/console/parametres/…`) : rôles (matrice module × action, portée), attributions (recherche de
+compte, portée contrôlée, activation / désactivation), fonctionnalités (activation globale ou assemblées pilotes),
+journal d'audit (rôles, attributions, flags). Séparation des pouvoirs : personne ne modifie ses propres droits
+(sauf super-utilisateur technique).
+
+**Corrections trouvées pendant la recette**
+- Attribution d'un rôle national impossible (validateur d'unicité DRF rendant l'assemblée obligatoire).
+- Un échec d'envoi d'e-mail après un transfert renvoyait une erreur alors que le transfert était enregistré
+  (risque de double transfert) : notifications désormais isolées et journalisées.
+
+**Tests** : Django 4.2 — 98 tests OK (dont 13 du lot 02 : cloisonnement, droits par action, corbeille, transfert,
+export, assemblées, paramètres, auto-attribution refusée) ; frontend — 9 tests Vitest OK ; recette navigateur en
+local (liste, fiche, modification, transfert, historique, rôles, attribution).
+
+**Reste du lot 02** : événements (calendrier, inscriptions, QR), formations, Eden, prières (modération),
+rapports ; Django 5.2 LTS et staging (lot 00) toujours à planifier.
+
+## 4. Déploiement de la console (quand validé)
 
 Le code est monté dans le conteneur (`.:/app`) : la build doit exister sur l'hôte.
 ```bash
 docker run --rm -v "$PWD/console-web":/w -w /w node:22-alpine sh -c "npm ci && npm run build"
-docker compose exec -T abmciweb python manage.py migrate rbac
+docker compose exec -T abmciweb python manage.py migrate rbac  # aucune migration nouvelle au lot 02
 ```
 La console est alors disponible sur `https://<domaine>/console/`. Attribuer les rôles dans Django Admin → « Rôles et fonctionnalités ».
 
-## 4. Matrice des 30 innovations
+## 5. Matrice des 30 innovations
 
 Légende : **Existant** (en production) · **Partiel** (base présente, à compléter) · **À développer** · colonne « Testé » = tests automatisés ou recette appareil existants.
 
@@ -78,7 +114,7 @@ Légende : **Existant** (en production) · **Partiel** (base présente, à compl
 | INN-13 | Église en ligne | Partiel | Hub YouTube (directs / replays) dans l'app | — |
 | INN-14 | Événements intelligents | Partiel | Événements, récurrence, QR de participation, calendrier | Oui (API + appareil) |
 | INN-15 | Cartographie | Partiel | Assemblées géolocalisées (PostGIS), « églises proches » | — |
-| INN-16 | Alliance ID | À développer | Fiche fidèle (référentiel) | — |
+| INN-16 | Alliance ID | À développer | Référentiel des fidèles (console, lot 02), identifiant QL | Oui (référentiel) |
 | INN-17 | Alliance Solidarité | Partiel | Signalements d'assistance (affectation, statut, échéance) | Oui (back-office) |
 | INN-18 | Alliance Emploi | À développer | — | — |
 | INN-19 | Alliance Business | À développer | Profession / entreprise du fidèle | — |
@@ -91,5 +127,5 @@ Légende : **Existant** (en production) · **Partiel** (base présente, à compl
 | INN-26 | Découverte | À développer | — | — |
 | INN-27 | Invitation digitale | À développer | Partage du verset du jour | — |
 | INN-28 | Radio et médiathèque | À développer | — | — |
-| INN-29 | Observatoire | Partiel | Tableau de bord React (lot 01), indicateurs cloisonnés | Oui (lot 01) |
+| INN-29 | Observatoire | Partiel | Tableau de bord React (lot 01), exports cloisonnés (lot 02) | Oui (lots 01-02) |
 | INN-30 | Copilote administratif IA | À développer | Périmètres RBAC prêts | — |

@@ -32,6 +32,7 @@ from abmci.services.notifications import push_inapp_notification
 from fidele.models import Fidele, Department, Permanence, Eglise, ProblemeParticulier, Fonction, MembreType, \
     TransferHistory, Notification, UserProfileCompletion, AccountDeletionRequest, Donation, DonationCategory, \
     ProblemCategory, ProblemReport, ProblemAction, NotificationUser
+from fidele.transferts import transferer_fidele
 from fidele.form import PermanenceForm, FideleUpdateForm, FideleTransferForm, ProfileCompletionForm, ConfirmDeleteForm, \
     ProblemReminderForm, ProblemStatusForm, ProblemAssignForm, ProblemCommentForm
 from event.models import ParticipationEvenement
@@ -700,71 +701,12 @@ class FideleTransferView(StaffRequiredMixin, PermissionRequiredMixin, FormView):
         return context
 
     def form_valid(self, form):
-        fidele_id = self.kwargs.get('pk')
-        fidele = get_object_or_404(Fidele, pk=fidele_id)
+        fidele = get_object_or_404(Fidele, pk=self.kwargs.get('pk'))
         nouvelle_eglise = form.cleaned_data['nouvelle_eglise']
-        motif = form.cleaned_data['motif']
-
-        ancienne_eglise = fidele.eglise
-        with transaction.atomic():
-            # Historique avant transfert
-            TransferHistory.objects.create(
-                fidele=fidele,
-                ancienne_eglise=ancienne_eglise,
-                nouvelle_eglise=nouvelle_eglise,
-                effectue_par=self.request.user,
-                motif=motif
-            )
-
-            # Mise à jour du fidèle
-            fidele.eglise = nouvelle_eglise
-            fidele.save()
-
-            # Notification (l'ancienne église est capturée avant la mise à jour)
-            self.send_transfer_notification(fidele, ancienne_eglise, nouvelle_eglise, motif)
-
+        # Règle métier partagée avec la console : historique, changement d'assemblée, notifications
+        transferer_fidele(fidele, nouvelle_eglise, form.cleaned_data['motif'], self.request.user)
         messages.success(self.request, f"{fidele} a été transféré à {nouvelle_eglise} avec succès!")
         return super().form_valid(form)
-
-    @staticmethod
-    def _emails_responsables(eglise):
-        # Eglise n'a pas de relation « responsables » : on cible les fidèles de l'église ayant le rôle PASTEUR
-        if eglise is None:
-            return []
-        return list(Fidele.objects.filter(eglise=eglise, roles__code="PASTEUR")
-                    .exclude(user__email="").values_list("user__email", flat=True).distinct())
-
-    def send_transfer_notification(self, fidele, ancienne_eglise, nouvelle_eglise, motif):
-        from_email = getattr(settings, "DEFAULT_FROM_EMAIL", None) or None
-        # Notification à l'ancienne église
-        for email in self._emails_responsables(ancienne_eglise):
-            send_mail(
-                subject=f"Transfert de {fidele}",
-                message=f"{fidele} a été transféré à {nouvelle_eglise}. Motif: {motif}",
-                from_email=from_email,
-                recipient_list=[email],
-                fail_silently=True,
-            )
-
-        # Notification à la nouvelle église
-        for email in self._emails_responsables(nouvelle_eglise):
-            send_mail(
-                subject=f"Nouveau fidèle transféré: {fidele}",
-                message=f"{fidele} a été transféré dans votre église. Motif: {motif}",
-                from_email=from_email,
-                recipient_list=[email],
-                fail_silently=True,
-            )
-
-        # Notification au fidèle lui-même
-        if fidele.user.email:
-            send_mail(
-                subject=f"Votre transfert à {nouvelle_eglise}",
-                message=f"Vous avez été transféré à {nouvelle_eglise}. Motif: {motif}",
-                from_email=from_email,
-                recipient_list=[fidele.user.email],
-                fail_silently=True,
-            )
 
 
 class VieDeLEgliseListView(StaffRequiredMixin, ListView):

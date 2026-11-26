@@ -14,7 +14,7 @@ function EntryLink({ item, onNavigate }: { item: NavItem; onNavigate?: () => voi
     return (
       <NavLink
         to={item.href}
-        end
+        end={item.href === "/" || item.href.endsWith("/nouveau") || item.href.endsWith("/corbeille")}
         onClick={onNavigate}
         className={({ isActive }) => cn(itemClass, isActive && "bg-accent font-medium text-primary")}
       >
@@ -46,7 +46,8 @@ export function Sidebar({
   onNavigate?: () => void;
 }) {
   const location = useLocation();
-  const activeModule = navigation.find((m) => m.items.some((i) => i.kind === "spa" && i.href === location.pathname));
+  const actif = (href: string) => (href === "/" ? location.pathname === "/" : location.pathname.startsWith(href));
+  const activeModule = navigation.find((m) => m.items.some((i) => i.kind === "spa" && actif(i.href)));
   const [open, setOpen] = useState<Record<string, boolean>>(() => (activeModule ? { [activeModule.code]: true } : {}));
 
   return (

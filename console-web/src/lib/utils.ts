@@ -41,3 +41,12 @@ export function delta(value: number, previous?: number | null) {
   if (previous === undefined || previous === null || previous === 0) return null;
   return Math.round(((value - previous) / previous) * 100);
 }
+
+const dateSeule = new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium" });
+
+/** « 2026-11-20 » ou ISO complet → « 20 nov. 2026 » ; « — » si vide. */
+export function formatDate(value: string | null | undefined) {
+  if (!value) return "—";
+  const d = /^\d{4}-\d{2}-\d{2}$/.test(value) ? new Date(`${value}T00:00:00`) : new Date(value);
+  return Number.isNaN(d.getTime()) ? value : dateSeule.format(d);
+}

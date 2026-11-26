@@ -1,6 +1,7 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { AlertOctagon, AlertTriangle, ArrowDownRight, ArrowUpRight, CalendarDays, ChevronRight, Flag, UserPlus } from "lucide-react";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
+import { Link } from "react-router";
 import { useScope } from "@/components/layout/preferences";
 import { Card, CardHeader, CardTitle, Select, Skeleton } from "@/components/ui/primitives";
 import { EmptyState, ErrorState } from "@/components/ui/states";
@@ -8,6 +9,15 @@ import { api } from "@/lib/api";
 import type { Activite, DashboardData, Kpi } from "@/lib/types";
 import { cn, delta, formatDateTime, formatMoney, formatNumber } from "@/lib/utils";
 import { MonthlyColumns } from "./MonthlyColumns";
+
+/** Lien interne à la console (routeur) ou page de l'ancien back-office (navigation complète). */
+function SmartLink({ href, className, children }: { href: string; className?: string; children: ReactNode }) {
+  return href.startsWith("/console/") ? (
+    <Link to={href.slice("/console".length)} className={className}>{children}</Link>
+  ) : (
+    <a href={href} className={className}>{children}</a>
+  );
+}
 
 const PERIODE_LABEL: Record<number, string> = { 7: "7 jours", 30: "30 jours", 90: "90 jours", 365: "12 mois" };
 
@@ -33,12 +43,12 @@ function KpiCard({ kpi }: { kpi: Kpi }) {
     </>
   );
   return kpi.href ? (
-    <a href={kpi.href} className="group block rounded-(--radius-card) border border-border bg-surface p-4 hover:border-ring">
+    <SmartLink href={kpi.href} className="group block rounded-(--radius-card) border border-border bg-surface p-4 hover:border-ring">
       {body}
       <span className="mt-2 inline-flex items-center text-xs text-primary opacity-80 group-hover:opacity-100">
         Ouvrir <ChevronRight className="size-3.5" />
       </span>
-    </a>
+    </SmartLink>
   ) : (
     <div className="rounded-(--radius-card) border border-border bg-surface p-4">{body}</div>
   );
@@ -63,7 +73,7 @@ function ActivityRow({ a }: { a: Activite }) {
     </>
   );
   return a.href ? (
-    <a href={a.href} className="flex gap-3 rounded-lg px-2 py-2 hover:bg-surface-muted">{content}</a>
+    <SmartLink href={a.href} className="flex gap-3 rounded-lg px-2 py-2 hover:bg-surface-muted">{content}</SmartLink>
   ) : (
     <div className="flex gap-3 px-2 py-2">{content}</div>
   );

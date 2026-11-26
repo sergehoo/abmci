@@ -51,3 +51,118 @@ export type DashboardData = {
   alerts: Alerte[];
   activities: Activite[];
 };
+
+// ---- Lot 02 ----------------------------------------------------------------------------------------
+export type Ref = { id: number; name: string };
+
+export type FideleLigne = {
+  id: number;
+  nom: string;
+  email: string;
+  phone: string | null;
+  sexe: string | null;
+  eglise: Ref | null;
+  departement: Ref | null;
+  fonction: Ref | null;
+  statut: string;
+  date_entree: string | null;
+  created_at: string;
+  photo: string | null;
+  supprime: boolean;
+};
+
+export type FideleFiche = FideleLigne & {
+  first_name: string;
+  last_name: string;
+  qlook_id: string;
+  birthdate: string | null;
+  age: number | null;
+  situation_matrimoniale: string | null;
+  signe: string | null;
+  nbr_enfants: number | null;
+  contry: string | null;
+  nationalite: string | null;
+  eglise_origine: string | null;
+  date_bapteme: string | null;
+  type_bapteme: string | null;
+  lieu_bapteme: string | null;
+  profession: string | null;
+  entreprise: string | null;
+  type_membre: Ref | null;
+  membre: number | null;
+  conjoint: Ref | null;
+  pere: Ref | null;
+  mere: Ref | null;
+  roles: string[];
+  transferts: { date: string; de: Ref | null; vers: Ref | null; motif: string; par: string | null }[];
+  droits: { update: boolean; delete: boolean; transfer: boolean };
+  derniere_connexion: string | null;
+};
+
+export type Referentiels = {
+  eglises_perimetre: Ref[];
+  eglises: Ref[];
+  departements: Ref[];
+  fonctions: Ref[];
+  types_membre: Ref[];
+  sexes: { id: string; name: string }[];
+  situations: { id: string; name: string }[];
+  baptemes: { id: string; name: string }[];
+  statuts: { id: string; name: string }[];
+  membres: { id: number; name: string }[];
+};
+
+export type HistoriqueEntree = {
+  date: string;
+  type: string;
+  par: string | null;
+  changements: { champ: string; avant: string | null; apres: string | null }[];
+};
+
+export type AssembleeLigne = {
+  id: number;
+  name: string;
+  ville: string | null;
+  pasteur: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  fideles: number;
+  verse_date: string | null;
+  droits: { update: boolean };
+};
+
+export type Role = {
+  id: number;
+  code: string;
+  name: string;
+  description: string;
+  portee: "national" | "assemblee";
+  permissions: string[];
+  is_active: boolean;
+  attributions: number;
+};
+
+export type Attribution = {
+  id: number;
+  user: number;
+  role: number;
+  eglise: number | null;
+  is_active: boolean;
+  created_at: string;
+  utilisateur: { id: number; name: string; email: string };
+  role_nom: string;
+  eglise_nom: string;
+  cree_par: string | null;
+};
+
+export type Flag = {
+  id: number;
+  code: string;
+  label: string;
+  description: string;
+  enabled: boolean;
+  eglises: number[];
+  updated_at: string;
+};
+
+export type JournalEntree = { date: string; objet: string; action: string; detail: string; par: string | null };

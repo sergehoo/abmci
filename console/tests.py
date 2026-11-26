@@ -47,7 +47,9 @@ class ConnexionTests(TestCase):
         data = r.json()
         self.assertEqual(data["permissions"]["fideles.view"], [self.eglise.pk])
         self.assertFalse(data["national"])
-        self.assertEqual([m["code"] for m in data["navigation"]], ["dashboard"])  # pas d'accès à l'ancien web
+        modules = {m["code"]: m for m in data["navigation"]}
+        self.assertEqual(sorted(modules), ["dashboard", "fideles"])  # pas d'accès à l'ancien web
+        self.assertTrue(all(i["kind"] == "spa" for i in modules["fideles"]["items"]))
         self.assertEqual(self.client.get(reverse("console:session")).status_code, 200)
 
     def test_connexion_sans_jeton_csrf_refusee(self):
@@ -75,8 +77,9 @@ class ConnexionTests(TestCase):
         self.assertTrue(session["legacy_access"])
         modules = {m["code"]: m for m in session["navigation"]}
         self.assertIn("fideles", modules)
-        self.assertEqual(modules["fideles"]["items"][0], {"label": "Référentiel", "kind": "legacy",
-                                                          "href": reverse("membres")})
+        self.assertEqual(modules["fideles"]["items"][0], {"label": "Référentiel", "kind": "spa", "href": "/fideles"})
+        self.assertIn({"label": "Ancienne interface", "kind": "legacy", "href": reverse("membres")},
+                      modules["fideles"]["items"])
         token = self.client.cookies["csrftoken"].value if "csrftoken" in self.client.cookies else self._csrf()
         self.assertEqual(self.client.post(reverse("console:logout"), HTTP_X_CSRFTOKEN=token).status_code, 204)
         self.assertIn(self.client.get(reverse("console:session")).status_code, (401, 403))
@@ -115,7 +118,8 @@ class TableauDeBordTests(TestCase):
         self.assertEqual(k["dons"]["value"], 5000)
         self.assertNotIn("prieres", k)  # pas d'accès pastoral
         self.assertEqual([e["id"] for e in data["filters"]["eglises"]], [self.a.pk])
-        self.assertIsNone(k["effectif"].get("href"))  # pas de lien vers l'ancien back-office (non staff)
+        self.assertEqual(k["effectif"]["href"], "/console/fideles")  # écran React (aucun lien vers l'ancien web)
+        self.assertIsNone(k["dons"].get("href"))  # module non migré : lien réservé au staff
         self.assertEqual(self.client.get(reverse("console:dashboard"), {"eglise": self.b.pk}).status_code, 403)
 
     def test_tresorier_et_pasteur(self):

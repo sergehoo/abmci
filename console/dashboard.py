@@ -81,7 +81,7 @@ class Dashboard:
             nouveaux = membres.filter(created_at__gte=self.since).count()
             avant = membres.filter(created_at__gte=self.prev_since, created_at__lt=self.since).count()
             k += [
-                {"code": "effectif", "label": "Fidèles", "value": membres.count(), "href": self.link("membres")},
+                {"code": "effectif", "label": "Fidèles", "value": membres.count(), "href": "/console/fideles"},
                 {"code": "nouveaux", "label": "Nouveaux fidèles", "value": nouveaux, "previous": avant},
                 {"code": "actifs", "label": "Utilisateurs actifs",
                  "value": membres.filter(user__last_login__gte=self.since).count(),
@@ -198,7 +198,7 @@ class Dashboard:
                 nom = f.user.get_full_name() or f.user.username if f.user_id else f"Fidèle {f.pk}"
                 items.append({"type": "fidele", "label": "Nouveau fidèle", "detail": nom,
                               "context": f.eglise.name if f.eglise_id else None, "date": f.created_at,
-                              "href": self.link("infos_generale", f.pk)})
+                              "href": f"/console/fideles/{f.pk}"})
         if self.can("evenements.view"):
             for e in self.scoped(Evenement.objects.filter(date_debut__gte=self.now), "evenements.view") \
                     .select_related("eglise").order_by("date_debut")[:3]:

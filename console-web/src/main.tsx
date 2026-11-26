@@ -3,6 +3,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { createBrowserRouter } from "react-router";
 import { RouterProvider } from "react-router/dom";
+import { ToastProvider } from "./components/ui/toast";
 import { PwaUpdate } from "./app/PwaUpdate";
 import { routes } from "./app/routes";
 import "./index.css";
@@ -25,7 +26,9 @@ const router = createBrowserRouter(routes, { basename: "/console" });
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
-      <RouterProvider router={router} />
+      <ToastProvider>
+        <RouterProvider router={router} />
+      </ToastProvider>
       <PwaUpdate />
     </QueryClientProvider>
   </StrictMode>,

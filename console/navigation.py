@@ -14,10 +14,15 @@ MODULES = [
     ("dashboard", "Tableau de bord", "layout-dashboard", "dashboard.view", None, [
         ("Vue générale", "spa", "/", None),
     ]),
+    ("organisation", "Organisation", "building", "organisation.view", None, [
+        ("Assemblées", "spa", "/organisation/assemblees", None),
+    ]),
     ("fideles", "Fidèles", "users", "fideles.view", None, [
-        ("Référentiel", "legacy", "membres", None),
-        ("Ajouter un fidèle", "legacy", "fidele_create", "fideles.create"),
+        ("Référentiel", "spa", "/fideles", None),
+        ("Ajouter un fidèle", "spa", "/fideles/nouveau", "fideles.create"),
+        ("Corbeille", "spa", "/fideles/corbeille", "fideles.delete"),
         ("Suivi des fidèles", "legacy", "suivie", None),
+        ("Ancienne interface", "legacy", "membres", None),
     ]),
     ("pastorale", "Pastorale", "heart-handshake", "pastorale.view", None, [
         ("Accompagnement", "legacy", "pastorale_index", None),
@@ -38,9 +43,10 @@ MODULES = [
         ("Dons", "legacy", "donation-list", None),
     ]),
     ("parametres", "Paramètres", "settings", "parametres.view", None, [
-        ("Rôles d'administration", "admin", "admin:rbac_accessrole_changelist", "parametres.manage"),
-        ("Attributions de rôles", "admin", "admin:rbac_roleassignment_changelist", "parametres.manage"),
-        ("Fonctionnalités", "admin", "admin:rbac_featureflag_changelist", "parametres.manage"),
+        ("Rôles", "spa", "/parametres/roles", None),
+        ("Attributions", "spa", "/parametres/attributions", None),
+        ("Fonctionnalités", "spa", "/parametres/fonctionnalites", None),
+        ("Journal d'audit", "spa", "/parametres/journal", None),
         ("Administration technique", "admin", "admin:index", "parametres.manage"),
     ]),
 ]

@@ -2,14 +2,11 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2, LogIn } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { Navigate, useLocation } from "react-router";
-import { z } from "zod";
+import { z } from "@/lib/zod";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/primitives";
 import { useLogin, useSession } from "./session";
 
-// CSP stricte (aucun eval) : zod sans compilation à la volée, sinon il sonde Function("") et le navigateur
-// journalise une violation de sécurité
-z.config({ jitless: true });
 
 const schema = z.object({
   email: z.string().trim().min(1, "Saisissez votre e-mail ou identifiant."),

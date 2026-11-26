@@ -1,4 +1,5 @@
 import {
+  Building2,
   CalendarDays,
   Circle,
   GraduationCap,
@@ -13,6 +14,7 @@ import {
 // Icônes des modules renvoyés par le serveur (nom lucide) — liste fermée, repli neutre
 const ICONS: Record<string, LucideIcon> = {
   "layout-dashboard": LayoutDashboard,
+  building: Building2,
   users: Users,
   "heart-handshake": HeartHandshake,
   "calendar-days": CalendarDays,

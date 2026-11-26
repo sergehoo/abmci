@@ -4,10 +4,22 @@ export class ApiError extends Error {
   constructor(
     public status: number,
     message: string,
+    /** Erreurs par champ renvoyées par DRF (400), pour les afficher sous chaque champ */
+    public fields: Record<string, string> = {},
   ) {
     super(message);
     this.name = "ApiError";
   }
+}
+
+function fieldErrors(data: unknown): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (data && typeof data === "object" && !Array.isArray(data)) {
+    for (const [k, v] of Object.entries(data as Record<string, unknown>)) {
+      if (Array.isArray(v) && typeof v[0] === "string") out[k] = v[0];
+    }
+  }
+  return out;
 }
 
 export function getCookie(name: string): string | null {
@@ -49,7 +61,7 @@ export async function api<T>(path: string, { method = "GET", body, signal }: Opt
   }
   if (res.status === 204) return undefined as T;
   const data = await res.json().catch(() => null);
-  if (!res.ok) throw new ApiError(res.status, messageFrom(data, res.status));
+  if (!res.ok) throw new ApiError(res.status, messageFrom(data, res.status), fieldErrors(data));
   return data as T;
 }
 
