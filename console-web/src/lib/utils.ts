@@ -1,0 +1,43 @@
+import { clsx, type ClassValue } from "clsx";
+import { twMerge } from "tailwind-merge";
+
+export function cn(...inputs: ClassValue[]) {
+  return twMerge(clsx(inputs));
+}
+
+const nombre = new Intl.NumberFormat("fr-FR");
+const compact = new Intl.NumberFormat("fr-FR", { notation: "compact", maximumFractionDigits: 1 });
+
+export function formatNumber(n: number, opts: { compact?: boolean } = {}) {
+  return opts.compact && Math.abs(n) >= 10_000 ? compact.format(n) : nombre.format(n);
+}
+
+export function formatMoney(n: number, currency: string) {
+  try {
+    return new Intl.NumberFormat("fr-FR", { style: "currency", currency, maximumFractionDigits: 0 }).format(n);
+  } catch {
+    return `${nombre.format(n)} ${currency}`;
+  }
+}
+
+const mois = new Intl.DateTimeFormat("fr-FR", { month: "short" });
+const moisAnnee = new Intl.DateTimeFormat("fr-FR", { month: "long", year: "numeric" });
+
+/** « 2026-03 » → « mars » (ou « mars 2026 » en version longue) */
+export function formatMonth(ym: string, long = false) {
+  const [y, m] = ym.split("-").map(Number);
+  const d = new Date(y, m - 1, 1);
+  return (long ? moisAnnee : mois).format(d).replace(".", "");
+}
+
+const dateHeure = new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeStyle: "short" });
+
+export function formatDateTime(iso: string) {
+  return dateHeure.format(new Date(iso));
+}
+
+/** Variation en % vs période précédente ; null si non calculable. */
+export function delta(value: number, previous?: number | null) {
+  if (previous === undefined || previous === null || previous === 0) return null;
+  return Math.round(((value - previous) / previous) * 100);
+}

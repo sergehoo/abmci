@@ -1,0 +1,75 @@
+"""Navigation de l'administration, calculée côté serveur : un module n'apparaît que s'il est autorisé,
+activé (feature flag éventuel) et disposant d'un écran réel — React (« spa ») ou ancien back-office
+(« legacy », coexistence pendant la migration). Aucun écran fictif."""
+from django.urls import NoReverseMatch, reverse
+
+from abmci.access import is_backoffice_user
+
+# (code, libellé, icône lucide, permission, flag, entrées)
+# entrée : (libellé, type, cible, permission facultative)
+#   spa    → chemin React relatif à /console/
+#   legacy → nom d'URL de l'ancien back-office Django (réservé au staff)
+#   admin  → nom d'URL Django Admin (opérations techniques)
+MODULES = [
+    ("dashboard", "Tableau de bord", "layout-dashboard", "dashboard.view", None, [
+        ("Vue générale", "spa", "/", None),
+    ]),
+    ("fideles", "Fidèles", "users", "fideles.view", None, [
+        ("Référentiel", "legacy", "membres", None),
+        ("Ajouter un fidèle", "legacy", "fidele_create", "fideles.create"),
+        ("Suivi des fidèles", "legacy", "suivie", None),
+    ]),
+    ("pastorale", "Pastorale", "heart-handshake", "pastorale.view", None, [
+        ("Accompagnement", "legacy", "pastorale_index", None),
+        ("Rendez-vous", "legacy", "pastorale_rdv", None),
+        ("Visites", "legacy", "pastorale_visites", None),
+        ("Permanences", "legacy", "pastorale_permanences", None),
+        ("Signalements", "legacy", "problemreport_list", None),
+        ("Fiançailles et mariages", "legacy", "fiancailles-list", None),
+    ]),
+    ("evenements", "Événements", "calendar-days", "evenements.view", None, [
+        ("Calendrier", "legacy", "event-calend", None),
+        ("Liste des événements", "legacy", "event-list", None),
+    ]),
+    ("formation", "Formation", "graduation-cap", "formation.view", None, [
+        ("Parcours et sessions", "legacy", "formations_index", None),
+    ]),
+    ("finances", "Finances", "wallet", "finances.view", None, [
+        ("Dons", "legacy", "donation-list", None),
+    ]),
+    ("parametres", "Paramètres", "settings", "parametres.view", None, [
+        ("Rôles d'administration", "admin", "admin:rbac_accessrole_changelist", "parametres.manage"),
+        ("Attributions de rôles", "admin", "admin:rbac_roleassignment_changelist", "parametres.manage"),
+        ("Fonctionnalités", "admin", "admin:rbac_featureflag_changelist", "parametres.manage"),
+        ("Administration technique", "admin", "admin:index", "parametres.manage"),
+    ]),
+]
+
+
+def _reverse(name):
+    try:
+        return reverse(name)
+    except NoReverseMatch:
+        return None
+
+
+def build_navigation(user, grants, flags):
+    legacy_ok = is_backoffice_user(user)
+    admin_ok = bool(user.is_active and user.is_staff)
+    nav = []
+    for code, label, icon, perm, flag, entries in MODULES:
+        if not grants.has(perm) or (flag and not flags.get(flag)):
+            continue
+        items = []
+        for e_label, kind, target, e_perm in entries:
+            if e_perm and not grants.has(e_perm):
+                continue
+            if kind == "spa":
+                items.append({"label": e_label, "kind": kind, "href": target})
+            elif (kind == "legacy" and legacy_ok) or (kind == "admin" and admin_ok):
+                href = _reverse(target)
+                if href:
+                    items.append({"label": e_label, "kind": kind, "href": href})
+        if items:
+            nav.append({"code": code, "label": label, "icon": icon, "items": items})
+    return nav

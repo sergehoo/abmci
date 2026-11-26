@@ -89,6 +89,8 @@ INSTALLED_APPS = [
     'widget_tweaks',
     'tinymce',
     'formation',
+    'rbac',
+    'console',
 ]
 
 MIDDLEWARE = [
@@ -166,8 +168,15 @@ REST_FRAMEWORK = {
     "DEFAULT_THROTTLE_RATES": {
         "dj_rest_auth": os.getenv("THROTTLE_AUTH_RATE", "20/min"),
         "qr-scan": os.getenv("THROTTLE_QR_SCAN_RATE", "30/min"),
+        "console-login": os.getenv("THROTTLE_CONSOLE_LOGIN_RATE", "10/min"),
     },
 }
+
+# Administration React (PWA servie sous /console/, build Vite dans console-web/dist)
+CONSOLE_DIST_DIR = Path(os.getenv("CONSOLE_DIST_DIR", BASE_DIR / "console-web" / "dist"))
+# Comptes staff sans rôle RBAC : accès transitoire équivalent à l'ancien back-office.
+# Passer à False une fois les rôles attribués (seuls les rôles feront foi).
+RBAC_LEGACY_STAFF_FALLBACK = env_bool("RBAC_LEGACY_STAFF_FALLBACK", True)
 REST_AUTH = {
     "USE_JWT": True,
     "JWT_AUTH_COOKIE": None,  # pas de cookie JWT en mobile

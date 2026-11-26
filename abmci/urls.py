@@ -28,6 +28,7 @@ from django.views.static import serve
 from django.views.generic import TemplateView
 
 from api.views import schema_view, AccountDeletePerformWebhook
+from console.views import console_spa
 from fidele.views import HomePageView, FideleListView, mark_all_read, mark_read, all_notifications, \
     AccountDeleteRequestView, AccountDeleteDoneView
 
@@ -39,7 +40,10 @@ def healthz(request):
 urlpatterns = [
                   path('healthz', healthz, name='healthz'),
                   path('admin/', admin.site.urls),
+                  path('api/v2/', include('console.urls')),
                   path('api/', include('api.urls')),
+                  path('console/', console_spa, name='console'),
+                  re_path(r'^console/(?P<path>.+)$', console_spa, name='console-spa'),
                   path('accounts/', include('allauth.urls')),
                   path('swagger/', schema_view.with_ui('swagger', cache_timeout=0), name='schema-swagger-ui'),
 

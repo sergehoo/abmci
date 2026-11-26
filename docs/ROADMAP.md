@@ -1,0 +1,32 @@
+# Roadmap — Alliance Connect 2.0
+
+Référence : `docs/CAHIER_DES_CHARGES_V2.md` (§18). Chaque lot est testé puis validé avant toute activation en production.
+
+| Lot | Périmètre | Priorité | État |
+|---|---|---|---|
+| 00 | Sécurité, continuité, staging, compatibilité API | P0 | **Partiel** — P0/P1 en production, tests sous Django 4.2, API v2 versionnée ; reste : staging, rotation des secrets, Django 5.2 LTS |
+| 01 | Fondations React PWA, design, auth, RBAC, navigation | P0 | **Livré (branche `v2/lot00-01-console`, non déployé)** |
+| 02 | Migration administration : fidèles, assemblées, événements, formations, Eden, prières, rapports | P0 | À faire |
+| 03 | Flutter : design, navigation, sessions, push, parcours existants | P0 | Avancé (1.1.0+19 prête) — reste flags distants, biométrie, liens profonds |
+| 04 | Alliance ID, réseau social, groupes, messagerie, stories | P1 | À faire |
+| 05 | Portail communautaire web | P1 | À faire |
+| 06 | Spiritualité, pastorale, Bible, directs, événements, médiathèque | P1 | À faire |
+| 07 | Solidarité, emploi, business, bénévolat, financement | P2 | À faire |
+| 08 | Academy, Kids, quiz, mentorat | P2 | À faire |
+| 09 | IA spirituelle, prédications, traduction, copilote | P2 | À faire |
+| 10 | Recette, sécurité, stores, supervision, publication | P0 | À faire |
+
+## Prochain lot proposé : fin du lot 00 + lot 02 (première vague)
+
+1. **Staging** : sous-domaine, base copie anonymisée, déploiement de la branche v2, validation PWA sous Chrome.
+2. **Django 5.2 LTS** sur staging (4.2 n'est plus maintenue), suite de tests + contrats mobiles.
+3. **Paramètres** en React : rôles, attributions, feature flags (remplace Django Admin pour ces écrans), journal d'audit.
+4. **Fidèles** en React : liste serveur (recherche, filtres, tri, pagination, export selon droits), fiche, création / modification, transfert avec historique — tout cloisonné par assemblée ; l'entrée « ancienne interface » est retirée une fois la parité validée.
+5. **Organisation** : assemblées (et régions / districts après validation de la structure).
+6. Recherche globale serveur (ADM-12) et MFA des administrateurs.
+
+## Règles de migration (expand & contract)
+
+- Ajouts compatibles uniquement (nouvelles tables, API v2) ; aucune suppression d'endpoint utilisé par une version mobile distribuée.
+- Coexistence : chaque module reste accessible dans l'ancien back-office tant que son équivalent React n'est pas validé.
+- Feature flags côté serveur pour toute nouvelle fonction ; rollback = désactiver le flag ou revenir au commit précédent (migrations additives).

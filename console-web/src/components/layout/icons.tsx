@@ -1,0 +1,27 @@
+import {
+  CalendarDays,
+  Circle,
+  GraduationCap,
+  HeartHandshake,
+  LayoutDashboard,
+  Settings,
+  Users,
+  Wallet,
+  type LucideIcon,
+} from "lucide-react";
+
+// Icônes des modules renvoyés par le serveur (nom lucide) — liste fermée, repli neutre
+const ICONS: Record<string, LucideIcon> = {
+  "layout-dashboard": LayoutDashboard,
+  users: Users,
+  "heart-handshake": HeartHandshake,
+  "calendar-days": CalendarDays,
+  "graduation-cap": GraduationCap,
+  wallet: Wallet,
+  settings: Settings,
+};
+
+export function ModuleIcon({ name, className }: { name: string; className?: string }) {
+  const Icon = ICONS[name] ?? Circle;
+  return <Icon className={className} aria-hidden />;
+}

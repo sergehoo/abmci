@@ -29,3 +29,7 @@ staticfiles/
 
 # Monitoring local
 monitoring/
+
+# Console React : dépendances et build locales
+console-web/node_modules
+console-web/dist
