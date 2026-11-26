@@ -8,7 +8,7 @@ Référence : `docs/CAHIER_DES_CHARGES_V2.md` (§18). Chaque lot est testé puis
 | 01 | Fondations React PWA, design, auth, RBAC, navigation | P0 | **Livré (branche `v2/lot00-01-console`, non déployé)** |
 | 02 | Migration administration : fidèles, assemblées, événements, formations, Eden, prières, rapports | P0 | **Livré (vagues 1 et 2, non déployé)** — reste : parité validée par les utilisateurs, modules de formation, dons |
 | 03 | Flutter : design, navigation, sessions, push, parcours existants | P0 | **Livré : 1.2.0+20** (paramétrage distant, mises à jour, biométrie, préférences de notification, accessibilité, Crashlytics) — non publié |
-| 04 | Alliance ID, réseau social, groupes, messagerie, stories | P1 | **Vague 1 livrée** (Alliance ID, fil, groupes, signalement / blocage, modération) — vague 2 : messagerie, stories, doublons Alliance ID |
+| 04 | Alliance ID, réseau social, groupes, messagerie, stories | P1 | **Livré (vagues 1 et 2, non déployé)** — fonctions sociales derrière flags désactivés ; recette sur staging |
 | 05 | Portail communautaire web | P1 | À faire |
 | 06 | Spiritualité, pastorale, Bible, directs, événements, médiathèque | P1 | À faire |
 | 07 | Solidarité, emploi, business, bénévolat, financement | P2 | À faire |

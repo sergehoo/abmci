@@ -1,6 +1,6 @@
 # État du projet — Alliance Connect 2.0
 
-_Mis à jour le 26/11/2026 — branches `v2/lot00-01-console`, `v2/lot02-administration`, `v2/lot02-vague2`, `v2/lot03-mobile`, `v2/lot04-communaute` (backend `abmci` et application `alliance_connect`)._
+_Mis à jour le 26/11/2026 — branches `v2/lot00-01-console`, `v2/lot02-administration`, `v2/lot02-vague2`, `v2/lot03-mobile`, `v2/lot04-communaute`, `v2/lot04-vague2` (backend `abmci` et application `alliance_connect`)._
 
 ## 1. Situation de départ (lot 00 — vérifications)
 
@@ -164,9 +164,41 @@ pour des assemblées pilotes, Paramètres → Fonctionnalités).
 rattachement et transfert, visibilité assemblée / groupe privé / masquage, blocage, signalements cloisonnés,
 images invalides) ; console — 15 tests Vitest ; Flutter — 26 tests (fil, carte, erreurs serveur).
 
-**Non fait dans cette vague** : messagerie (INN-03) et stories (INN-04) — vague 2, temps réel (Channels) ;
+**Vague 1 — non fait** (traité en vague 2 ci-dessous) : messagerie (INN-03) et stories (INN-04) ;
 recette sur téléphone des écrans sociaux (nécessite le serveur de staging : l'appareil de test ne peut pas
 joindre le serveur local sans perdre la session de production) ; notifications push des réactions / commentaires.
+
+### Lot 04 — vague 2 (non déployée) : messagerie, stories, doublons
+
+**Messagerie** (INN-03, flag `messagerie`, désactivé)
+- Conversations privées (une seule par paire) et collectives (administrateurs, 50 participants au plus) :
+  texte, photos, messages vocaux, PDF (10 Mo), accusés de lecture (« Lu »), non-lus, suppression pour tous par
+  l'auteur, sourdine, départ. Contact limité aux personnes de la même assemblée ou d'un groupe commun ; blocages
+  respectés.
+- **Temps réel** : WebSocket `wss://…/ws/messagerie/` (jeton JWT envoyé dans le premier message, jamais dans
+  l'URL ; refus en 4401 sinon), couche Channels **Redis** en production (`CHANNELS_REDIS_URL`, base 2 par
+  défaut) ; repli automatique de l'application sur un rafraîchissement toutes les 8 s ; push FCM **sans le
+  contenu** des messages pour les participants hors ligne.
+- Un participant peut signaler un message ; la modération le supprime pour tous. L'administration Django
+  n'expose pas le contenu des messages privés.
+
+**Stories** (INN-04, flag `stories`, désactivé) : photo (avec légende) ou texte sur fond coloré, 24 h, audience
+communauté ou assemblée, réactions, liste des spectateurs pour l'auteur, signalement ; purge quotidienne
+(03:30) des stories expirées depuis 7 jours, sauf celles visées par un signalement ouvert.
+
+**Doublons Alliance ID** (Fidèles → Doublons) : détection par téléphone, nom + date de naissance, nom + assemblée,
+identifiant d'e-mail ; décision « personnes distinctes » ou « même personne » (le compte en double est
+désactivé et sa carte suspendue — **aucune donnée supprimée**), annulable ; cloisonné par périmètre.
+
+**Application 1.4.0+22** : écran Messages (liste, nouvelle conversation, conversation en direct avec photo et
+vocal), bandeau de stories en tête du fil, création et lecture des stories ; accès visibles seulement si les
+flags sont actifs. Signaler / bloquer restent possibles dès qu'un espace (fil, messagerie ou stories) est ouvert.
+
+**Tests** : Django 4.2 — 121 tests OK (dont WebSocket authentifié de bout en bout) ; console — 16 Vitest ;
+Flutter — 27 tests.
+
+**Déploiement** : nécessite de redémarrer les workers web (WebSocket) ; Traefik relaie les WebSocket sans
+réglage particulier. Recette sur téléphone à faire sur staging.
 
 ## 6. Déploiement de la console (quand validé)
 
@@ -185,8 +217,8 @@ Légende : **Existant** (en production) · **Partiel** (base présente, à compl
 |---|---|---|---|---|
 | INN-01 | Fil d'actualité | Partiel | Fil communautaire (texte, photos, réactions, commentaires) derrière flag — lot 04 | Oui (API + console + Flutter) |
 | INN-02 | Communautés | Partiel | Groupes publics / privés, adhésions, responsables — lot 04 | Oui (API + console) |
-| INN-03 | Messagerie | À développer | — | — |
-| INN-04 | Stories | À développer | — | — |
+| INN-03 | Messagerie | Partiel | Conversations privées / collectives, temps réel, vocaux, lecture (lot 04 v2) ; reste : appels | Oui (API + WebSocket + Flutter) |
+| INN-04 | Stories | Existant (non activé) | Stories 24 h, audience, vues, réactions (lot 04 v2) | Oui (API + Flutter) |
 | INN-05 | Assistant spirituel | À développer | Bible hors ligne (sources) | — |
 | INN-06 | Prédications intelligentes | À développer | — | — |
 | INN-07 | Parcours spirituel | Partiel | Verset du jour par assemblée, lecteur Bible | Oui (verset du jour) |
@@ -198,7 +230,7 @@ Légende : **Existant** (en production) · **Partiel** (base présente, à compl
 | INN-13 | Église en ligne | Partiel | Hub YouTube (directs / replays) dans l'app | — |
 | INN-14 | Événements intelligents | Partiel | Événements, récurrence, QR de présence, inscriptions et présences, calendrier (console lot 02) | Oui (API + appareil + console) |
 | INN-15 | Cartographie | Partiel | Assemblées géolocalisées (PostGIS), « églises proches » | — |
-| INN-16 | Alliance ID | Partiel | Numéro permanent, carte à QR signé révocable, rattachements (lot 04) ; reste : doublons / rapprochements | Oui (API + console + Flutter) |
+| INN-16 | Alliance ID | Existant (non déployé) | Numéro permanent, carte à QR signé révocable, rattachements, doublons (lot 04) | Oui (API + console + Flutter) |
 | INN-17 | Alliance Solidarité | Partiel | Signalements d'assistance (affectation, statut, échéance) | Oui (back-office) |
 | INN-18 | Alliance Emploi | À développer | — | — |
 | INN-19 | Alliance Business | À développer | Profession / entreprise du fidèle | — |
