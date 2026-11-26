@@ -52,6 +52,7 @@ MODULES = [
         ("Rôles", "spa", "/parametres/roles", None),
         ("Attributions", "spa", "/parametres/attributions", None),
         ("Fonctionnalités", "spa", "/parametres/fonctionnalites", None),
+        ("Application mobile", "spa", "/parametres/mobile", None),
         ("Journal d'audit", "spa", "/parametres/journal", None),
         ("Administration technique", "admin", "admin:index", "parametres.manage"),
     ]),

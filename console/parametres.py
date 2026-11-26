@@ -11,7 +11,7 @@ from rest_framework.response import Response
 
 from fidele.models import Eglise
 from rbac.catalogue import ACTIONS, MODULES, PERMISSIONS
-from rbac.models import AccessRole, FeatureFlag, RoleAssignment
+from rbac.models import AccessRole, FeatureFlag, ParametresMobile, RoleAssignment
 
 from .listes import ConsolePagination, ordonner, tracer
 from .views import ConsoleAPIView
@@ -245,7 +245,10 @@ class JournalView(ParametresBase):
                    ("Attribution", RoleAssignment.history.select_related("history_user", "role", "user", "eglise"),
                     lambda h: f"{_nom(h.user)} — {h.role.name} ({h.eglise.name if h.eglise_id else 'national'})"),
                    ("Fonctionnalité", FeatureFlag.history.select_related("history_user"),
-                    lambda h: f"{h.label} : {'activée' if h.enabled else 'désactivée'}"))
+                    lambda h: f"{h.label} : {'activée' if h.enabled else 'désactivée'}"),
+                   ("Application mobile", ParametresMobile.history.select_related("history_user"),
+                    lambda h: (f"Android : minimum {h.build_minimum_android}, recommandé {h.build_recommande_android}"
+                               f"{' · maintenance' if h.maintenance else ''}")))
         for objet, qs, libelle in sources:
             for h in qs.order_by("-history_date")[:100]:
                 try:

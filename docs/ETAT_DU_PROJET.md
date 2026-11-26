@@ -1,6 +1,6 @@
 # État du projet — Alliance Connect 2.0
 
-_Mis à jour le 26/11/2026 — branches `v2/lot00-01-console`, `v2/lot02-administration`, `v2/lot02-vague2` (backend `abmci`)._
+_Mis à jour le 26/11/2026 — branches `v2/lot00-01-console`, `v2/lot02-administration`, `v2/lot02-vague2`, `v2/lot03-mobile` (backend `abmci` et application `alliance_connect`)._
 
 ## 1. Situation de départ (lot 00 — vérifications)
 
@@ -114,7 +114,30 @@ inscription et présence, prières, rapport).
 **À noter** : la modération exige le rôle Pasteur (ou tout rôle avec `pastorale.manage`) — l'accès transitoire
 des comptes staff ne la donne pas. Les modules de formation se créent encore dans l'ancienne interface.
 
-## 4. Déploiement de la console (quand validé)
+## 4. Lot 03 — application mobile 1.2.0 (build 20), non publiée
+
+Base existante conservée : identifiant `com.allianceconnect.app`, signature de publication, Firebase, API v1.
+
+| Exigence | Livré |
+|---|---|
+| MOB-01 Session persistante | Déjà en place (lot 1) — inchangé |
+| MOB-02 Biométrie facultative | Verrouillage par empreinte / visage / code du téléphone, à l'ouverture et après 2 min d'absence ; activation confirmée par une authentification ; « Se déconnecter » toujours possible. Vérifié sur Samsung (invite système affichée, annulation sans effet) |
+| MOB-05 / 06 Push | Déjà en place (premier plan, arrière-plan, rafraîchissement du jeton) — abonnements désormais pilotés par les préférences |
+| MOB-14 Préférences de notification | Interrupteurs : verset du jour, prières, événements, annonces de mon église ; alerte si les notifications sont bloquées sur le téléphone |
+| MOB-17 Mises à jour | Écran « Mise à jour nécessaire » (build < minimum) et proposition une fois par version (build < recommandé), réglés dans la console (Paramètres → Application mobile) |
+| MOB-18 Paramétrage distant | `GET /api/v2/app/config/` (public, mis en cache 5 min) + flags `/api/v2/flags/` : l'onglet Prières suit le flag `prieres` ; mode maintenance ; dernier état connu hors ligne, rien de bloquant si le serveur ne répond pas |
+| MOB-19 Accessibilité | Taille du texte (téléphone, 90 à 150 %), composants Material en français, bouton de déconnexion lisible |
+| MOB-20 Suivi des plantages | Firebase Crashlytics en version publiée uniquement, sans donnée personnelle (activer Crashlytics dans la console Firebase) |
+| Réglages | Thème clair / sombre / auto réellement appliqué (l'interrupteur précédent n'avait aucun effet), version réelle dans « À propos » |
+
+**Tests** : 23 tests Flutter OK (dont paramétrage distant : obligation / proposition / cache hors ligne / ancien serveur ; barrière de mise à jour ; préférences) ; Django 106 tests OK ; recette sur Samsung S10+ (réglages, taille du texte, invite biométrique, version).
+
+**Non traité dans ce lot** (dépend d'autres lots ou d'une décision) : navigation cible « Découvrir / Publier / Communauté »
+(réseau social, lot 04 — aucun écran fictif), mode visiteur (MOB-04, API publiques à définir), audio en arrière-plan
+et radio (MOB-11, lot 06), widgets (MOB-12), téléchargements (MOB-08), signalement / blocage (MOB-15, lot 04), iOS
+(compte Apple Developer requis).
+
+## 5. Déploiement de la console (quand validé)
 
 Le code est monté dans le conteneur (`.:/app`) : la build doit exister sur l'hôte.
 ```bash
@@ -123,7 +146,7 @@ docker compose exec -T abmciweb python manage.py migrate rbac  # aucune migratio
 ```
 La console est alors disponible sur `https://<domaine>/console/`. Attribuer les rôles dans Django Admin → « Rôles et fonctionnalités ».
 
-## 5. Matrice des 30 innovations
+## 6. Matrice des 30 innovations
 
 Légende : **Existant** (en production) · **Partiel** (base présente, à compléter) · **À développer** · colonne « Testé » = tests automatisés ou recette appareil existants.
 

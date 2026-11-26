@@ -87,3 +87,40 @@ class FeatureFlag(models.Model):
 
     def __str__(self):
         return f"{self.code} ({'activé' if self.enabled else 'désactivé'})"
+
+
+class ParametresMobile(models.Model):
+    """Paramétrage distant de l'application mobile (cahier MOB-17, MOB-18) : une seule ligne.
+
+    Les versions sont des numéros de build (versionCode Android / CFBundleVersion iOS)."""
+    build_minimum_android = models.PositiveIntegerField("build minimum Android", default=0,
+                                                        help_text="En dessous : mise à jour obligatoire.")
+    build_recommande_android = models.PositiveIntegerField("build recommandé Android", default=0,
+                                                           help_text="En dessous : mise à jour proposée.")
+    build_minimum_ios = models.PositiveIntegerField("build minimum iOS", default=0)
+    build_recommande_ios = models.PositiveIntegerField("build recommandé iOS", default=0)
+    url_android = models.URLField("lien Play Store", blank=True,
+                                  default="https://play.google.com/store/apps/details?id=com.allianceconnect.app")
+    url_ios = models.URLField("lien App Store", blank=True, default="")
+    maintenance = models.BooleanField(default=False, help_text="Affiche un écran de maintenance à l'ouverture.")
+    message_maintenance = models.CharField(max_length=300, blank=True, default="")
+    message_mise_a_jour = models.CharField(max_length=300, blank=True, default="")
+    updated_at = models.DateTimeField(auto_now=True)
+    history = HistoricalRecords()
+
+    class Meta:
+        verbose_name = "paramètres de l'application mobile"
+        verbose_name_plural = "paramètres de l'application mobile"
+
+    def __str__(self):
+        return "Paramètres de l'application mobile"
+
+    def clean(self):
+        for plateforme in ("android", "ios"):
+            if getattr(self, f"build_minimum_{plateforme}") > getattr(self, f"build_recommande_{plateforme}") > 0:
+                raise ValidationError({f"build_recommande_{plateforme}": "Le build recommandé doit être ≥ au minimum."})
+
+    @classmethod
+    def courant(cls):
+        obj, _ = cls.objects.get_or_create(pk=1)
+        return obj

@@ -63,6 +63,7 @@ export const routes: RouteObject[] = [
                 lazy: () => import("@/features/parametres/AttributionsPage").then((m) => ({ Component: m.AttributionsPage })),
               },
               { path: "parametres/fonctionnalites", lazy: () => import("@/features/parametres/FlagsPage").then((m) => ({ Component: m.FlagsPage })) },
+              { path: "parametres/mobile", lazy: () => import("@/features/parametres/MobilePage").then((m) => ({ Component: m.MobilePage })) },
               { path: "parametres/journal", lazy: () => import("@/features/parametres/JournalPage").then((m) => ({ Component: m.JournalPage })) },
               { path: "evenements", lazy: () => import("@/features/evenements/EvenementsPage").then((m) => ({ Component: m.EvenementsPage })) },
               { path: "evenements/nouveau", lazy: () => import("@/features/evenements/EvenementFormPage").then((m) => ({ Component: m.EvenementFormPage })) },

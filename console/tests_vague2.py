@@ -241,3 +241,23 @@ class RapportsTests(Base):
         self.assertEqual([l["eglise"]["name"] for l in r["lignes"]], ["Cocody"])
         self.assertEqual(self.api.get(reverse("console:rapport-assemblees"), {"debut": "2026-01-01", "fin": "2025-01-01"})
                          .status_code, 400)
+
+
+class ParametresMobileTests(TestCase):
+    def test_config_publique_et_gestion(self):
+        api = APIClient()
+        r = api.get(reverse("console:app-config"))
+        self.assertEqual(r.status_code, 200)  # sans authentification
+        self.assertEqual(r.json()["android"]["build_minimum"], 0)
+        self.assertIn("max-age=300", r["Cache-Control"])
+        u = make_user("sa")
+        RoleAssignment.objects.create(user=u, role=AccessRole.objects.get(code="super_admin"))
+        api.force_login(u)
+        url = reverse("console:parametres-mobile")
+        self.assertEqual(api.patch(url, {"build_minimum_android": 20, "build_recommande_android": 19},
+                                   format="json").status_code, 400)  # recommandé < minimum
+        self.assertEqual(api.patch(url, {"build_minimum_android": 18, "build_recommande_android": 20,
+                                         "message_mise_a_jour": "Nouvelle version"}, format="json").status_code, 200)
+        self.assertEqual(APIClient().get(reverse("console:app-config")).json()["android"]["build_recommande"], 20)
+        api.force_login(make_user("nat_lecture"))
+        self.assertEqual(api.get(url).status_code, 403)

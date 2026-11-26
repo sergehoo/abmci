@@ -1,7 +1,7 @@
 """API v2 (versionnée, cahier PROD-07) : administration React et paramétrage distant."""
 from django.urls import path
 
-from . import evenements, fideles, formations, organisation, parametres, pastorale, rapports, views
+from . import evenements, fideles, formations, mobile, organisation, parametres, pastorale, rapports, views
 
 app_name = "console"
 
@@ -59,5 +59,8 @@ urlpatterns = [
     path("console/eden/mariages/", pastorale.MariagesListeView.as_view(), name="mariages"),
     # Rapports
     path("console/rapports/assemblees/", rapports.RapportAssembleesView.as_view(), name="rapport-assemblees"),
+    path("console/parametres/mobile/", mobile.ParametresMobileView.as_view(), name="parametres-mobile"),
+    # Application mobile
     path("flags/", views.FlagsView.as_view(), name="flags"),
+    path("app/config/", mobile.AppConfigView.as_view(), name="app-config"),
 ]

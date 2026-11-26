@@ -5,7 +5,7 @@ from django.contrib import admin
 from simple_history.admin import SimpleHistoryAdmin
 
 from .catalogue import ACTIONS, MODULES
-from .models import AccessRole, FeatureFlag, RoleAssignment
+from .models import AccessRole, FeatureFlag, ParametresMobile, RoleAssignment
 
 _CHOIX = [(f"{m}.{a}", f"{ml} — {al}") for m, ml in MODULES.items() for a, al in ACTIONS.items()]
 
@@ -51,3 +51,11 @@ class FeatureFlagAdmin(SimpleHistoryAdmin):
     list_filter = ("enabled",)
     search_fields = ("code", "label")
     filter_horizontal = ("eglises",)
+
+
+@admin.register(ParametresMobile)
+class ParametresMobileAdmin(SimpleHistoryAdmin):
+    list_display = ("__str__", "build_minimum_android", "build_recommande_android", "maintenance", "updated_at")
+
+    def has_add_permission(self, request):
+        return not ParametresMobile.objects.exists()  # une seule ligne
