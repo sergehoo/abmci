@@ -7,7 +7,7 @@ from communaute import stories
 from messagerie import api as messagerie
 
 from . import communaute as moderation
-from . import evenements, fideles, formations, mobile, organisation, parametres, pastorale, rapports, views
+from . import evenements, fideles, formations, mobile, organisation, parametres, pastorale, portail, rapports, views
 
 app_name = "console"
 
@@ -121,4 +121,7 @@ urlpatterns = [
     path("console/communaute/groupes/<int:pk>/", moderation.GroupeConsoleView.as_view(), name="mod-groupe"),
     path("console/communaute/groupes/<int:pk>/membres/", moderation.MembresGroupeView.as_view(), name="mod-membres"),
     path("console/communaute/adhesions/<int:pk>/", moderation.AdhesionConsoleView.as_view(), name="mod-adhesion"),
+    # Communication : portail public
+    path("console/portail/pages/", portail.PagesView.as_view(), name="portail-pages"),
+    path("console/portail/pages/<int:pk>/", portail.PageView.as_view(), name="portail-page"),
 ]

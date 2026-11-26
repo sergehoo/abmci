@@ -15,7 +15,7 @@ const gestion: Session = {
 const ref = { eglises_perimetre: [{ id: 3, name: "ABMCI Cocody" }], eglises: [], departements: [], fonctions: [], types_membre: [], sexes: [], situations: [], baptemes: [], statuts: [], membres: [] } as Referentiels;
 const ev: EvenementDetail = {
   id: 5, code: "EV1", titre: "Culte de louange", lieu: "Temple", eglise: { id: 3, name: "ABMCI Cocody" }, type: null,
-  date_debut: "2026-12-06T09:00:00Z", date_fin: "2026-12-06T11:00:00Z", is_recurrent: false, serie: false, participants: 1, presents: 0,
+  date_debut: "2026-12-06T09:00:00Z", date_fin: "2026-12-06T11:00:00Z", is_recurrent: false, serie: false, public: false, participants: 1, presents: 0,
   description: "Louange", recurrence_rule: null, end_recurrence: null, parent: null, occurrences: null, qr_code: "/media/qrcodes/qr_code_EV1.png",
   banner: null, droits: { update: true, delete: false },
 };

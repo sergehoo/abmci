@@ -29,6 +29,7 @@ const schema = z
     date_debut: z.string().min(1, "Date de début obligatoire."),
     date_fin: z.string().min(1, "Date de fin obligatoire."),
     is_recurrent: z.boolean(),
+    public: z.boolean(),
     frequence: z.string(),
     end_recurrence: z.string(),
   })
@@ -51,7 +52,7 @@ export function EvenementFormPage() {
   const [erreur, setErreur] = useState<string | null>(null);
   const { register, handleSubmit, reset, watch, setError, setValue, formState } = useForm<Valeurs>({
     resolver: zodResolver(schema),
-    defaultValues: { is_recurrent: false, frequence: "", eglise: "", type: "", description: "", end_recurrence: "" },
+    defaultValues: { is_recurrent: false, public: false, frequence: "", eglise: "", type: "", description: "", end_recurrence: "" },
   });
   const e = formState.errors;
   const recurrent = watch("is_recurrent");
@@ -63,7 +64,7 @@ export function EvenementFormPage() {
       reset({
         titre: ev.data.titre, eglise: ev.data.eglise ? String(ev.data.eglise.id) : "", type: ev.data.type ? String(ev.data.type.id) : "",
         lieu: ev.data.lieu, description: ev.data.description, date_debut: versSaisieLocale(ev.data.date_debut),
-        date_fin: versSaisieLocale(ev.data.date_fin), is_recurrent: ev.data.is_recurrent, frequence: freq ?? "",
+        date_fin: versSaisieLocale(ev.data.date_fin), is_recurrent: ev.data.is_recurrent, public: ev.data.public, frequence: freq ?? "",
         end_recurrence: versSaisieLocale(ev.data.end_recurrence),
       });
       setJours(new Set((j ?? "").split(",").filter(Boolean)));
@@ -80,6 +81,7 @@ export function EvenementFormPage() {
       titre: v.titre, type: v.type ? Number(v.type) : null, lieu: v.lieu, description: v.description,
       date_debut: depuisSaisieLocale(v.date_debut), date_fin: depuisSaisieLocale(v.date_fin), is_recurrent: v.is_recurrent,
       recurrence_rule: regle, end_recurrence: v.is_recurrent ? depuisSaisieLocale(v.end_recurrence) : null,
+      public: v.public,
     };
     if (creation) body.eglise = v.eglise ? Number(v.eglise) : null;
     try {
@@ -136,6 +138,18 @@ export function EvenementFormPage() {
           <Field label="Début" required error={e.date_debut?.message}>{(p) => <Input {...p} type="datetime-local" {...register("date_debut")} />}</Field>
           <Field label="Fin" required error={e.date_fin?.message}>{(p) => <Input {...p} type="datetime-local" {...register("date_fin")} />}</Field>
           <Field label="Description" className="sm:col-span-2">{(p) => <Textarea {...p} rows={4} {...register("description")} />}</Field>
+        </div>
+      </Card>
+      <Card>
+        <CardHeader><CardTitle>Portail public</CardTitle></CardHeader>
+        <div className="space-y-1 px-5 pb-5">
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" className="size-4 accent-(--primary)" {...register("public")} />
+            Publier sur le portail public
+          </label>
+          <p className="text-xs text-subtle">
+            Visible sans compte et partageable (titre, dates, lieu, description, bannière). Pour une série, publier l'événement d'origine publie toutes ses dates.
+          </p>
         </div>
       </Card>
       <Card>

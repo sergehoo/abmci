@@ -54,7 +54,7 @@ class EvenementSerializer(serializers.ModelSerializer):
     class Meta:
         model = Evenement
         fields = ["titre", "eglise", "type", "lieu", "description", "date_debut", "date_fin", "is_recurrent",
-                  "recurrence_rule", "end_recurrence"]
+                  "recurrence_rule", "end_recurrence", "public"]
 
     def validate_recurrence_rule(self, value):
         if not value:
@@ -84,6 +84,7 @@ def _presentation(e, grants, detail=False):
     data = {
         "id": e.pk, "code": e.code, "titre": e.titre, "lieu": e.lieu, "eglise": _ref(e.eglise), "type": _ref(e.type),
         "date_debut": e.date_debut, "date_fin": e.date_fin, "is_recurrent": e.is_recurrent,
+        "public": e.public or bool(e.parent_id and e.parent.public),
         "serie": e.parent_id is not None or e.is_recurrent,
         "participants": getattr(e, "nb_participants", None), "presents": getattr(e, "nb_presents", None),
     }
@@ -107,7 +108,7 @@ class EvenementBase(ConsoleAPIView):
         return self.request.grants.filter(Evenement.objects.all(), "evenements.view")
 
     def annoter(self, qs):
-        return qs.select_related("eglise", "type").annotate(
+        return qs.select_related("eglise", "type", "parent").annotate(
             nb_participants=Count("participationevenement", distinct=True),
             nb_presents=Count("participationevenement", filter=Q(participationevenement__qr_code_scanned=True),
                               distinct=True))

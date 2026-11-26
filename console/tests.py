@@ -48,7 +48,7 @@ class ConnexionTests(TestCase):
         self.assertEqual(data["permissions"]["fideles.view"], [self.eglise.pk])
         self.assertFalse(data["national"])
         modules = {m["code"]: m for m in data["navigation"]}
-        self.assertEqual(sorted(modules), ["dashboard", "evenements", "fideles", "formation", "rapports"])
+        self.assertEqual(sorted(modules), ["communication", "dashboard", "evenements", "fideles", "formation", "rapports"])
         # compte non staff : uniquement les écrans React, jamais de lien vers l'ancien back-office
         self.assertTrue(all(i["kind"] == "spa" for m in modules.values() for i in m["items"]))
         self.assertEqual(self.client.get(reverse("console:session")).status_code, 200)

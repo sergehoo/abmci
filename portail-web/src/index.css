@@ -1,0 +1,136 @@
+@import "@fontsource-variable/inter";
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Design system ABMCI — mêmes couleurs de marque que l'application mobile (indigo + or) */
+@theme {
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+
+  --color-brand-50: #eef2ff;
+  --color-brand-100: #e0e7ff;
+  --color-brand-200: #c7d2fe;
+  --color-brand-500: #6366f1;
+  --color-brand-600: #4f46e5;
+  --color-brand-700: #4338ca;
+  --color-brand-800: #3730a3;
+  --color-brand-900: #312e81;
+  --color-gold-500: #ca8a04;
+
+  --color-background: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-muted: var(--surface-muted);
+  --color-border: var(--border);
+  --color-foreground: var(--fg);
+  --color-muted: var(--fg-muted);
+  --color-subtle: var(--fg-subtle);
+  --color-primary: var(--primary);
+  --color-primary-fg: var(--primary-fg);
+  --color-accent: var(--accent);
+  --color-ring: var(--ring);
+  --color-chart: var(--chart);
+  --color-chart-grid: var(--chart-grid);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-danger: var(--danger);
+
+  --radius-card: 0.875rem;
+}
+
+:root {
+  color-scheme: light;
+  --bg: #f6f7fb;
+  --surface: #ffffff;
+  --surface-muted: #f1f3f9;
+  --border: #e3e6ef;
+  --fg: #0f172a;
+  --fg-muted: #475569;
+  --fg-subtle: #64748b;
+  --primary: #3730a3;
+  --primary-fg: #ffffff;
+  --accent: #eef2ff;
+  --ring: #6366f1;
+  --chart: #4f46e5;
+  --chart-grid: #e5e7eb;
+  --success: #15803d;
+  --warning: #b45309;
+  --danger: #b91c1c;
+}
+
+.dark {
+  color-scheme: dark;
+  --bg: #0b0d14;
+  --surface: #141722;
+  --surface-muted: #1b1f2d;
+  --border: #272c3d;
+  --fg: #e8eaf2;
+  --fg-muted: #a6adc2;
+  --fg-subtle: #8b93a9;
+  --primary: #7c83f5;
+  --primary-fg: #0b0d14;
+  --accent: #1e2140;
+  --ring: #7c83f5;
+  --chart: #7c83f5;
+  --chart-grid: #262b3b;
+  --success: #4ade80;
+  --warning: #fbbf24;
+  --danger: #f87171;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+/* Pré-rendu serveur (SEO) : lisible avant le chargement de React, remplacé ensuite */
+.prerendu {
+  max-width: 48rem;
+  margin: 0 auto;
+  padding: 2rem 1rem;
+  line-height: 1.6;
+}
+.prerendu h1 {
+  font-size: 1.75rem;
+  font-weight: 700;
+  margin-bottom: 0.75rem;
+}
+.prerendu h2 {
+  font-size: 1.2rem;
+  font-weight: 600;
+  margin: 1.25rem 0 0.5rem;
+}
+.prerendu p,
+.prerendu li {
+  margin: 0.35rem 0;
+}
+.prerendu a {
+  color: var(--primary);
+  text-decoration: underline;
+}
+
+.leaflet-container {
+  font: inherit;
+  z-index: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

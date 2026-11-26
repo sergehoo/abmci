@@ -180,6 +180,7 @@ export type EvenementLigne = {
   date_fin: string;
   is_recurrent: boolean;
   serie: boolean;
+  public: boolean;
   participants: number | null;
   presents: number | null;
 };
@@ -378,3 +379,20 @@ export type FicheDoublon = {
 };
 export type CandidatDoublon = { a: FicheDoublon; b: FicheDoublon; score: number; raisons: string[] };
 export type DecisionDoublon = { id: number; decision: string; decision_label: string; a: string; b: string; principal: string | null; par: string | null; le: string; note: string };
+
+// ---- Lot 05 : portail public --------------------------------------------------------------------------
+export type PagePortail = {
+  id: number;
+  slug: string;
+  titre: string;
+  resume: string;
+  contenu: string;
+  publiee: boolean;
+  ordre: number;
+  updated_at: string;
+};
+export type PagesPortail = {
+  pages: PagePortail[];
+  portail_ouvert: boolean;
+  droits: { create: boolean; update: boolean; delete: boolean };
+};

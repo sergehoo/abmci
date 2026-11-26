@@ -1,0 +1,32 @@
+import type { RouteObject } from "react-router";
+import { Layout } from "./Layout";
+import { Introuvable } from "./Introuvable";
+
+const page = (charger: () => Promise<{ default: React.ComponentType }>) => ({
+  lazy: async () => ({ Component: (await charger()).default }),
+});
+
+export const routes: RouteObject[] = [
+  {
+    path: "/",
+    Component: Layout,
+    HydrateFallback: () => null,
+    children: [
+      { index: true, ...page(() => import("@/features/accueil/AccueilPage")) },
+      { path: "evenements", ...page(() => import("@/features/evenements/EvenementsPage")) },
+      { path: "evenements/:code", ...page(() => import("@/features/evenements/EvenementPage")) },
+      { path: "assemblees", ...page(() => import("@/features/assemblees/AssembleesPage")) },
+      { path: "assemblees/:id", ...page(() => import("@/features/assemblees/AssembleePage")) },
+      { path: "formations", ...page(() => import("@/features/formations/FormationsPage")) },
+      { path: "formations/:slug", ...page(() => import("@/features/formations/FormationPage")) },
+      { path: "bible", ...page(() => import("@/features/bible/BiblePage")) },
+      { path: "bible/:version/:livre/:chapitre", ...page(() => import("@/features/bible/ChapitrePage")) },
+      { path: "decouvrir", ...page(() => import("@/features/decouvrir/DecouvrirPage")) },
+      { path: "decouvrir/:slug", ...page(() => import("@/features/decouvrir/PageDetail")) },
+      { path: "i/:jeton", ...page(() => import("@/features/invitation/InvitationPage")) },
+      { path: "connexion", ...page(() => import("@/features/espace/ConnexionPage")) },
+      { path: "espace", ...page(() => import("@/features/espace/EspacePage")) },
+      { path: "*", Component: Introuvable },
+    ],
+  },
+];

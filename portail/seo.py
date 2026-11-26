@@ -1,0 +1,305 @@
+"""Service du portail web : coquille React + référencement rendu côté serveur (cahier §10).
+
+Pour chaque route publique, Django injecte dans index.html le titre, la description, l'URL canonique,
+les balises de partage (Open Graph) et un pré-rendu HTML du contenu (lisible sans JavaScript) ; React
+remplace ce pré-rendu au chargement. Les pages privées (espace membre, connexion, invitations) sont
+marquées « noindex » et exclues de robots.txt et du plan du site. Toute valeur est échappée."""
+import json
+import mimetypes
+import re
+from pathlib import Path
+
+from django.conf import settings
+from django.http import FileResponse, Http404, HttpResponse
+from django.utils import timezone
+from django.utils.cache import add_never_cache_headers, patch_cache_control
+from django.utils.html import escape, format_html, format_html_join
+from django.utils.text import Truncator
+
+from fidele.models import BibleVerse, Eglise
+from formation.models import Formation
+
+from .models import Invitation, PagePortail
+from .public import apercu_autorise, evenements_publics, portail_ouvert, prenom
+
+SITE = "ABMCI"
+DESCRIPTION = ("Assemblées, événements, formations et Bible de l'ABMCI : retrouvez la communauté "
+               "Alliance Connect près de chez vous.")
+CSP = ("default-src 'self'; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline'; "
+       "font-src 'self' data:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; "
+       "frame-ancestors 'none'; base-uri 'self'; form-action 'self'")
+PRIVEES = re.compile(r"^(espace|connexion)(/|$)")
+DEBUT_TETE, FIN_TETE = "<!--portail:head-->", "<!--/portail:head-->"
+PRERENDU = "<!--portail:ssr-->"
+
+
+def _dist():
+    return Path(getattr(settings, "PORTAIL_DIST_DIR", settings.BASE_DIR / "portail-web" / "dist")).resolve()
+
+
+def _court(texte, n=180):
+    return Truncator(" ".join((texte or "").split())).chars(n)
+
+
+def _date(dt):
+    return timezone.localtime(dt).strftime("%d/%m/%Y à %H:%M") if dt else ""
+
+
+class Meta:
+    def __init__(self, titre, description=DESCRIPTION, image=None, type_og="website", statut=200,
+                 indexable=True, jsonld=None, corps=""):
+        self.titre, self.description, self.image, self.type_og = titre, description, image, type_og
+        self.statut, self.indexable, self.jsonld, self.corps = statut, indexable, jsonld, corps
+
+
+def _liens(items):
+    return format_html("<ul>{}</ul>", format_html_join("", '<li><a href="{}">{}</a>{}</li>', items))
+
+
+def _introuvable():
+    return Meta("Page introuvable", "Cette page n'existe pas ou n'est plus publiée.", statut=404, indexable=False,
+                corps=format_html("<h1>Page introuvable</h1><p>{}</p>", "Cette page n'existe pas ou n'est plus publiée."))
+
+
+def _evenement_jsonld(request, e):
+    lieu = {"@type": "Place", "name": e.lieu or (e.eglise.name if e.eglise_id else SITE)}
+    if e.eglise_id and e.eglise.ville:
+        lieu["address"] = {"@type": "PostalAddress", "addressLocality": e.eglise.ville, "addressCountry": "CI"}
+    data = {
+        "@context": "https://schema.org", "@type": "Event", "name": e.titre,
+        "startDate": timezone.localtime(e.date_debut).isoformat(), "endDate": timezone.localtime(e.date_fin).isoformat(),
+        "eventAttendanceMode": "https://schema.org/OfflineEventAttendanceMode",
+        "eventStatus": "https://schema.org/EventScheduled", "location": lieu,
+        "description": _court(e.description, 500), "organizer": {"@type": "Organization", "name": SITE},
+        "url": request.build_absolute_uri(f"/portail/evenements/{e.code}"),
+    }
+    if e.banner:
+        data["image"] = [request.build_absolute_uri(e.banner.url)]
+    return data
+
+
+def meta_pour(request, chemin):
+    morceaux = [m for m in chemin.strip("/").split("/") if m]
+    tete = morceaux[0] if morceaux else ""
+    maintenant = timezone.now()
+
+    if not morceaux:
+        evenements = evenements_publics().filter(date_fin__gte=maintenant).order_by("date_debut")[:10]
+        pages = PagePortail.objects.filter(publiee=True)[:10]
+        corps = format_html(
+            "<h1>{}</h1><p>{}</p><h2>Prochains événements</h2>{}<h2>Découvrir</h2>{}"
+            '<p><a href="/portail/assemblees">Trouver une assemblée</a> · <a href="/portail/formations">Formations</a>'
+            ' · <a href="/portail/bible">Lire la Bible</a></p>',
+            f"{SITE} — Alliance Connect", DESCRIPTION,
+            _liens((f"/portail/evenements/{e.code}", e.titre, f" — {_date(e.date_debut)}") for e in evenements),
+            _liens((f"/portail/decouvrir/{p.slug}", p.titre, "") for p in pages))
+        return Meta(f"{SITE} — Portail communautaire", corps=corps)
+
+    if tete == "evenements":
+        if len(morceaux) == 1:
+            evenements = evenements_publics().filter(date_fin__gte=maintenant).order_by("date_debut")[:50]
+            return Meta("Événements", "Cultes, conférences et rencontres ouverts à tous dans les assemblées ABMCI.",
+                        corps=format_html("<h1>Événements</h1>{}", _liens(
+                            (f"/portail/evenements/{e.code}", e.titre, f" — {_date(e.date_debut)}") for e in evenements)))
+        e = evenements_publics().filter(code=morceaux[1]).first()
+        if not e or len(morceaux) > 2:
+            return _introuvable()
+        lieu = " · ".join(x for x in [e.lieu, e.eglise.name if e.eglise_id else ""] if x)
+        description = _court(f"{_date(e.date_debut)} — {lieu}. {e.description}")
+        return Meta(e.titre, description, image=request.build_absolute_uri(e.banner.url) if e.banner else None,
+                    type_og="article", jsonld=_evenement_jsonld(request, e),
+                    corps=format_html("<h1>{}</h1><p>{} — {}</p><p>{}</p>", e.titre, _date(e.date_debut), lieu,
+                                      e.description))
+
+    if tete == "assemblees":
+        if len(morceaux) == 1:
+            eglises = Eglise.objects.order_by("name")[:300]
+            return Meta("Trouver une assemblée", "Toutes les assemblées ABMCI, sur la carte et par ville.",
+                        corps=format_html("<h1>Assemblées</h1>{}", _liens(
+                            (f"/portail/assemblees/{e.pk}", e.name or "Assemblée", f" — {e.ville}" if e.ville else "")
+                            for e in eglises)))
+        e = Eglise.objects.filter(pk=morceaux[1]).first() if morceaux[1].isdigit() else None
+        if not e or len(morceaux) > 2:
+            return _introuvable()
+        description = " · ".join(x for x in [e.ville, f"Pasteur {e.pasteur}" if e.pasteur else ""] if x)
+        return Meta(e.name or "Assemblée", description or DESCRIPTION,
+                    corps=format_html("<h1>{}</h1><p>{}</p>", e.name or "Assemblée", description))
+
+    if tete == "formations":
+        if len(morceaux) == 1:
+            formations = Formation.objects.filter(actif=True).order_by("nom")
+            return Meta("Formations", "Parcours de formation de l'ABMCI : sessions ouvertes et inscriptions.",
+                        corps=format_html("<h1>Formations</h1>{}", _liens(
+                            (f"/portail/formations/{f.slug}", f.nom, "") for f in formations)))
+        f = Formation.objects.filter(slug=morceaux[1], actif=True).first()
+        if not f or len(morceaux) > 2:
+            return _introuvable()
+        return Meta(f.nom, _court(f.description) or DESCRIPTION,
+                    corps=format_html("<h1>{}</h1><p>{}</p>", f.nom, f.description))
+
+    if tete == "decouvrir":
+        if len(morceaux) == 1:
+            pages = PagePortail.objects.filter(publiee=True)
+            return Meta("Découvrir l'ABMCI", corps=format_html("<h1>Découvrir</h1>{}", _liens(
+                (f"/portail/decouvrir/{p.slug}", p.titre, "") for p in pages)))
+        p = PagePortail.objects.filter(slug=morceaux[1], publiee=True).first()
+        if not p or len(morceaux) > 2:
+            return _introuvable()
+        paragraphes = [b.strip() for b in (p.contenu or "").split("\n\n") if b.strip()]
+        return Meta(p.titre, p.resume or _court(p.contenu), image=request.build_absolute_uri(p.image.url) if p.image else None,
+                    type_og="article", corps=format_html("<h1>{}</h1>{}", p.titre, format_html_join(
+                        "", "<{}>{}</{}>", ((("h2", b[3:], "h2") if b.startswith("## ") else ("p", b, "p"))
+                                            for b in paragraphes))))
+
+    if tete == "bible":
+        if len(morceaux) == 4 and morceaux[3].isdigit():
+            version, livre, chapitre = morceaux[1], morceaux[2], int(morceaux[3])
+            versets = list(BibleVerse.objects.filter(version__code=version, book=livre, chapter=chapitre)
+                           .order_by("verse").values_list("verse", "text"))
+            if not versets:
+                return _introuvable()
+            titre = f"{livre} {chapitre} ({version})"
+            return Meta(titre, _court(" ".join(t for _, t in versets[:3])),
+                        corps=format_html("<h1>{}</h1>{}", titre, format_html_join(
+                            "", "<p><sup>{}</sup> {}</p>", versets)))
+        if len(morceaux) == 1:
+            return Meta("La Bible en ligne", "Lire la Bible gratuitement, livre par livre et chapitre par chapitre.",
+                        corps=format_html("<h1>{}</h1>", "La Bible en ligne"))
+        return Meta("La Bible en ligne", indexable=False)
+
+    if tete == "i" and len(morceaux) == 2:
+        inv = (Invitation.objects.select_related("auteur", "evenement").filter(jeton=morceaux[1], active=True).first())
+        if not inv:
+            return _introuvable()
+        e = inv.evenement if inv.evenement_id and evenements_publics().filter(pk=inv.evenement_id).exists() else None
+        titre = f"{prenom(inv.auteur)} vous invite" + (f" : {e.titre}" if e else f" à rejoindre l'{SITE}")
+        description = inv.message or (f"{_date(e.date_debut)} — {e.lieu}" if e else DESCRIPTION)
+        return Meta(titre, _court(description), indexable=False,
+                    image=request.build_absolute_uri(e.banner.url) if e and e.banner else None,
+                    corps=format_html("<h1>{}</h1><p>{}</p>", titre, description))
+
+    if PRIVEES.match(chemin.strip("/")):
+        return Meta("Mon espace", indexable=False)
+    return _introuvable()
+
+
+def _tete(request, chemin, meta):
+    canonique = request.build_absolute_uri("/portail/" + chemin.strip("/"))
+    image = meta.image or request.build_absolute_uri("/portail/icons/og-image.png")
+    titre = meta.titre if meta.titre.startswith(SITE) else f"{meta.titre} · {SITE}"
+    lignes = [
+        format_html("<title>{}</title>", titre),
+        format_html('<meta name="description" content="{}" />', meta.description),
+        format_html('<meta name="robots" content="{}" />', "index, follow" if meta.indexable else "noindex, nofollow"),
+        format_html('<meta property="og:site_name" content="{}" />', f"{SITE} — Alliance Connect"),
+        format_html('<meta property="og:locale" content="{}" />', "fr_FR"),
+        format_html('<meta property="og:type" content="{}" />', meta.type_og),
+        format_html('<meta property="og:title" content="{}" />', meta.titre),
+        format_html('<meta property="og:description" content="{}" />', meta.description),
+        format_html('<meta property="og:url" content="{}" />', canonique),
+        format_html('<meta property="og:image" content="{}" />', image),
+        format_html('<meta name="twitter:card" content="{}" />', "summary_large_image"),
+    ]
+    if meta.indexable:
+        lignes.append(format_html('<link rel="canonical" href="{}" />', canonique))
+    if meta.jsonld:
+        # « < » échappé : le JSON ne peut pas refermer la balise <script>
+        brut = json.dumps(meta.jsonld, ensure_ascii=False).replace("<", "\\u003c").replace(">", "\\u003e")
+        lignes.append(f'<script type="application/ld+json">{brut}</script>')
+    return "\n    ".join(str(x) for x in lignes)
+
+
+def _ferme():
+    """Portail désactivé (feature flag « portail ») : rien n'est exposé, rien n'est indexé."""
+    resp = HttpResponse("<!doctype html><html lang=\"fr\"><head><meta charset=\"utf-8\">"
+                        "<meta name=\"robots\" content=\"noindex, nofollow\"><title>ABMCI</title></head>"
+                        "<body><p>Le portail communautaire ouvrira prochainement.</p></body></html>",
+                        status=404, content_type="text/html; charset=utf-8")
+    resp["X-Robots-Tag"] = "noindex, nofollow"
+    add_never_cache_headers(resp)
+    return resp
+
+
+def portail_spa(request, path=""):
+    dist = _dist()
+    if path:
+        fichier = (dist / path).resolve()
+        if dist not in fichier.parents:
+            raise Http404()
+        if fichier.is_file():
+            ctype, _ = mimetypes.guess_type(str(fichier))
+            if fichier.suffix == ".webmanifest":
+                ctype = "application/manifest+json"
+            resp = FileResponse(open(fichier, "rb"), content_type=ctype or "application/octet-stream")
+            if "/assets/" in f"/{path}":
+                resp["Cache-Control"] = "public, max-age=31536000, immutable"
+            elif fichier.name in ("sw.js", "registerSW.js", "manifest.webmanifest", "index.html"):
+                add_never_cache_headers(resp)  # coquille du service worker : version à jour sans délai
+            if fichier.name == "index.html":
+                resp["X-Robots-Tag"] = "noindex"
+            return resp
+        if "." in Path(path).name:
+            raise Http404()
+    apercu = False
+    if not portail_ouvert():
+        if not apercu_autorise(request.user):
+            return _ferme()
+        apercu = True
+    index = dist / "index.html"
+    if not index.is_file():
+        return HttpResponse("Portail non construit : lancer « npm run build » dans portail-web/.",
+                            status=503, content_type="text/plain; charset=utf-8")
+    meta = meta_pour(request, path)
+    if apercu:
+        meta.indexable = False
+    html = index.read_text(encoding="utf-8")
+    debut, fin = html.find(DEBUT_TETE), html.find(FIN_TETE)
+    if debut != -1 and fin != -1:
+        html = html[:debut] + _tete(request, path, meta) + html[fin + len(FIN_TETE):]
+    if meta.corps:
+        html = html.replace(PRERENDU, f'<main class="prerendu">{meta.corps}</main>', 1)
+    resp = HttpResponse(html, status=meta.statut, content_type="text/html; charset=utf-8")
+    resp["Content-Security-Policy"] = CSP
+    resp["X-Frame-Options"] = "DENY"
+    resp["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    if not meta.indexable:
+        resp["X-Robots-Tag"] = "noindex, nofollow"
+    if meta.indexable and meta.statut == 200 and not apercu and not request.user.is_authenticated:
+        patch_cache_control(resp, public=True, max_age=120)
+    else:
+        add_never_cache_headers(resp)
+    return resp
+
+
+def robots_txt(request):
+    lignes = ["User-agent: *", "Disallow: /"]
+    if portail_ouvert():
+        lignes = ["User-agent: *", "Allow: /portail/", "Allow: /media/event/banner/", "Allow: /media/portail/",
+                  "Disallow: /portail/espace", "Disallow: /portail/connexion", "Disallow: /portail/i/",
+                  "Disallow: /", "", f"Sitemap: {request.build_absolute_uri('/portail/sitemap.xml')}"]
+    resp = HttpResponse("\n".join(lignes) + "\n", content_type="text/plain; charset=utf-8")
+    patch_cache_control(resp, public=True, max_age=3600)
+    return resp
+
+
+def sitemap_xml(request):
+    if not portail_ouvert():
+        raise Http404()
+    base = request.build_absolute_uri("/portail/")
+    urls = [(base, None)] + [(f"{base}{p}", None) for p in ("evenements", "assemblees", "formations", "decouvrir", "bible")]
+    urls += [(f"{base}evenements/{code}", None) for code in
+             evenements_publics().filter(date_fin__gte=timezone.now()).order_by("date_debut")
+             .values_list("code", flat=True)[:2000]]
+    urls += [(f"{base}assemblees/{pk}", None) for pk in Eglise.objects.order_by("pk").values_list("pk", flat=True)]
+    urls += [(f"{base}formations/{slug}", None) for slug in
+             Formation.objects.filter(actif=True).values_list("slug", flat=True)]
+    urls += [(f"{base}decouvrir/{slug}", maj.date()) for slug, maj in
+             PagePortail.objects.filter(publiee=True).values_list("slug", "updated_at")]
+    corps = "".join(
+        f"<url><loc>{escape(u)}</loc>" + (f"<lastmod>{d.isoformat()[:10]}</lastmod>" if d else "") + "</url>"
+        for u, d in urls)
+    resp = HttpResponse('<?xml version="1.0" encoding="UTF-8"?>'
+                        f'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{corps}</urlset>',
+                        content_type="application/xml; charset=utf-8")
+    patch_cache_control(resp, public=True, max_age=3600)
+    return resp

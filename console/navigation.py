@@ -50,6 +50,9 @@ MODULES = [
         ("Parcours et sessions", "spa", "/formations", None),
         ("Ancienne interface", "legacy", "formations_index", None),
     ]),
+    ("communication", "Communication", "megaphone", "communication.view", None, [
+        ("Pages du portail", "spa", "/communication/pages", None),
+    ]),
     ("finances", "Finances", "wallet", "finances.view", None, [
         ("Dons", "legacy", "donation-list", None),
     ]),

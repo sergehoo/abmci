@@ -183,5 +183,6 @@ def console_spa(request, path=""):
     resp["Content-Security-Policy"] = CSP
     resp["X-Frame-Options"] = "DENY"
     resp["Referrer-Policy"] = "same-origin"
+    resp["X-Robots-Tag"] = "noindex, nofollow"  # administration : jamais indexée
     add_never_cache_headers(resp)
     return resp

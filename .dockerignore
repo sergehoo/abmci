@@ -33,3 +33,7 @@ monitoring/
 # Console React : dépendances et build locales
 console-web/node_modules
 console-web/dist
+
+# Portail React : dépendances et build locales
+portail-web/node_modules
+portail-web/dist

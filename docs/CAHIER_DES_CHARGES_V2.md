@@ -213,6 +213,8 @@ RBAC module + action + périmètre ; contrôles backend sur recherches, exports,
 ## 10. Portail communautaire React PWA
 Accueil institutionnel, espace communautaire, Bible, prières, prédications, événements, formations, dons, solidarité, découverte des assemblées. Liens publics partageables sans installation. SEO par pré-rendu ou rendu serveur si nécessaire ; aucune indexation des pages privées.
 
+*Mise en œuvre (lot 05, vague 1)* : PWA `portail-web/` servie sous `/portail/` ; métadonnées, données structurées et pré-rendu injectés par Django ; publication explicite des événements ; pages éditoriales gérées par la Communication nationale ; invitations personnelles ; ouverture contrôlée par le flag `portail`. Prières, dons, messagerie et solidarité dans l'espace membre : vague 2.
+
 ## 11. Communication et notifications
 Push mobile, Web Push, in-app, e-mail, SMS et WhatsApp officiel selon disponibilité. Campagnes immédiates ou programmées, ciblage autorisé par assemblée/groupe, prévisualisation, statistiques, consentements, désabonnements, échecs, nouvelles tentatives et déduplication.
 

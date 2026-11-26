@@ -1,6 +1,6 @@
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
-import { ArrowLeft, Download, MapPin, Pencil, Printer, Repeat, Trash2, UserPlus, X } from "lucide-react";
+import { ArrowLeft, Download, Globe, MapPin, Pencil, Printer, Repeat, Trash2, UserPlus, X } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { DataTable, type Page } from "@/components/data/DataTable";
@@ -131,6 +131,11 @@ export function EvenementPage() {
             <span>· {ev.eglise?.name ?? "Toutes les assemblées"}</span>
             {ev.type && <Badge>{ev.type.name}</Badge>}
             {ev.serie && <Badge className="gap-1"><Repeat className="size-3" /> {ev.is_recurrent ? `Série (${ev.occurrences ?? 0} occurrences)` : "Occurrence d'une série"}</Badge>}
+            {ev.public && (
+              <a href={`/portail/evenements/${ev.code}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 rounded-full bg-accent px-2 py-0.5 text-xs font-medium text-primary hover:underline">
+                <Globe className="size-3" /> Publié sur le portail
+              </a>
+            )}
           </div>
         </div>
         <div className="flex flex-wrap gap-2 print:hidden">

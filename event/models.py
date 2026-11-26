@@ -64,6 +64,8 @@ class Evenement(models.Model):
     description = models.TextField()
     type = models.ForeignKey('TypeEvent', on_delete=models.PROTECT, null=True, blank=True)
     banner = models.ImageField(upload_to='event/banner/', null=True, blank=True)
+    # Portail web public (cahier §10) : publication explicite, désactivée par défaut
+    public = models.BooleanField("publié sur le portail", default=False)
     qr_code = models.ImageField(upload_to='qrcodes/', null=True, blank=True, editable=True)
 
     is_recurrent = models.BooleanField(default=False)

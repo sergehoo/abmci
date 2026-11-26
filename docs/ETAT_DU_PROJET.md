@@ -200,6 +200,42 @@ Flutter — 27 tests.
 **Déploiement** : nécessite de redémarrer les workers web (WebSocket) ; Traefik relaie les WebSocket sans
 réglage particulier. Recette sur téléphone à faire sur staging.
 
+## 5 bis. Lot 05 — vague 1 (non déployée) : portail communautaire web
+
+**Portail public** (`portail-web/`, React PWA servie par Django sous `/portail/`, flag `portail`, **désactivé**)
+- Accueil (verset du jour, prochains événements publiés, formations ouvertes, pages, liens vers les stores
+  issus des paramètres mobiles), événements (à venir / passés, recherche, fiche, ajout à l'agenda .ics),
+  assemblées (carte OpenStreetMap, recherche, « près de moi » par distance PostGIS, itinéraire), formations et
+  sessions ouvertes (places restantes), lecteur Bible (versions, livres, chapitres, reprise de lecture),
+  « Découvrir » (pages éditoriales), espace membre.
+- **Données exposées** : uniquement le public — événements **publiés explicitement** (case « Publier sur le
+  portail » de la console ; une série publiée publie toutes ses dates), assemblées (nom, ville, pasteur,
+  position), formations actives, pages publiées. Aucune donnée de fidèle.
+- **Référencement** : Django injecte pour chaque route titre, description, URL canonique, balises Open Graph /
+  Twitter, données structurées `schema.org/Event` et un pré-rendu HTML lisible sans JavaScript ; `sitemap.xml`
+  (`/portail/sitemap.xml`) et `/robots.txt`. **Non indexés** : espace membre, connexion, invitations, console
+  (`X-Robots-Tag` + `noindex`), API. Portail fermé ⇒ `robots.txt` interdit tout.
+- **Espace membre (vague 1)** : connexion par session avec le compte de l'application, carte Alliance ID (QR
+  signé), invitations. Réponses privées jamais mises en cache ; le service worker ne garde hors ligne que l'API
+  publique.
+- **Invitation digitale (INN-27)** : lien `/portail/i/<jeton>` (non devinable), créé depuis le portail ou
+  l'application (`POST /api/v2/portail/invitations/`, JWT accepté) ; seul le prénom de l'invitant est affiché ;
+  compteur d'ouvertures ; désactivable par l'auteur. Partage natif, copie et WhatsApp.
+- **Console** : module Communication → « Pages du portail » (création / publication réservées à la portée
+  nationale `communication.*`), case de publication des événements, badge « Publié sur le portail ».
+- **Avant ouverture** : les responsables Communication voient le portail en aperçu (bandeau, `noindex`, sans
+  cache). Rollback : désactiver le flag `portail` (404 immédiat, `robots.txt` fermé).
+
+**Migrations** (additives) : `event.0004_evenement_public` (défaut : non publié), `portail.0001` (pages,
+invitations, historique), `portail.0002` (flag `portail`, désactivé).
+
+**Tests** : Django 4.2 — 144 tests OK (dont 23 portail : exposition, SEO, échappement, noindex, sitemap,
+invitations, RBAC des pages) ; console — 17 Vitest ; portail — 9 Vitest ; Flutter — 27 tests.
+Application 1.4.0+22 installée sur le Samsung : fonctionne avec la production actuelle (flags inactifs).
+
+**Vague 2 prévue** : espace membre complet (fil, prières, dons, messagerie web), prédications et médiathèque,
+solidarité, partage depuis l'application vers le portail.
+
 ## 6. Déploiement de la console (quand validé)
 
 Le code est monté dans le conteneur (`.:/app`) : la build doit exister sur l'hôte.
@@ -208,6 +244,13 @@ docker run --rm -v "$PWD/console-web":/w -w /w node:22-alpine sh -c "npm ci && n
 docker compose exec -T abmciweb python manage.py migrate rbac  # aucune migration nouvelle au lot 02
 ```
 La console est alors disponible sur `https://<domaine>/console/`. Attribuer les rôles dans Django Admin → « Rôles et fonctionnalités ».
+
+Portail (lot 05), même principe :
+```bash
+docker run --rm -v "$PWD/portail-web":/w -w /w node:22-alpine sh -c "npm ci && npm run build"
+docker compose exec -T abmciweb python manage.py migrate event portail
+```
+Puis rédiger les pages, publier des événements et activer le flag `portail` (Paramètres → Fonctionnalités).
 
 ## 7. Matrice des 30 innovations
 
@@ -229,7 +272,7 @@ Légende : **Existant** (en production) · **Partiel** (base présente, à compl
 | INN-12 | Salons de prière | À développer | — | — |
 | INN-13 | Église en ligne | Partiel | Hub YouTube (directs / replays) dans l'app | — |
 | INN-14 | Événements intelligents | Partiel | Événements, récurrence, QR de présence, inscriptions et présences, calendrier (console lot 02) | Oui (API + appareil + console) |
-| INN-15 | Cartographie | Partiel | Assemblées géolocalisées (PostGIS), « églises proches » | — |
+| INN-15 | Cartographie | Partiel | Assemblées géolocalisées (PostGIS), carte OpenStreetMap publique et « près de moi » (lot 05) | Oui (API portail) |
 | INN-16 | Alliance ID | Existant (non déployé) | Numéro permanent, carte à QR signé révocable, rattachements, doublons (lot 04) | Oui (API + console + Flutter) |
 | INN-17 | Alliance Solidarité | Partiel | Signalements d'assistance (affectation, statut, échéance) | Oui (back-office) |
 | INN-18 | Alliance Emploi | À développer | — | — |
@@ -240,8 +283,8 @@ Légende : **Existant** (en production) · **Partiel** (base présente, à compl
 | INN-23 | Quiz bibliques | À développer | — | — |
 | INN-24 | Alliance Kids | À développer | — | — |
 | INN-25 | Mentorat | À développer | Sacrements (suivi) | — |
-| INN-26 | Découverte | À développer | — | — |
-| INN-27 | Invitation digitale | À développer | Partage du verset du jour | — |
+| INN-26 | Découverte | Partiel | Portail public : assemblées sur carte, événements publiés, formations, Bible, pages « Découvrir », SEO (lot 05) | Oui (API + SEO + Vitest) |
+| INN-27 | Invitation digitale | Partiel | Liens d'invitation personnels (prénom seul), événement joint, compteur, WhatsApp / partage natif (lot 05) ; reste : bouton dans l'app | Oui (API + Vitest) |
 | INN-28 | Radio et médiathèque | À développer | — | — |
 | INN-29 | Observatoire | Partiel | Tableau de bord (lot 01), rapports périodiques par assemblée et exports cloisonnés (lot 02) | Oui (lots 01-02) |
 | INN-30 | Copilote administratif IA | À développer | Périmètres RBAC prêts | — |

@@ -94,6 +94,7 @@ INSTALLED_APPS = [
     'alliance_id',
     'communaute',
     'messagerie',
+    'portail',
 ]
 
 MIDDLEWARE = [
@@ -174,11 +175,16 @@ REST_FRAMEWORK = {
         "console-login": os.getenv("THROTTLE_CONSOLE_LOGIN_RATE", "10/min"),
         "communaute-ecriture": os.getenv("THROTTLE_COMMUNAUTE_RATE", "60/hour"),
         "alliance-verification": os.getenv("THROTTLE_ALLIANCE_VERIF_RATE", "60/min"),
+        "portail-public": os.getenv("THROTTLE_PORTAIL_PUBLIC_RATE", "120/min"),
+        "portail-login": os.getenv("THROTTLE_PORTAIL_LOGIN_RATE", "10/min"),
+        "portail-invitation": os.getenv("THROTTLE_PORTAIL_INVITATION_RATE", "30/hour"),
     },
 }
 
 # Administration React (PWA servie sous /console/, build Vite dans console-web/dist)
 CONSOLE_DIST_DIR = Path(os.getenv("CONSOLE_DIST_DIR", BASE_DIR / "console-web" / "dist"))
+# Portail communautaire public (PWA servie sous /portail/, build Vite dans portail-web/dist)
+PORTAIL_DIST_DIR = Path(os.getenv("PORTAIL_DIST_DIR", BASE_DIR / "portail-web" / "dist"))
 # Comptes staff sans rôle RBAC : accès transitoire équivalent à l'ancien back-office.
 # Passer à False une fois les rôles attribués (seuls les rôles feront foi).
 RBAC_LEGACY_STAFF_FALLBACK = env_bool("RBAC_LEGACY_STAFF_FALLBACK", True)
