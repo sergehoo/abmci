@@ -1,6 +1,6 @@
 # État du projet — Alliance Connect 2.0
 
-_Mis à jour le 26/11/2026 — branches `v2/lot00-01-console`, `v2/lot02-administration`, `v2/lot02-vague2`, `v2/lot03-mobile` (backend `abmci` et application `alliance_connect`)._
+_Mis à jour le 26/11/2026 — branches `v2/lot00-01-console`, `v2/lot02-administration`, `v2/lot02-vague2`, `v2/lot03-mobile`, `v2/lot04-communaute` (backend `abmci` et application `alliance_connect`)._
 
 ## 1. Situation de départ (lot 00 — vérifications)
 
@@ -137,7 +137,38 @@ Base existante conservée : identifiant `com.allianceconnect.app`, signature de 
 et radio (MOB-11, lot 06), widgets (MOB-12), téléchargements (MOB-08), signalement / blocage (MOB-15, lot 04), iOS
 (compte Apple Developer requis).
 
-## 5. Déploiement de la console (quand validé)
+## 5. Lot 04 — vague 1 (non déployée) : Alliance ID et réseau social
+
+**Alliance ID** (INN-16, cahier §8)
+- Numéro permanent `ALC-000012845` (dérivé du compte, indépendant de l'assemblée) créé pour chaque compte ;
+  attribution aux comptes existants par migration additive (`alliance_id.0002`).
+- Carte digitale dans l'application (menu ⋮ → Ma carte Alliance ID) : QR **signé** (HMAC) contenant seulement
+  le numéro et la version de la carte ; vérification depuis la console (Fidèles → Vérifier une carte, lecteur
+  USB ou collage) ; **réémission** (révoque toutes les cartes précédentes), suspension, réactivation sur la fiche.
+- **Rattachement** : demande depuis l'application, file dans la console (Fidèles → Rattachements), décision par
+  les responsables de l'assemblée demandée (transfert historisé si déjà rattaché ailleurs), fidèle notifié.
+
+**Réseau social** (INN-01 fil, INN-02 communautés, MOB-15 signalement / blocage) — derrière le flag
+`reseau_social`, **désactivé** : rien ne change pour les utilisateurs tant qu'il n'est pas activé (globalement ou
+pour des assemblées pilotes, Paramètres → Fonctionnalités).
+- Fil : texte + 4 photos (5 Mo, formats contrôlés côté serveur), visibilité « toute la communauté » ou « mon
+  assemblée », réactions (Amen, J'aime, Je prie), commentaires, suppression par l'auteur, limitation de débit.
+- Groupes publics (adhésion libre) ou privés (adhésion validée), nationaux ou d'assemblée, responsables.
+- Signalement (publication, commentaire, compte) et blocage réciproque (contenus invisibles dans les deux sens).
+- Console : Communauté → Signalements (une décision clôt tous les signalements d'une même cible, motif
+  obligatoire), Publications (masquage réversible), Groupes (création, membres, validation des demandes).
+- Application : onglet **Communauté** (fil, groupes, publication avec photos) qui remplace l'onglet Agenda
+  quand le flag est actif (l'agenda reste accessible depuis l'accueil) ; application 1.3.0+21.
+
+**Tests** : Django 4.2 — 115 tests OK (dont 9 du lot 04 : carte signée, falsification, révocation, suspension,
+rattachement et transfert, visibilité assemblée / groupe privé / masquage, blocage, signalements cloisonnés,
+images invalides) ; console — 15 tests Vitest ; Flutter — 26 tests (fil, carte, erreurs serveur).
+
+**Non fait dans cette vague** : messagerie (INN-03) et stories (INN-04) — vague 2, temps réel (Channels) ;
+recette sur téléphone des écrans sociaux (nécessite le serveur de staging : l'appareil de test ne peut pas
+joindre le serveur local sans perdre la session de production) ; notifications push des réactions / commentaires.
+
+## 6. Déploiement de la console (quand validé)
 
 Le code est monté dans le conteneur (`.:/app`) : la build doit exister sur l'hôte.
 ```bash
@@ -146,14 +177,14 @@ docker compose exec -T abmciweb python manage.py migrate rbac  # aucune migratio
 ```
 La console est alors disponible sur `https://<domaine>/console/`. Attribuer les rôles dans Django Admin → « Rôles et fonctionnalités ».
 
-## 6. Matrice des 30 innovations
+## 7. Matrice des 30 innovations
 
 Légende : **Existant** (en production) · **Partiel** (base présente, à compléter) · **À développer** · colonne « Testé » = tests automatisés ou recette appareil existants.
 
 | ID | Module | Statut | Existant réutilisable | Testé |
 |---|---|---|---|---|
-| INN-01 | Fil d'actualité | À développer | Fil de prières (modèle de publication) | — |
-| INN-02 | Communautés | À développer | Départements, familles | — |
+| INN-01 | Fil d'actualité | Partiel | Fil communautaire (texte, photos, réactions, commentaires) derrière flag — lot 04 | Oui (API + console + Flutter) |
+| INN-02 | Communautés | Partiel | Groupes publics / privés, adhésions, responsables — lot 04 | Oui (API + console) |
 | INN-03 | Messagerie | À développer | — | — |
 | INN-04 | Stories | À développer | — | — |
 | INN-05 | Assistant spirituel | À développer | Bible hors ligne (sources) | — |
@@ -167,7 +198,7 @@ Légende : **Existant** (en production) · **Partiel** (base présente, à compl
 | INN-13 | Église en ligne | Partiel | Hub YouTube (directs / replays) dans l'app | — |
 | INN-14 | Événements intelligents | Partiel | Événements, récurrence, QR de présence, inscriptions et présences, calendrier (console lot 02) | Oui (API + appareil + console) |
 | INN-15 | Cartographie | Partiel | Assemblées géolocalisées (PostGIS), « églises proches » | — |
-| INN-16 | Alliance ID | À développer | Référentiel des fidèles (console, lot 02), identifiant QL | Oui (référentiel) |
+| INN-16 | Alliance ID | Partiel | Numéro permanent, carte à QR signé révocable, rattachements (lot 04) ; reste : doublons / rapprochements | Oui (API + console + Flutter) |
 | INN-17 | Alliance Solidarité | Partiel | Signalements d'assistance (affectation, statut, échéance) | Oui (back-office) |
 | INN-18 | Alliance Emploi | À développer | — | — |
 | INN-19 | Alliance Business | À développer | Profession / entreprise du fidèle | — |
