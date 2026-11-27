@@ -3,6 +3,10 @@ from .base import *
 SECRET_KEY = os.environ.get("SECRET_KEY")
 DEBUG = False
 ALLOWED_HOSTS = ["localhost","administration.abmci.com", "127.0.0.1", "10.0.2.2"]
+# Staging / domaines additionnels (ex. EXTRA_ALLOWED_HOSTS=staging.abmci.com) : aucun changement pour la production
+ALLOWED_HOSTS += [h.strip() for h in os.getenv("EXTRA_ALLOWED_HOSTS", "").split(",") if h.strip()]
+CSRF_TRUSTED_ORIGINS = [*globals().get("CSRF_TRUSTED_ORIGINS", []),
+                        *[f"https://{h.strip()}" for h in os.getenv("EXTRA_ALLOWED_HOSTS", "").split(",") if h.strip()]]
 
 # Postgres recommandé en prod
 DATABASES = {
@@ -36,7 +40,7 @@ LOGGING = {
 
 
 SECURE_SSL_REDIRECT = True
-SECURE_REDIRECT_EXEMPT = [r"^healthz$"]  # sonde HTTP interne du conteneur (sinon 301 = faux positif)
+SECURE_REDIRECT_EXEMPT = [r"^healthz$", r"^healthz/profond$"]  # sondes HTTP internes (sinon 301 = faux positif)
 SECURE_HSTS_SECONDS = 31536000         # 1 an
 SECURE_HSTS_INCLUDE_SUBDOMAINS = True  # uniquement si tous les sous-domaines sont HTTPS
 SECURE_HSTS_PRELOAD = True             # si tu soumets au preload HSTS

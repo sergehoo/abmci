@@ -1,0 +1,93 @@
+# Staging Alliance Connect 2.0 — environnement ISOLÉ de la production (lot 10).
+# Projet compose distinct, base anonymisée, stockage privé persistant, Redis, Celery, Firebase de test.
+#   docker compose -p abmci-staging -f docker-compose.staging.yml --env-file .env.staging up -d --build
+# Ne partage AUCUN volume, réseau interne, base ni secret avec la production. Rien n'est déployé par ce fichier
+# tant qu'il n'est pas lancé explicitement sur le serveur de staging.
+networks:
+  proxy:
+    external: true
+  staging:
+    driver: bridge
+
+volumes:
+  staging_postgres:
+  staging_media:
+  staging_private_media:
+  staging_redis:
+
+x-app: &app
+  build: .
+  env_file: [ .env.staging ]
+  environment:
+    DJANGO_ENV: staging
+    GDAL_LIBRARY_PATH: /usr/lib/x86_64-linux-gnu/libgdal.so
+    GEOS_LIBRARY_PATH: /usr/lib/x86_64-linux-gnu/libgeos_c.so
+    DB_HOST: staging-db
+    REDIS_URL: redis://staging-redis:6379/0
+    CHANNELS_REDIS_URL: redis://staging-redis:6379/2
+    PRIVATE_MEDIA_ROOT: /app/private_media
+  volumes:
+    - staging_media:/app/media
+    - staging_private_media:/app/private_media
+    - ./creds/firebase-staging.json:/app/firebase-admin.json:ro   # projet Firebase de TEST
+  depends_on:
+    staging-db: { condition: service_healthy }
+    staging-redis: { condition: service_started }
+  networks: [ staging ]
+  restart: unless-stopped
+
+services:
+  staging-web:
+    <<: *app
+    environment:
+      DJANGO_ENV: staging
+      RUN_MIGRATIONS: "1"
+      DB_HOST: staging-db
+      REDIS_URL: redis://staging-redis:6379/0
+      CHANNELS_REDIS_URL: redis://staging-redis:6379/2
+      PRIVATE_MEDIA_ROOT: /app/private_media
+      GDAL_LIBRARY_PATH: /usr/lib/x86_64-linux-gnu/libgdal.so
+      GEOS_LIBRARY_PATH: /usr/lib/x86_64-linux-gnu/libgeos_c.so
+    networks: [ staging, proxy ]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8000/healthz/profond || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=proxy
+      - traefik.http.routers.abmci-staging.rule=Host(`${STAGING_HOST}`)
+      - traefik.http.routers.abmci-staging.entrypoints=websecure
+      - traefik.http.routers.abmci-staging.tls.certresolver=lets
+      - traefik.http.services.abmci-staging.loadbalancer.server.port=8000
+
+  staging-celery:
+    <<: *app
+    command: celery -A abmci worker -l info --concurrency 2
+
+  staging-beat:
+    <<: *app
+    command: celery -A abmci beat -l info --scheduler django_celery_beat.schedulers:DatabaseScheduler
+
+  staging-db:
+    image: postgis/postgis:16-3.4
+    environment:
+      POSTGRES_DB: ${DB_NAME}
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    volumes: [ staging_postgres:/var/lib/postgresql/data ]
+    networks: [ staging ]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  staging-redis:
+    image: redis:7
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes: [ staging_redis:/data ]
+    networks: [ staging ]
+    restart: unless-stopped

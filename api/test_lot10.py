@@ -149,3 +149,14 @@ class AnonymisationTests(TestCase):
         p = PrayerRequest.objects.get()
         self.assertNotIn("mère", p.content)
         self.assertTrue(p.prive)
+
+
+class SupervisionTests(TestCase):
+    def test_healthcheck_profond(self):
+        r = self.client.get("/healthz/profond")
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(r.json(), {"statut": "ok", "base": "ok", "cache": "ok", "stockage_prive": "ok"})
+        with mock.patch("django.core.cache.cache.get", return_value=None):
+            r = self.client.get("/healthz/profond")
+        self.assertEqual((r.status_code, r.json()["cache"]), (503, "ko"))
+        self.assertEqual(self.client.get("/healthz").status_code, 200)

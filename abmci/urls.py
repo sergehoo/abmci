@@ -42,8 +42,47 @@ def healthz(request):
     return HttpResponse("ok", content_type="text/plain")
 
 
+def healthz_profond(request):
+    """Supervision (lot 10) : base de données, cache / Redis et stockage privé. Statuts seulement (aucun détail
+    technique ni secret) ; 503 si un composant est indisponible."""
+    import uuid
+    from pathlib import Path
+
+    from django.conf import settings
+    from django.core.cache import cache
+    from django.db import connection
+    from django.http import JsonResponse
+
+    etats = {}
+    try:
+        with connection.cursor() as c:
+            c.execute("SELECT 1")
+        etats["base"] = "ok"
+    except Exception:
+        etats["base"] = "ko"
+    try:
+        cle = f"healthz:{uuid.uuid4().hex}"
+        cache.set(cle, "1", 10)
+        etats["cache"] = "ok" if cache.get(cle) == "1" else "ko"
+        cache.delete(cle)
+    except Exception:
+        etats["cache"] = "ko"
+    try:
+        dossier = Path(settings.PRIVATE_MEDIA_ROOT)
+        dossier.mkdir(parents=True, exist_ok=True)
+        temoin = dossier / f".healthz-{uuid.uuid4().hex}"
+        temoin.write_text("ok")
+        temoin.unlink()
+        etats["stockage_prive"] = "ok"
+    except Exception:
+        etats["stockage_prive"] = "ko"
+    ok = all(v == "ok" for v in etats.values())
+    return JsonResponse({"statut": "ok" if ok else "degrade", **etats}, status=200 if ok else 503)
+
+
 urlpatterns = [
                   path('healthz', healthz, name='healthz'),
+                  path('healthz/profond', healthz_profond, name='healthz-profond'),
                   path('admin/', admin.site.urls),
                   path('api/v2/', include('console.urls')),
                   path('api/v2/', include('portail.urls')),
