@@ -40,4 +40,26 @@ describe("Lot 09 — IA", () => {
     renderRoutes(routes, "/ia/copilote");
     expect(await screen.findByText("L'intelligence artificielle n'est pas configurée")).toBeInTheDocument();
   });
+
+  it("prédications : publication d'une synthèse relue", async () => {
+    let corps: string | undefined;
+    const media: Session = { ...session, permissions: { ...session.permissions, "mediatheque.view": [3], "mediatheque.update": [3], "mediatheque.manage": [3] } };
+    const detail = { media: { id: 5, titre: "Le pardon sans limite", orateur: "Pasteur Yao", slug: "pardon", publie: true }, configure: true, droits: { update: true, manage: true },
+      analyse: { id: 1, statut: "a_valider", statut_label: "À relire", erreur: "", source: "vtt", transcription: "…", nb_segments: 3, resume: "Le pasteur montre que le pardon n'a pas de limite.",
+        chapitres: [{ debut_secondes: 65, titre: "Soixante-dix fois sept fois", resume: "" }], versets: [{ reference: "Matthieu 18:21-22", texte: "Alors Pierre…" }],
+        fiche: { titre: "Pardonner encore", questions: ["Qui dois-je pardonner ?"] }, mots_cles: ["pardon"], valide_par: null, traductions: [] } };
+    mockApi((url, init) => {
+      if (url.endsWith("/console/session/")) return { body: media };
+      if (url.endsWith("/console/ia/predications/5/") && init?.method === "POST") { corps = init.body as string; return { body: detail }; }
+      if (url.endsWith("/console/ia/predications/5/")) return { body: detail };
+      if (url.includes("/console/ia/predications/")) return { body: { configure: true, langues: [{ code: "en", label: "Anglais" }], medias: [{ id: 5, titre: "Le pardon sans limite", orateur: "Pasteur Yao", date: null, publie: true, statut: "a_valider", statut_label: "À relire" }] } };
+      return { status: 404 };
+    });
+    renderRoutes(routes, "/mediatheque/predications");
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: /Le pardon sans limite/ }));
+    expect(await screen.findByText("Matthieu 18:21-22")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Publier après relecture" }));
+    await waitFor(() => expect(JSON.parse(corps!)).toEqual({ action: "publier" }));
+  });
 });

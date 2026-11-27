@@ -1,4 +1,5 @@
 import { BookOpen, Download, FileText } from "lucide-react";
+import { useState } from "react";
 import { Link, useParams } from "react-router";
 import { Etat } from "@/components/Etat";
 import { Partage } from "@/components/Partage";
@@ -9,11 +10,13 @@ import { useMediatheque, useTitre } from "@/lib/queries";
 import type { ContenuMediaDetail } from "@/lib/types";
 import { formatDate } from "@/lib/utils";
 import { CarteMedia } from "./MediathequePage";
+import { SynthesePredication } from "./Synthese";
 
 export default function ContenuPage() {
   const { slug = "" } = useParams();
   const requete = useMediatheque<ContenuMediaDetail>(["contenu", slug], `/${encodeURIComponent(slug)}/`);
   useTitre(requete.data?.titre);
+  const [debut, setDebut] = useState<number | undefined>(undefined);
   return (
     <Etat requete={requete}>
       {(m) => (
@@ -25,7 +28,7 @@ export default function ContenuPage() {
             )}{" "}
             / <span className="text-foreground">{m.titre}</span>
           </nav>
-          {m.type === "video" && m.youtube_id && <Lecteur video={{ id: m.youtube_id, titre: m.titre, publie: m.date, miniature: m.miniature ?? "", description: "" }} />}
+          {m.type === "video" && m.youtube_id && <Lecteur debut={debut} video={{ id: m.youtube_id, titre: m.titre, publie: m.date, miniature: m.miniature ?? "", description: "" }} />}
           <header className="space-y-2">
             <p className="text-sm font-semibold uppercase tracking-wide text-primary">{m.type_label}</p>
             <h1 className="text-3xl font-bold text-foreground">{m.titre}</h1>
@@ -44,6 +47,7 @@ export default function ContenuPage() {
             )}
           </div>
           {m.description && <TexteBrut texte={m.description} />}
+          <SynthesePredication slug={m.slug} onChapitre={m.type === "video" && m.youtube_id ? (t) => { setDebut(t); window.scrollTo({ top: 0, behavior: "smooth" }); } : undefined} />
           <Partage titre={m.titre} chemin={`/mediatheque/${m.slug}`} />
           {m.dans_la_serie.length > 0 && (
             <section className="space-y-3">

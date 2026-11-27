@@ -11,12 +11,13 @@ import { formatDate } from "@/lib/utils";
 const ID_VIDEO = /^[A-Za-z0-9_-]{11}$/;
 
 /** Lecteur intégré sans cookie publicitaire (youtube-nocookie), seulement pour un identifiant valide. */
-export function Lecteur({ video }: { video: Video }) {
+export function Lecteur({ video, debut }: { video: Video; debut?: number }) {
   if (!ID_VIDEO.test(video.id)) return null;
   return (
     <div className="aspect-video w-full overflow-hidden rounded-(--radius-card) bg-black">
       <iframe
-        src={`https://www.youtube-nocookie.com/embed/${video.id}?autoplay=1&rel=0`}
+        key={debut ?? 0}
+        src={`https://www.youtube-nocookie.com/embed/${video.id}?autoplay=1&rel=0${debut ? `&start=${Math.floor(debut)}` : ""}`}
         title={video.titre}
         className="size-full"
         allow="autoplay; encrypted-media; picture-in-picture; fullscreen"

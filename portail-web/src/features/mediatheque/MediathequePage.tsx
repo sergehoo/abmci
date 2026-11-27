@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { Etat } from "@/components/Etat";
 import { PageTitre } from "@/components/Section";
+import { RechercheTranscriptions } from "./Synthese";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/primitives";
 import { EmptyState } from "@/components/ui/states";
@@ -102,6 +103,7 @@ export default function MediathequePage() {
           ))}
         </nav>
       )}
+      {q && <RechercheTranscriptions q={q} />}
       <Etat requete={liste}>
         {(d) =>
           d.results.length ? (

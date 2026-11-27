@@ -31,4 +31,25 @@ describe("Lot 09 — assistant spirituel", () => {
     expect(screen.getByRole("link", { name: /Prendre rendez-vous avec un pasteur/ })).toHaveAttribute("href", "/espace/rendez-vous");
     expect(JSON.parse(envoi!)).toEqual({ question: "Dieu m'aime ?", conversation: null });
   });
+
+  it("prédication : synthèse publiée, chapitre qui relance la vidéo au bon moment, traduction", async () => {
+    const synthese = { resume: "Le pasteur montre que le pardon n'a pas de limite.", mots_cles: ["pardon"], mention: "Synthèse préparée avec l'aide de l'intelligence artificielle", sous_titres: true,
+      fiche: { titre: "Pardonner encore", questions: ["Qui dois-je pardonner ?"] }, versets: [{ reference: "Matthieu 18:21-22", texte: "Alors Pierre…" }],
+      chapitres: [{ debut_secondes: 65, horodatage: "01:05", titre: "Soixante-dix fois sept fois", resume: "" }],
+      traductions: [{ langue: "en", label: "Anglais", resume: "The pastor shows that forgiveness has no limit.", fiche: { titre: "Forgive again" }, sous_titres: true }] };
+    mockApi((url) => {
+      if (url.endsWith("/portail/session/")) return { body: { membre: null } };
+      if (url.endsWith("/ia/predications/pardon/")) return { body: synthese };
+      if (url.includes("/mediatheque/pardon/")) return { body: { slug: "pardon", type: "video", type_label: "Vidéo", titre: "Le pardon sans limite", orateur: "Pasteur Yao", date: null, serie: null,
+        references: "", miniature: null, youtube_id: "abcDEF12345", duree_secondes: null, description: "", eglise: null, fichier: null, telechargeable: false, dans_la_serie: [] } };
+      return undefined;
+    });
+    renderRoutes(routes, "/mediatheque/pardon");
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Lire à partir de 01:05" }));
+    expect(screen.getByTitle("Le pardon sans limite")).toHaveAttribute("src", "https://www.youtube-nocookie.com/embed/abcDEF12345?autoplay=1&rel=0&start=65");
+    await user.click(screen.getByRole("tab", { name: "Anglais" }));
+    expect(screen.getByText("Forgive again")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Sous-titres \(EN/ })).toHaveAttribute("href", "/api/v2/ia/predications/pardon/sous-titres/en.vtt");
+  });
 });
