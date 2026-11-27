@@ -19,6 +19,7 @@ from . import quiz as quiz_console
 from . import kids as kids_console
 from . import mentorat as mentorat_console
 from . import ia as ia_console
+from . import predications as predications_console
 
 app_name = "console"
 
@@ -213,4 +214,8 @@ urlpatterns = [
     # Lot 09 : intelligence artificielle
     path("console/ia/copilote/", ia_console.CopiloteView.as_view(), name="ia-copilote"),
     path("console/ia/consommation/", ia_console.ConsommationView.as_view(), name="ia-consommation"),
+    path("console/ia/predications/", predications_console.PredicationsView.as_view(), name="ia-predications"),
+    path("console/ia/predications/<int:pk>/", predications_console.PredicationView.as_view(), name="ia-predication"),
+    path("console/ia/predications/<int:pk>/traductions/", predications_console.TraductionsView.as_view(), name="ia-traductions"),
+    path("console/ia/traductions/<int:pk>/", predications_console.TraductionView.as_view(), name="ia-traduction"),
 ]

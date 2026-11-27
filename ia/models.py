@@ -52,3 +52,59 @@ class Utilisation(models.Model):
     tokens_cache_ecrits = models.PositiveIntegerField(default=0)
     statut = models.CharField(max_length=6, choices=Statut.choices, default=Statut.OK)
     created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+
+class AnalysePredication(models.Model):
+    """Prédication intelligente (INN-06) : transcription importée (texte, VTT ou SRT), puis résumé, chapitres,
+    versets cités et fiche de méditation produits par l'IA, publiés seulement après relecture humaine."""
+
+    class Statut(models.TextChoices):
+        TRANSCRIPTION = "transcription", "Transcription importée"
+        EN_COURS = "en_cours", "Analyse en cours"
+        A_VALIDER = "a_valider", "À relire"
+        PUBLIEE = "publiee", "Publiée"
+        ERREUR = "erreur", "Erreur"
+
+    media = models.OneToOneField("mediatheque.Media", on_delete=models.CASCADE, related_name="analyse_ia")
+    source = models.CharField(max_length=5, default="texte", help_text="texte, vtt ou srt")
+    transcription = models.TextField()
+    segments = models.JSONField(default=list, blank=True, help_text="Sous-titres d'origine : [{debut, fin, texte}]")
+    resume = models.TextField(blank=True, default="")
+    chapitres = models.JSONField(default=list, blank=True)
+    versets = models.JSONField(default=list, blank=True)
+    fiche = models.JSONField(default=dict, blank=True, help_text="Fiche de méditation")
+    mots_cles = models.JSONField(default=list, blank=True)
+    statut = models.CharField(max_length=13, choices=Statut.choices, default=Statut.TRANSCRIPTION, db_index=True)
+    erreur = models.CharField(max_length=300, blank=True, default="")
+    genere_le = models.DateTimeField(null=True, blank=True)
+    valide_par = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    valide_le = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+
+LANGUES = [("en", "Anglais"), ("dyu", "Dioula (expérimental)"), ("bci", "Baoulé (expérimental)")]
+
+
+class Traduction(models.Model):
+    """Traduction (INN-08) des sous-titres, du résumé et de la fiche ; validation humaine avant publication."""
+
+    class Statut(models.TextChoices):
+        EN_COURS = "en_cours", "Traduction en cours"
+        A_VALIDER = "a_valider", "À relire"
+        PUBLIEE = "publiee", "Publiée"
+        ERREUR = "erreur", "Erreur"
+
+    analyse = models.ForeignKey(AnalysePredication, on_delete=models.CASCADE, related_name="traductions")
+    langue = models.CharField(max_length=3, choices=LANGUES)
+    sous_titres = models.JSONField(default=list, blank=True)
+    resume = models.TextField(blank=True, default="")
+    fiche = models.JSONField(default=dict, blank=True)
+    statut = models.CharField(max_length=9, choices=Statut.choices, default=Statut.EN_COURS)
+    erreur = models.CharField(max_length=300, blank=True, default="")
+    valide_par = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    valide_le = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["analyse", "langue"], name="traduction_unique")]

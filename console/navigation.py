@@ -54,6 +54,7 @@ MODULES = [
     ("mediatheque", "Médiathèque", "library", "mediatheque.view", None, [
         ("Contenus", "spa", "/mediatheque", None),
         ("Plans de lecture", "spa", "/mediatheque/plans", None),
+        ("Prédications intelligentes", "spa", "/mediatheque/predications", None),
     ]),
     ("formation", "Formation", "graduation-cap", "formation.view", None, [
         ("Parcours et sessions", "spa", "/formations", None),

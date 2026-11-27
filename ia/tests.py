@@ -38,7 +38,19 @@ def reponse(*blocs, stop="end_turn"):
 class FauxClient:
     def __init__(self, *reponses):
         self.reponses, self.appels = list(reponses), []
-        self.beta = SimpleNamespace(messages=SimpleNamespace(create=self.create))
+        self.beta = SimpleNamespace(messages=SimpleNamespace(create=self.create, stream=self.stream))
+
+    def stream(self, **params):
+        reponse = self.create(**params)
+        self.appels[-1]["flux"] = True
+
+        class Flux:
+            def __enter__(self_):
+                return SimpleNamespace(get_final_message=lambda: reponse)
+
+            def __exit__(self_, *exc):
+                return False
+        return Flux()
 
     def create(self, **params):
         import copy
