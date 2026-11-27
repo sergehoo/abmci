@@ -29,7 +29,7 @@ manquent.
 | Paystack sandbox | ❌ **Bloquant** | Webhooks, remboursements et concurrence à rejouer sur le staging avec clés `sk_test_` (checklist dans `DEPLOIEMENT_V2.md`) |
 | Firebase de test | ❌ **Bloquant** | Projet de test et fichier `firebase-staging.json` à créer ; push app fermée / arrière-plan à valider sur appareil |
 | Recette appareil | ⚠️ Partielle | Samsung : connexion, accueil social, Découvrir, Publier, Communauté, Profil, Bible, prières, messagerie, agenda, médiathèque, clair/sombre ✅ ; publication réelle depuis l'appareil interrompue (câble USB) |
-| Build Android | ✅ | APK profil 1.12.0 installé ; AAB release signé (clé du dépôt) — voir `DEPLOIEMENT_V2.md` |
+| Build Android | ⏳ | APK profil 1.12.0 compilé et installé sur le Samsung ; AAB de publication reporté à la fin des corrections (à la demande) |
 | Build iOS | ❌ **Bloquant iOS** | Identifiant de bundle = `com.example.allianceConnect` (valeur par défaut) : fournir l'identifiant App Store réel avant toute build iOS |
 | Fiches stores | ⏳ | Captures 1.12.0, textes et déclarations de confidentialité (micro / reconnaissance vocale) à mettre à jour |
 | Production | ⏳ Validation | Toute action sur le serveur passe par `DEPLOIEMENT_V2.md` étape par étape, après accord écrit |
