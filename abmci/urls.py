@@ -58,6 +58,8 @@ urlpatterns = [
                   path('api/v2/', include('billetterie.urls')),
                   path('api/v2/', include('academy.urls')),
                   path('api/v2/', include('quiz.urls')),
+                  path('api/v2/', include('kids.urls')),
+                  path('api/v2/', include('mentorat.urls')),
                   path('certificats/<str:code>', verifier_certificat, name='certificat-verifier'),
                   path('billetterie/retour/', RetourPaiementView.as_view(), name='billetterie-retour'),
                   path('api/v2/', include('event.api_urls')),

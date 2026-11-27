@@ -37,6 +37,7 @@ MODULES = [
         ("Disponibilités", "spa", "/pastorale/disponibilites", None),
         ("Prières (modération)", "spa", "/pastorale/prieres", None),
         ("Eden — fiançailles et mariages", "spa", "/pastorale/eden", None),
+        ("Mentorat et discipulat", "spa", "/pastorale/mentorat", None),
         ("Accompagnement", "legacy", "pastorale_index", None),
         ("Rendez-vous", "legacy", "pastorale_rdv", None),
         ("Visites", "legacy", "pastorale_visites", None),
@@ -58,6 +59,7 @@ MODULES = [
         ("Parcours et sessions", "spa", "/formations", None),
         ("Alliance Academy", "spa", "/formations/academy", None),
         ("Quiz bibliques", "spa", "/formations/quiz", None),
+        ("Alliance Kids", "spa", "/formations/kids", None),
         ("Ancienne interface", "legacy", "formations_index", None),
     ]),
     ("communication", "Communication", "megaphone", "communication.view", None, [

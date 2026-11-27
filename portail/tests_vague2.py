@@ -76,7 +76,7 @@ class SessionEtCloisonnementTests(Base):
                                    "rendez_vous": False, "parcours": False, "journal": False, "salons_priere": False,
                                    "solidarite": False, "benevolat": False, "emploi": False,
                                    "business": False, "billets": False, "academy": False,
-                                   "quiz": False})
+                                   "quiz": False, "kids": False, "mentorat": False})
         sans_assemblee = self.membre("Paul", eglise=None)
         self.assertFalse(self.web(sans_assemblee).get(reverse("portail:session")).json()["membre"]["espaces"]["entraide"])
 

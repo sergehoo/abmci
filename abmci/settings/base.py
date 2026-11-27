@@ -106,6 +106,8 @@ INSTALLED_APPS = [
     'billetterie',
     'academy',
     'quiz',
+    'kids',
+    'mentorat',
 ]
 
 MIDDLEWARE = [

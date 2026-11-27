@@ -16,6 +16,8 @@ from . import billetterie as billetterie_console
 from . import emploi_business
 from . import academy as academy_console
 from . import quiz as quiz_console
+from . import kids as kids_console
+from . import mentorat as mentorat_console
 
 app_name = "console"
 
@@ -196,4 +198,15 @@ urlpatterns = [
     path("console/quiz/challenges/", quiz_console.ChallengesView.as_view(), name="quiz-challenges"),
     path("console/quiz/challenges/<int:pk>/", quiz_console.ChallengeView.as_view(), name="quiz-challenge"),
     path("console/quiz/statistiques/", quiz_console.StatistiquesView.as_view(), name="quiz-statistiques"),
+    # Lot 08, vague 2 : Alliance Kids, mentorat
+    path("console/kids/contenus/", kids_console.ContenusView.as_view(), name="kids-contenus"),
+    path("console/kids/contenus/<int:pk>/", kids_console.ContenuView.as_view(), name="kids-contenu"),
+    path("console/kids/statistiques/", kids_console.StatistiquesView.as_view(), name="kids-statistiques"),
+    path("console/mentorat/mentors/", mentorat_console.MentorsView.as_view(), name="mentorat-mentors"),
+    path("console/mentorat/mentors/<int:pk>/", mentorat_console.MentorView.as_view(), name="mentorat-mentor"),
+    path("console/mentorat/demandes/", mentorat_console.DemandesView.as_view(), name="mentorat-demandes"),
+    path("console/mentorat/demandes/<int:pk>/", mentorat_console.DemandeView.as_view(), name="mentorat-demande"),
+    path("console/mentorat/accompagnements/", mentorat_console.AccompagnementsView.as_view(), name="mentorat-accompagnements"),
+    path("console/mentorat/modeles/", mentorat_console.ModelesView.as_view(), name="mentorat-modeles"),
+    path("console/mentorat/modeles/<int:pk>/", mentorat_console.ModeleView.as_view(), name="mentorat-modele"),
 ]
