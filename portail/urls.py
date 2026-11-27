@@ -10,6 +10,8 @@ from event import api_v2 as evenements_v2
 from solidarite import api as solidarite_api
 from benevolat import api as benevolat_api
 
+from api.views import RecuDonView
+
 from . import dons, espace, prieres, public, solidarite
 from .membre import TicketMessagerieView, pour_le_web as web
 
@@ -51,6 +53,7 @@ urlpatterns = [
     path("portail/prieres/<int:pk>/exaucee/", prieres.ExauceeView.as_view(), name="priere-exaucee"),
     path("portail/dons/", dons.DonsView.as_view(), name="dons"),
     path("portail/dons/<str:reference>/verifier/", dons.VerifierDonView.as_view(), name="don-verifier"),
+    path("portail/dons/<str:reference>/recu/", web(RecuDonView).as_view(), name="don-recu"),
     path("portail/entraide/", solidarite.EntraideView.as_view(), name="entraide"),
     # Réseau social et messagerie : vues de l'API mobile en version « session » (mêmes règles, mêmes flags)
     path("portail/communaute/fil/", web(social.FilView).as_view(), name="fil"),

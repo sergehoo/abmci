@@ -43,7 +43,9 @@ def devises():
 def presenter(d):
     return {"reference": d.reference, "categorie": d.category.name, "montant": d.amount, "devise": d.currency,
             "statut": d.status, "statut_label": STATUTS.get(d.status, d.status), "anonyme": d.anonymous,
-            "created_at": d.created_at, "paye_le": d.paid_at}
+            "created_at": d.created_at, "paye_le": d.paid_at,
+            # Reçu PDF : don confirmé et rattaché au compte (jamais pour un don anonyme)
+            "recu": f"/api/v2/portail/dons/{d.reference}/recu/" if d.status == "success" and d.user_id else None}
 
 
 class DonSerializer(serializers.Serializer):
@@ -142,6 +144,9 @@ class VerifierDonView(EspaceView):
                 if (r.status_code == 200 and donnees.get("status") == "success"
                         and str(donnees.get("amount")) == str(to_base_units(don.amount))):
                     don.mark_success()
+                    if don.user_id:  # confirmé avant le webhook : le donateur est prévenu une seule fois
+                        from api.views import notifier_don_confirme
+                        notifier_don_confirme(don)
                 elif donnees.get("status") in ("failed", "abandoned"):
                     don.mark_failed(donnees["status"])
             except Exception:

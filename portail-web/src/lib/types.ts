@@ -270,6 +270,8 @@ export type Don = {
   anonyme: boolean;
   created_at: string;
   paye_le: string | null;
+  /** Reçu PDF (don confirmé rattaché au compte) */
+  recu?: string | null;
 };
 export type DonsData = {
   categories: { id: number; nom: string; minimum: number; maximum: number }[];

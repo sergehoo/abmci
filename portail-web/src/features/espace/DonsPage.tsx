@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, Clock, HandHeart, Lock, XCircle } from "lucide-react";
+import { CheckCircle2, Clock, FileDown, HandHeart, Lock, XCircle } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router";
 import { Etat } from "@/components/Etat";
@@ -170,6 +170,16 @@ export default function DonsPage() {
                         <Badge className={cn(don.statut === "success" ? "bg-success/15 text-success" : don.statut === "pending" ? "" : "bg-surface-muted text-muted")}>
                           {don.statut_label}
                         </Badge>
+                        {don.recu && (
+                          <a
+                            href={don.recu}
+                            download
+                            aria-label={`Reçu du don ${don.reference}`}
+                            className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+                          >
+                            <FileDown className="size-3.5" aria-hidden /> Reçu
+                          </a>
+                        )}
                       </li>
                     ))}
                   </ul>

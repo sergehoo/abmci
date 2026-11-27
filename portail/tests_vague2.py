@@ -180,10 +180,22 @@ class DonsTests(Base):
         ref = r.json()["reference"]
         verif = mock.Mock(status_code=200)
         verif.json.return_value = {"status": True, "data": {"status": "success", "amount": 500000}}
-        with mock.patch("portail.dons.ps_verify", return_value=verif):
+        with mock.patch("portail.dons.ps_verify", return_value=verif), \
+                mock.patch("abmci.services.notifications.push_inapp_notification", return_value=(1, 0)) as push, \
+                self.captureOnCommitCallbacks(execute=True):
             d = self.web(u).get(reverse("portail:don-verifier", args=[ref])).json()
+            self.web(u).get(reverse("portail:don-verifier", args=[ref]))  # déjà confirmé : pas de seconde notification
         self.assertEqual(d["statut"], "success")
-        self.assertEqual(self.web(u).get(reverse("portail:dons")).json()["dons"][0]["reference"], ref)
+        self.assertEqual(push.call_count, 1)
+        self.assertEqual(push.call_args.args[0], [u.pk])
+        don = self.web(u).get(reverse("portail:dons")).json()["dons"][0]
+        self.assertEqual((don["reference"], don["recu"]), (ref, f"/api/v2/portail/dons/{ref}/recu/"))
+        # Reçu PDF par session (même vue que l'application), réservé au donateur
+        pdf = self.web(u).get(don["recu"])
+        self.assertEqual((pdf.status_code, pdf["Content-Type"], pdf.content[:5]), (200, "application/pdf", b"%PDF-"))
+        self.assertIn("no-store", pdf["Cache-Control"])
+        self.assertEqual(self.web(self.membre("Paul")).get(don["recu"]).status_code, 404)
+        self.assertEqual(APIClient().get(don["recu"]).status_code, 403)
         # Personne d'autre ne peut consulter ce don
         self.assertEqual(self.web(self.membre("Jean")).get(reverse("portail:don-verifier", args=[ref])).status_code, 404)
 

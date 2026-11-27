@@ -33,7 +33,7 @@ function KpiCard({ kpi }: { kpi: Kpi }) {
           <span className={cn("inline-flex items-center gap-0.5 font-medium", d > 0 ? "text-success" : "text-danger")}>
             {d > 0 ? <ArrowUpRight className="size-3.5" aria-hidden /> : <ArrowDownRight className="size-3.5" aria-hidden />}
             {d > 0 ? "+" : ""}
-            {d} %<span className="sr-only"> par rapport à la période précédente</span>
+            {d} %{" "}<span className="sr-only">par rapport à la période précédente</span>
           </span>
         )}
         {d === 0 && <span className="font-medium text-muted">Stable</span>}

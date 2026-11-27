@@ -82,6 +82,22 @@ describe("Espace membre — vague 2", () => {
     await waitFor(() => expect(appels.some((a) => a.url.endsWith("/portail/prieres/12/amen/"))).toBe(true));
   });
 
+  it("dons : reçu PDF proposé pour un don confirmé seulement", async () => {
+    const don = { categorie: "Offrande", montant: 5000, devise: "XOF", anonyme: false, created_at: "2026-11-27T10:00:00Z", paye_le: null };
+    const data = {
+      categories: [], devises: ["XOF"], disponible: false,
+      dons: [
+        { ...don, reference: "DON-OK", statut: "success", statut_label: "Reçu — merci !", recu: "/api/v2/portail/dons/DON-OK/recu/" },
+        { ...don, reference: "DON-ATT", statut: "pending", statut_label: "En attente de paiement", recu: null },
+      ],
+    };
+    espace(membre(), { "/portail/dons/": data });
+    renderRoutes(routes, "/espace/dons");
+    const lien = await screen.findByRole("link", { name: /reçu du don DON-OK/i });
+    expect(lien).toHaveAttribute("href", "/api/v2/portail/dons/DON-OK/recu/");
+    expect(screen.queryByRole("link", { name: /reçu du don DON-ATT/i })).not.toBeInTheDocument();
+  });
+
   it("dons : redirige uniquement vers Paystack, puis vérifie au retour", async () => {
     const data = { categories: [{ id: 1, nom: "Offrande", minimum: 500, maximum: 1000000 }], devises: ["XOF"], dons: [], disponible: true };
     espace(membre(), { "/portail/dons/": data, "POST /portail/dons/": { reference: "DON-1", authorization_url: "https://checkout.paystack.com/abc" } });
