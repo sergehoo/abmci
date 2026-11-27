@@ -575,8 +575,11 @@ Décision : **NO-GO production, GO staging** — détail et conditions dans `doc
   publication, témoignage, story, prière, offre d'emploi, entreprise, demande d'aide ; écrans refaits : connexion,
   inscription (2 étapes), profil (en-tête, carte, espaces, apparence), Bible (chapitre complet — un seul verset
   s'affichait —, verset défilé), prières (cartes, option privée), messagerie, agenda, médiathèque, assistant (bulles,
-  citations tapables, audio, dictée, historique), emploi/business, dons, notifications. Captures avant/après et
-  recette sur Samsung (backend local, flags activés).
+  citations tapables, audio, dictée, historique), emploi/business, dons, notifications. Écrans hérités repris :
+  onboarding (17 → 6 écrans, identité ABMCI + présentation 2.0), signalements (onglets en pastilles, bouton
+  « Signaler »), formations, campagnes, solidarité, bénévolat, assemblées (carte, liste, détail), annonces, paramètres,
+  sécurité ; couleurs figées et police Poppins remplacées par le thème (mode sombre cohérent). Captures avant/après et
+  recette sur Samsung (backend local, flags activés) : publication réelle depuis « Publier » vérifiée de bout en bout.
 - **Tests** : backend 230/231 (1 test WebSocket instable sous charge, vert isolé), console 34, Flutter 60/60.
 
 ## 6. Déploiement de la console (quand validé)
