@@ -134,7 +134,7 @@ def repondre(request, historique, question):
     outils = Outils(request)
     reponse = None
     for _ in range(MAX_TOURS_OUTILS + 1):
-        reponse = ia.appeler("copilote", request.user, system=systeme, messages=messages, tools=OUTILS, effort="medium",
+        reponse = ia.appeler("copilote", request.user, system=systeme, messages=messages, tools=OUTILS, effort_defaut="medium",
                              max_tokens=8000)
         if reponse.stop_reason != "tool_use":
             break

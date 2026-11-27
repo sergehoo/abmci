@@ -60,13 +60,14 @@ class AnalysePredication(models.Model):
 
     class Statut(models.TextChoices):
         TRANSCRIPTION = "transcription", "Transcription importée"
+        TRANSCRIRE = "transcrire", "Transcription automatique en cours"
         EN_COURS = "en_cours", "Analyse en cours"
         A_VALIDER = "a_valider", "À relire"
         PUBLIEE = "publiee", "Publiée"
         ERREUR = "erreur", "Erreur"
 
     media = models.OneToOneField("mediatheque.Media", on_delete=models.CASCADE, related_name="analyse_ia")
-    source = models.CharField(max_length=5, default="texte", help_text="texte, vtt ou srt")
+    source = models.CharField(max_length=5, default="texte", help_text="texte, vtt, srt ou audio (transcription automatique)")
     transcription = models.TextField()
     segments = models.JSONField(default=list, blank=True, help_text="Sous-titres d'origine : [{debut, fin, texte}]")
     resume = models.TextField(blank=True, default="")
@@ -108,3 +109,18 @@ class Traduction(models.Model):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["analyse", "langue"], name="traduction_unique")]
+
+
+class ConfigurationIA(models.Model):
+    """Paramètres d'exploitation de l'IA (une seule ligne, pk=1), modifiables dans la console (`ia.manage`).
+    Les valeurs vides reprennent celles de l'environnement (IA_MODELE, IA_QUOTAS, IA_BUDGET_MENSUEL_USD, IA_URGENCES).
+    `fonctions` : {code: {"active": bool, "modele": str, "effort": str, "quota": int}} pour assistant, copilote,
+    predication, traduction et transcription. Aucun secret n'est stocké ici."""
+    budget_mensuel_usd = models.DecimalField("plafond mensuel (USD)", max_digits=9, decimal_places=2, null=True, blank=True)
+    numeros_urgence = models.CharField(max_length=300, blank=True, default="")
+    fonctions = models.JSONField(default=dict, blank=True)
+    modifie_par = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "configuration de l'IA"

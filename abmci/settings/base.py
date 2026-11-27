@@ -380,18 +380,35 @@ CELERY_BEAT_SCHEDULE = {
     },
 }
 
-# Intelligence artificielle (lot 09) : API Anthropic. Sans clé, les fonctions IA sont simplement indisponibles.
+# Intelligence artificielle (lots 09-10). Sans identifiants, les fonctions IA sont simplement indisponibles.
+# Fournisseur : anthropic (API Claude, clé ANTHROPIC_API_KEY), aws (Claude Platform on AWS), bedrock (Amazon Bedrock),
+# google_cloud, vertex ou foundry : leurs identifiants sont lus par le SDK dans l'environnement (AWS_REGION, etc.).
+IA_FOURNISSEUR = os.getenv("IA_FOURNISSEUR", "anthropic")
 ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY", "")
+# Modèle par défaut (surchargé par fonction dans la console). Bedrock : identifiant préfixé « anthropic. ».
 IA_MODELE = os.getenv("IA_MODELE", "claude-opus-5-5")
-IA_QUOTAS = {  # appels par personne et par jour
+IA_QUOTAS = {  # appels par personne et par jour (surchargés dans la console)
     "assistant": int(os.getenv("IA_QUOTA_ASSISTANT", "30")),
     "copilote": int(os.getenv("IA_QUOTA_COPILOTE", "60")),
 }
+# Plafond global de dépense estimée par mois civil (USD) : au-delà, plus aucun appel n'est envoyé.
+IA_BUDGET_MENSUEL_USD = float(os.getenv("IA_BUDGET_MENSUEL_USD", "50"))
 IA_CONSERVATION_JOURS = int(os.getenv("IA_CONSERVATION_JOURS", "90"))  # conversations de l'assistant
-# Tarifs indicatifs (USD par million de jetons) pour l'estimation des coûts en console
-IA_TARIFS = {"claude-opus-5-5": {"entree": 4.0, "sortie": 20.0, "cache_lu": 0.20, "cache_ecrit": 5.0}}
-# Numéros d'urgence affichés par l'assistant (à confirmer par l'administration)
+# Tarifs (USD par million de jetons) pour l'estimation des coûts et le plafond ; un modèle absent est compté au
+# tarif connu le plus élevé. Surcharge possible : IA_TARIFS_JSON='{"modele": {"entree": …, "sortie": …}}'.
+IA_TARIFS = {
+    "claude-opus-5-5": {"entree": 4.0, "sortie": 20.0, "cache_lu": 0.20, "cache_ecrit": 5.0},
+    "claude-sonnet-5-5": {"entree": 2.0, "sortie": 10.0, "cache_lu": 0.10, "cache_ecrit": 2.5},
+    **json.loads(os.getenv("IA_TARIFS_JSON", "{}")),
+}
+# Numéros d'urgence (Côte d'Ivoire) rappelés par l'assistant en cas de détresse (modifiables dans la console)
 IA_URGENCES = os.getenv("IA_URGENCES", "SAMU : 185 · Sapeurs-pompiers : 180 · Police secours : 170")
+# Transcription automatique audio (prédications) : « aucun » ou « whisper_http » (service compatible
+# /v1/audio/transcriptions, auto-hébergé de préférence) ; clé facultative.
+IA_TRANSCRIPTION_FOURNISSEUR = os.getenv("IA_TRANSCRIPTION_FOURNISSEUR", "aucun")
+IA_TRANSCRIPTION_URL = os.getenv("IA_TRANSCRIPTION_URL", "")
+IA_TRANSCRIPTION_CLE = os.getenv("IA_TRANSCRIPTION_CLE", "")
+IA_TRANSCRIPTION_MODELE = os.getenv("IA_TRANSCRIPTION_MODELE", "whisper-1")
 
 PAYSTACK_SECRET_KEY = os.getenv('PAYSTACK_SECRET_KEY')
 # settings.py

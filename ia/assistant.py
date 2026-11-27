@@ -6,13 +6,13 @@ substitut au pasteur ; versets cités uniquement à partir des textes renvoyés 
 détresse, numéros d'urgence et invitation à un rendez-vous pastoral. Le nom du membre n'est pas transmis."""
 import re
 
-from django.conf import settings
 from django.db.models import Q
 
 from fidele.models import BibleVerse
 from mediatheque.api import publies
 from quiz.livres import LIVRES
 
+from . import citations as verification
 from . import client as ia
 
 MAX_TOURS_OUTILS = 4
@@ -137,11 +137,12 @@ def repondre(user, historique, question):
     urgence = bool(ALERTES.search(question))
     messages = [{"role": r, "content": t} for r, t in historique[-HISTORIQUE:]]
     messages.append({"role": "user", "content": question})
-    systeme = [{"type": "text", "text": SYSTEME.format(urgences=settings.IA_URGENCES)}]
+    numeros = ia.urgences()
+    systeme = [{"type": "text", "text": SYSTEME.format(urgences=numeros)}]
     session = Session()
     reponse = None
     for _ in range(MAX_TOURS_OUTILS + 1):
-        reponse = ia.appeler("assistant", user, system=systeme, messages=messages, tools=OUTILS, effort="medium",
+        reponse = ia.appeler("assistant", user, system=systeme, messages=messages, tools=OUTILS, effort_defaut="medium",
                              max_tokens=8000)
         if reponse.stop_reason != "tool_use":
             break
@@ -155,8 +156,9 @@ def repondre(user, historique, question):
         session.orientation = True
     else:
         texte = ia.texte(reponse) or "Je n'ai pas pu formuler de réponse. Pouvez-vous reformuler votre question ?"
+        texte += verification.avertissement(verification.verifier(texte)[1])
     if urgence:
         session.orientation = True
-        if settings.IA_URGENCES not in texte:
-            texte += f"\n\nEn cas de danger immédiat : {settings.IA_URGENCES}."
+        if numeros not in texte:
+            texte += f"\n\nEn cas de danger immédiat : {numeros}."
     return texte, citations(texte, session), session.orientation, urgence

@@ -1,7 +1,7 @@
 """Prédications intelligentes (INN-06) et traduction (INN-08) : appels en sorties structurées (schéma JSON).
 
-L'IA travaille à partir de la transcription importée par l'équipe (aucune transcription automatique de l'audio
-n'est réalisée ici) ; les versets cités sont complétés avec le texte de la Bible en base. Tout passe en relecture
+L'IA travaille à partir de la transcription importée par l'équipe ou produite automatiquement depuis l'audio
+(ia/transcription.py) puis relue ; les versets cités sont complétés avec le texte de la Bible en base. Tout passe en relecture
 humaine avant publication."""
 import json
 
@@ -80,7 +80,7 @@ def analyser(analyse_id, user=None):
     m = a.media
     entete = f"Titre : {m.titre}\nPrédicateur : {m.orateur or 'non précisé'}\nRéférences annoncées : {m.references or '—'}"
     try:
-        r = ia.appeler("predication", user, system=[{"type": "text", "text": SYSTEME_ANALYSE}], effort="high",
+        r = ia.appeler("predication", user, system=[{"type": "text", "text": SYSTEME_ANALYSE}], effort_defaut="high",
                        max_tokens=16000, flux=True, format_json=SCHEMA_ANALYSE,
                        messages=[{"role": "user", "content": f"{entete}\n\nTranscription :\n{transcription_horodatee(a)}"}])
         if r.stop_reason == "refusal":
@@ -101,22 +101,31 @@ def analyser(analyse_id, user=None):
     return True
 
 
+def refus(r):
+    if r.stop_reason == "refusal":
+        raise ia.IAIndisponible("Le modèle a refusé de traduire ce contenu.")
+    if r.stop_reason == "max_tokens":
+        raise ia.IAIndisponible("Réponse incomplète : contenu trop long.")
+
+
 def traduire(traduction_id, user=None):
     t = Traduction.objects.select_related("analyse").get(pk=traduction_id)
     a = t.analyse
     systeme = [{"type": "text", "text": SYSTEME_TRADUCTION.format(langue=NOMS_LANGUES[t.langue])}]
     try:
         schema = _objet({"resume": {"type": "string"}, "fiche": FICHE})
-        r = ia.appeler("traduction", user, system=systeme, effort="medium", max_tokens=8000, format_json=schema,
+        r = ia.appeler("traduction", user, system=systeme, effort_defaut="medium", max_tokens=8000, format_json=schema,
                        messages=[{"role": "user", "content": json.dumps({"resume": a.resume, "fiche": a.fiche}, ensure_ascii=False)}])
+        refus(r)
         textes = json.loads(ia.texte(r))
         traduits = []
         for i in range(0, len(a.segments), LOT_SOUS_TITRES):
             lot = a.segments[i:i + LOT_SOUS_TITRES]
             schema = _objet({"lignes": {"type": "array", "items": {"type": "string"}}})
-            r = ia.appeler("traduction", user, system=systeme, effort="medium", max_tokens=32000, flux=True, format_json=schema,
+            r = ia.appeler("traduction", user, system=systeme, effort_defaut="medium", max_tokens=32000, flux=True, format_json=schema,
                            messages=[{"role": "user", "content": "Traduis chaque ligne de sous-titre (même nombre de lignes, "
                                       "même ordre, une traduction par ligne) :\n" + json.dumps([s["texte"] for s in lot], ensure_ascii=False)}])
+            refus(r)
             lignes = json.loads(ia.texte(r))["lignes"]
             if len(lignes) != len(lot):
                 raise ia.IAIndisponible("Alignement des sous-titres incorrect : relancez la traduction.")

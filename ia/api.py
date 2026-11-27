@@ -37,8 +37,7 @@ def conversation_data(c, messages=False):
 
 class ConversationsView(Base):
     def get(self, request):
-        return Response({"configure": ia.configuree(), "quota_restant": ia.quota_restant(request.user, "assistant"),
-                         "mention": MENTION,
+        return Response({**ia.etat("assistant", request.user), "mention": MENTION,
                          "conversations": [conversation_data(c) for c in Conversation.objects.filter(user=request.user)[:50]]})
 
 

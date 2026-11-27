@@ -12,6 +12,7 @@ from rest_framework.response import Response
 
 from abmci.services.acces import nom
 from ia import client as ia
+from ia import transcription
 from ia.models import LANGUES, AnalysePredication, Traduction
 from ia.sous_titres import ecrire_srt, ecrire_vtt, lire
 from mediatheque.models import Media
@@ -36,9 +37,11 @@ class Base(ConsoleAPIView):
         if not (g.has(f"mediatheque.{action}", eglise_id) if eglise_id else g.is_national(f"mediatheque.{action}")):
             raise PermissionDenied("Action non autorisée pour ce contenu (portée nationale pour un contenu commun).")
 
-    def exiger_ia(self):
-        if not ia.configuree():
-            raise PermissionDenied("Le service d'intelligence artificielle n'est pas configuré.")
+    def exiger_ia(self, fonction):
+        try:
+            ia.verifier_disponibilite(fonction)
+        except ia.IAIndisponible as e:
+            raise PermissionDenied(e.message)
 
 
 def _traduction(t, complet=False):
@@ -87,8 +90,10 @@ class PredicationView(Base):
 
     def get(self, request, pk):
         m, a = self.objet(pk)
-        return Response({"media": {"id": m.pk, "titre": m.titre, "orateur": m.orateur, "slug": m.slug, "publie": m.publie},
+        return Response({"media": {"id": m.pk, "titre": m.titre, "orateur": m.orateur, "slug": m.slug, "publie": m.publie,
+                                   "audio": transcription.transcriptible(m)},
                          "analyse": _analyse(a), "configure": ia.configuree(),
+                         "transcription_auto": transcription.disponible() and transcription.transcriptible(m),
                          "droits": {"update": self.peut("update", m), "manage": self.peut("manage", m)}})
 
     def peut(self, action, m):
@@ -121,13 +126,26 @@ class PredicationView(Base):
                 a.traductions.all().delete()  # traductions périmées
             tracer(request, "import_transcription", m)
             return Response(self.get(request, pk).data, status=status.HTTP_201_CREATED)
-        if a is None:
+        if action == "transcrire":
+            self.exiger("update", m.eglise_id)
+            if not (transcription.disponible() and transcription.transcriptible(m)):
+                return Response({"detail": "Transcription automatique indisponible pour ce contenu."}, status=400)
+            if a is not None and a.statut in (AnalysePredication.Statut.TRANSCRIRE, AnalysePredication.Statut.EN_COURS):
+                return Response({"detail": "Traitement déjà en cours."}, status=409)
+            AnalysePredication.objects.update_or_create(media=m, defaults={"statut": AnalysePredication.Statut.TRANSCRIRE,
+                                                                           "erreur": ""} if a else {
+                "statut": AnalysePredication.Statut.TRANSCRIRE, "transcription": ""})
+            from ia.tasks import transcrire_predication
+            transaction.on_commit(lambda: transcrire_predication.delay(m.pk, request.user.pk))
+            tracer(request, "transcription_auto", m)
+            return Response(self.get(request, pk).data, status=status.HTTP_202_ACCEPTED)
+        if a is None or not a.transcription:
             return Response({"detail": "Importez d'abord la transcription."}, status=400)
         if action == "analyser":
             self.exiger("update", m.eglise_id)
-            self.exiger_ia()
-            if a.statut == AnalysePredication.Statut.EN_COURS:
-                return Response({"detail": "Analyse déjà en cours."}, status=409)
+            self.exiger_ia("predication")
+            if a.statut in (AnalysePredication.Statut.EN_COURS, AnalysePredication.Statut.TRANSCRIRE):
+                return Response({"detail": "Traitement déjà en cours."}, status=409)
             AnalysePredication.objects.filter(pk=a.pk).update(statut=AnalysePredication.Statut.EN_COURS, erreur="")
             from ia.tasks import analyser_predication
             transaction.on_commit(lambda: analyser_predication.delay(a.pk, request.user.pk))
@@ -141,7 +159,7 @@ class PredicationView(Base):
                 valide_par=request.user if action == "publier" else None, valide_le=timezone.now() if action == "publier" else None)
             tracer(request, f"{action}_predication", m)
         else:
-            return Response({"action": ["importer, analyser, publier ou depublier."]}, status=400)
+            return Response({"action": ["importer, transcrire, analyser, publier ou depublier."]}, status=400)
         return Response(self.get(request, pk).data)
 
     def patch(self, request, pk):
@@ -165,7 +183,7 @@ class TraductionsView(PredicationView):
     def post(self, request, pk):
         m, a = self.objet(pk)
         self.exiger("update", m.eglise_id)
-        self.exiger_ia()
+        self.exiger_ia("traduction")
         langue = request.data.get("langue")
         if langue not in dict(LANGUES):
             return Response({"langue": ["Langue non prise en charge."]}, status=400)

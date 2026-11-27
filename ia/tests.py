@@ -16,6 +16,7 @@ from emploi.tests import BaseModules
 from fidele.models import BibleVerse, BibleVersion
 from rbac.models import AccessRole
 
+from . import client as ia_client
 from .models import Conversation, Message, Utilisation
 
 CLE = "sk-ant-test-factice"
@@ -38,7 +39,7 @@ def reponse(*blocs, stop="end_turn"):
 class FauxClient:
     def __init__(self, *reponses):
         self.reponses, self.appels = list(reponses), []
-        self.beta = SimpleNamespace(messages=SimpleNamespace(create=self.create, stream=self.stream))
+        self.messages = SimpleNamespace(create=self.create, stream=self.stream)
 
     def stream(self, **params):
         reponse = self.create(**params)
@@ -90,8 +91,8 @@ class AssistantTests(BaseModules):
         self.assertTrue(m["citations"][0]["texte"].startswith("Car Dieu a tant aimé le monde"))
         self.assertIn("ne remplace pas", r.json()["mention"])
         premier, second = faux.appels
-        self.assertEqual((premier["model"], premier["fallbacks"], premier["betas"]),
-                         ("claude-opus-5-5", "default", ["server-side-fallback-2026-07-01"]))
+        self.assertEqual(premier["model"], "claude-opus-5-5")
+        self.assertFalse({"fallbacks", "betas"} & set(premier))  # aucun repli vers un autre modèle
         self.assertNotIn("thinking", premier)  # raisonnement adaptatif par défaut sur ce modèle
         self.assertEqual(premier["output_config"], {"effort": "medium"})
         self.assertTrue(all(o["strict"] for o in premier["tools"]))
@@ -190,3 +191,73 @@ class CopiloteTests(BaseModules):
         c = self.session(admin).get(reverse("console:ia-consommation")).json()
         self.assertEqual((c["appels"], c["par_fonction"][0]["fonction"]), (2, "copilote"))
         self.assertGreater(c["cout_estime_usd"], 0)
+
+
+@override_settings(ANTHROPIC_API_KEY=CLE, IA_QUOTAS={"assistant": 30, "copilote": 60}, IA_BUDGET_MENSUEL_USD=50)
+class ConfigurationIATests(BaseModules):
+    """Lot 10 : activation, modèle, effort et quota par fonction, plafond mensuel, numéros d'urgence, citations."""
+    flags = ("ia", "portail")
+
+    def setUp(self):
+        super().setUp()
+        lsg = BibleVersion.objects.create(code="LSG", name="Louis Segond 1910")
+        BibleVerse.objects.create(version=lsg, book="Jean", chapter=3, verse=16, text="Car Dieu a tant aimé le monde…")
+        BibleVerse.objects.create(version=lsg, book="Ésaïe", chapter=53, verse=5, text="Mais il était blessé pour nos péchés…")
+        self.u = self.membre()
+        gestion = AccessRole.objects.create(code="ia-nat", name="IA nationale", portee="national", permissions=["ia.view", "ia.manage"])
+        self.admin = self.membre(role=gestion, national=True)
+
+    def regler(self, donnees, user=None):
+        return self.session(user or self.admin).patch(reverse("console:ia-configuration"), donnees, format="json")
+
+    def poser(self, faux, question="Bonjour"):
+        with mock.patch("ia.client.client", return_value=faux):
+            return self.jwt(self.u).post(reverse("ia:question"), {"question": question}, format="json")
+
+    def test_reglages_par_fonction(self):
+        self.assertEqual(self.regler({"fonctions": {"assistant": {"active": True}}}, user=self.membre(role="admin_local")).status_code, 403)
+        self.assertEqual(self.regler({"fonctions": {"inconnue": {"active": True}}}).status_code, 400)
+        self.assertEqual(self.regler({"fonctions": {"assistant": {"active": True, "effort": "extreme"}}}).status_code, 400)
+        r = self.regler({"fonctions": {"assistant": {"active": True, "modele": "claude-sonnet-5-5", "effort": "low", "quota": 2}}})
+        self.assertEqual(r.status_code, 200, r.content)
+        ligne = next(f for f in r.json()["fonctions"] if f["code"] == "assistant")
+        self.assertEqual((ligne["modele_effectif"], ligne["effort"], ligne["quota"]), ("claude-sonnet-5-5", "low", 2))
+        faux = FauxClient(reponse(texte("Amen.")))
+        self.assertEqual(self.poser(faux).status_code, 201)
+        self.assertEqual((faux.appels[0]["model"], faux.appels[0]["output_config"]), ("claude-sonnet-5-5", {"effort": "low"}))
+        self.assertEqual(self.jwt(self.u).get(reverse("ia:conversations")).json()["quota_restant"], 1)
+        # Désactivation : aucune requête envoyée
+        self.regler({"fonctions": {"assistant": {"active": False}}})
+        r = self.poser(FauxClient())
+        self.assertEqual(r.status_code, 503)
+        self.assertIn("désactivée", r.json()["detail"])
+        self.assertFalse(self.jwt(self.u).get(reverse("ia:conversations")).json()["active"])
+
+    def test_plafond_mensuel(self):
+        Utilisation.objects.create(fonction="copilote", modele="claude-opus-5-5", tokens_sortie=3_000_000)  # 60 USD
+        r = self.poser(FauxClient())
+        self.assertEqual(r.status_code, 503)
+        self.assertIn("budget mensuel", r.json()["detail"])
+        self.assertTrue(self.session(self.admin).get(reverse("console:ia-configuration")).json()["budget"]["atteint"])
+        self.regler({"budget_mensuel_usd": "100.00"})
+        self.assertEqual(self.poser(FauxClient(reponse(texte("Amen.")))).status_code, 201)
+        # Un modèle sans tarif connu est compté au tarif le plus élevé
+        self.assertEqual(ia_client.tarif("modele-inconnu")["sortie"], 20.0)
+        self.assertEqual(ia_client.tarif("anthropic.claude-sonnet-5-5")["sortie"], 10.0)
+
+    def test_urgences_configurables_et_citations_verifiees(self):
+        self.assertEqual(self.regler({"numeros_urgence": "aucun"}).status_code, 400)
+        self.regler({"numeros_urgence": "SAMU : 185 · Pompiers : 180 · Police : 170 · Écoute : 143"})
+        m = self.poser(FauxClient(reponse(texte("Vous comptez pour Dieu."))), "Je veux me tuer").json()["message"]
+        self.assertIn("Écoute : 143", m["texte"])
+        faux = FauxClient(reponse(texte("Voyez Jean 3:16, Esaïe 53:5 et Romains 99:1.")))
+        m = self.poser(faux, "Que dit la Bible du salut ?").json()["message"]
+        self.assertIn("À vérifier : Romains 99:1 n'a pas été trouvé", m["texte"])
+        self.assertNotIn("Jean 3:16 n'a", m["texte"])
+
+    def test_fournisseurs(self):
+        with override_settings(IA_FOURNISSEUR="bedrock", ANTHROPIC_API_KEY=""):
+            self.assertTrue(ia_client.configuree())
+        with override_settings(IA_FOURNISSEUR="inconnu"):
+            self.assertFalse(ia_client.configuree())
+        self.assertEqual(self.session(self.admin).get(reverse("console:ia-configuration")).json()["fournisseur"], "anthropic")
