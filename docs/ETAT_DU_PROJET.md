@@ -504,6 +504,48 @@ quiz du jour, code parent → profil → mode enfant plein écran, modèles de p
 (aucun contenu fictif livré) ; un rôle « pastorale nationale » pour gérer les modèles nationaux ; avis juridique
 sur les comptes enfants.
 
+## 5 sexies. Lot 09 (non déployé) : IA spirituelle, prédications, traduction, copilote
+
+Socle (app `ia`) : SDK officiel Anthropic (`anthropic>=1.17`, Python 3.11 en production), modèle
+`claude-opus-5-5` (raisonnement adaptatif, effort réglé par fonction), **repli serveur** en cas de refus du modèle
+(`fallbacks: "default"`), mise en cache du préfixe stable (consignes + outils), erreurs typées traduites en messages
+clairs, **quotas quotidiens** par personne (assistant 30, copilote 60), **journal de consommation sans contenu**
+(jetons, cache, coût estimé). Clé `ANTHROPIC_API_KEY` lue dans l'environnement, jamais journalisée ; sans clé, les
+fonctions IA affichent « non configuré ». Boucle d'outils hébergée dans Django (API Messages) : les outils lisent
+directement la base avec les droits de la personne ; aucun appel réel n'est fait par les tests (client simulé).
+
+**INN-05 Assistant spirituel** (flag `ia`) : outils sur la Bible en base (recherche, passage exact Louis Segond),
+enseignements publiés de la médiathèque et orientation vers un pasteur ; citations exactes affichées avec leur
+texte, mention « généré par IA », jamais présenté comme une révélation ni comme un substitut au pasteur ; détresse
+détectée (et consigne au modèle) → numéros d'urgence (`IA_URGENCES`, à confirmer) et rendez-vous pastoral proposé ;
+historique **strictement privé**, supprimable, purgé après 90 jours d'inactivité ; le nom du membre n'est jamais
+transmis. Portail (dictée vocale du navigateur si disponible) et application (lecture à voix haute, dictée par le
+clavier).
+
+**INN-30 Copilote administratif** (console, `ia.view`) : outils en lecture seule exécutés avec les droits RBAC
+(tableau de bord, rapport par assemblée, événements à venir, éléments à traiter), **agrégats seulement**, aucune
+modification ni envoi ; brouillons de communication ; page Consommation (`ia.manage`).
+
+**INN-06 Prédications intelligentes** : import de la transcription (WebVTT / SRT horodatés — par exemple exportés de
+YouTube Studio — ou texte ; aucune transcription automatique de l'audio), analyse en sortie structurée : résumé,
+chapitres horodatés, versets cités complétés avec le texte LSG en base, fiche de méditation, thèmes ; **relecture
+humaine** (`mediatheque.update`) puis publication (`mediatheque.manage`) ; portail : synthèse sous la prédication
+(chapitres qui relancent la vidéo au bon moment), recherche plein texte française dans les transcriptions,
+sous-titres .vtt ; application : synthèse sous la prédication.
+
+**INN-08 Traduction** : anglais, dioula et baoulé (ces deux derniers expérimentaux) du résumé, de la fiche et des
+sous-titres, par lots alignés (alignement vérifié) ; relecture et publication ; .vtt / .srt téléchargeables.
+
+**Application 1.11.0+29** construite (assistant, synthèses) ; non installée : Samsung déconnecté.
+
+**Migrations** (additives) : `ia.0001-0002`. **Tests** : Django 4.2 — 263 OK (11 IA, client simulé) ; console 33 ;
+portail 38 ; Flutter 57. Recette navigateur locale sans clé : import VTT (3 sous-titres horodatés), états « non
+configuré » du copilote, de la consommation et de l'assistant.
+
+**À valider avant ouverture** : contrat et conditions de traitement des données avec Anthropic (données
+spirituelles, CNIL / ARTCI), budget et quotas, numéros d'urgence, rôle `ia.*` à attribuer, relecture par locuteurs
+pour le dioula et le baoulé, outil de transcription automatique (prestataire à choisir).
+
 ## 6. Déploiement de la console (quand validé)
 
 Le code est monté dans le conteneur (`.:/app`) : la build doit exister sur l'hôte.
@@ -541,6 +583,11 @@ badges « Podium » à 00:20) ; faire valider les questions (`formation.manage`)
 Kids, relire et activer les modèles de parcours ; mettre des parcours en ligne et désigner les formateurs ; puis
 activer `academy`, `quiz`, `kids`, `mentorat`.
 
+Lot 09 : reconstruire l'image (dépendance `anthropic`), `python manage.py migrate ia` ; renseigner
+`ANTHROPIC_API_KEY` (secret, jamais dans Git) et, au besoin, `IA_MODELE`, `IA_QUOTA_ASSISTANT`, `IA_QUOTA_COPILOTE`,
+`IA_URGENCES` ; redémarrer Celery (analyses et traductions de fond) et Celery beat (purge des conversations à
+03:10) ; attribuer `ia.view` / `ia.manage` ; tester sur quelques prédications ; puis activer le flag `ia`.
+
 ## 7. Matrice des 30 innovations
 
 Légende : **Existant** (en production) · **Partiel** (base présente, à compléter) · **À développer** · colonne « Testé » = tests automatisés ou recette appareil existants.
@@ -551,10 +598,10 @@ Légende : **Existant** (en production) · **Partiel** (base présente, à compl
 | INN-02 | Communautés | Partiel | Groupes publics / privés, adhésions, responsables — lot 04 | Oui (API + console) |
 | INN-03 | Messagerie | Partiel | Conversations privées / collectives, temps réel, vocaux, lecture (lot 04 v2), messagerie web du portail (lot 05 v2) ; reste : appels | Oui (API + WebSocket + Flutter + Vitest) |
 | INN-04 | Stories | Existant (non activé) | Stories 24 h, audience, vues, réactions (lot 04 v2) | Oui (API + Flutter) |
-| INN-05 | Assistant spirituel | À développer | Bible hors ligne (sources) | — |
-| INN-06 | Prédications intelligentes | À développer | — | — |
+| INN-05 | Assistant spirituel | Livré (non déployé) | Réponses fondées sur la Bible en base et les enseignements publiés, citations exactes, historique privé, orientation pastorale et urgences, voix (lot 09) | Oui (API simulée + portail + Flutter) |
+| INN-06 | Prédications intelligentes | Livré (non déployé) | Transcription importée (VTT/SRT), résumé, chapitres, versets, fiche de méditation, relecture, recherche plein texte (lot 09) ; reste : transcription automatique | Oui (API simulée + console + portail + Flutter) |
 | INN-07 | Parcours spirituel | Existant (non activé) | Plans de lecture générés depuis la Bible, méditations, rappel quotidien, suivi privé (lot 06 v2) ; verset du jour, lecteur Bible | Oui (API + console + portail + Flutter) |
-| INN-08 | Traduction | À développer | — | — |
+| INN-08 | Traduction | Livré (non déployé) | Sous-titres, résumé et fiche en anglais, dioula et baoulé (expérimentaux), relecture humaine, .vtt / .srt (lot 09) | Oui (API simulée + console + portail) |
 | INN-09 | Mur de prières | Partiel | Demandes publiques / anonymes, « Je prie pour toi », commentaires, audio, modération réversible (lot 02), mur web (lot 05 v2), témoignages d'exaucement (lot 06) ; reste : demandes privées réservées aux pasteurs | Oui (API + appareil + Vitest + Flutter) |
 | INN-10 | Rendez-vous pastoral | Existant (non activé) | Disponibilités, réservation, demande libre, confirmation, rappels, annulation, sur place / téléphone / visio, confidentialité tracée (lot 06) | Oui (API + console + portail + Flutter) |
 | INN-11 | Journal spirituel | Existant (non activé) | Notes privées, références, favoris, recherche, export texte / JSON (lot 06 v2) | Oui (API + portail + Flutter) |
@@ -576,4 +623,4 @@ Légende : **Existant** (en production) · **Partiel** (base présente, à compl
 | INN-27 | Invitation digitale | Existant (non activé) | Liens d'invitation personnels (prénom seul), événement joint, compteur, WhatsApp / partage natif, partage et « Inviter un proche » dans l'application 1.5.0 (lot 05) | Oui (API + Vitest + Flutter + appareil) |
 | INN-28 | Radio et médiathèque | Partiel | Médiathèque (vidéo, audio, PDF, séries, téléchargement autorisé), flux podcast RSS (lot 06) ; reste : radio, Bible audio, playlists | Oui (API + console + portail + Flutter) |
 | INN-29 | Observatoire | Partiel | Tableau de bord (lot 01), rapports périodiques par assemblée et exports cloisonnés (lot 02) | Oui (lots 01-02) |
-| INN-30 | Copilote administratif IA | À développer | Périmètres RBAC prêts | — |
+| INN-30 | Copilote administratif IA | Livré (non déployé) | Questions sur les données autorisées (outils RBAC, agrégats), synthèses, brouillons, consommation (lot 09) | Oui (API simulée + console) |
