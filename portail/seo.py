@@ -264,6 +264,24 @@ def meta_pour(request, chemin):
                     corps=format_html("<h1>{}</h1><p>{} — {} — {}</p><p>{}</p>", o.titre, o.organisation,
                                       o.get_type_contrat_display(), o.localisation, o.description))
 
+    if tete == "academy":
+        from abmci.services.acces import ouvert_au_public
+        from academy.api import publies
+        if not ouvert_au_public("academy"):
+            return _introuvable()
+        if len(morceaux) == 1:
+            return Meta("Alliance Academy", "Cours en ligne de l'ABMCI : vidéos, audios, documents, évaluations et certificats.",
+                        corps=format_html("<h1>Alliance Academy</h1>{}", _liens(
+                            (f"/portail/academy/{c.formation.slug}", c.formation.nom, f" — {c.resume}" if c.resume else "")
+                            for c in publies()[:60])))
+        c = publies().filter(formation__slug=morceaux[1]).first()
+        if not c:
+            return _introuvable()
+        if len(morceaux) > 2:
+            return Meta(c.formation.nom, indexable=False)
+        return Meta(c.formation.nom, _court(c.resume or c.formation.description), type_og="article",
+                    corps=format_html("<h1>{}</h1><p>{}</p><p>{}</p>", c.formation.nom, c.resume, c.formation.description))
+
     if tete == "annuaire":
         from abmci.services.acces import ouvert_au_public
         from business.api import verifiees
@@ -425,6 +443,10 @@ def sitemap_xml(request):
         from emploi.api import offres_publiees
         urls.append((f"{base}emploi", None))
         urls += [(f"{base}emploi/{pk}", maj.date()) for pk, maj in offres_publiees().values_list("pk", "updated_at")[:2000]]
+    if ouvert_au_public("academy"):
+        from academy.api import publies as cours_publies
+        urls.append((f"{base}academy", None))
+        urls += [(f"{base}academy/{slug}", None) for slug in cours_publies().values_list("formation__slug", flat=True)[:500]]
     if ouvert_au_public("business"):
         from business.api import verifiees
         urls.append((f"{base}annuaire", None))

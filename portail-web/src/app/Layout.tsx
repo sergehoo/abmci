@@ -20,6 +20,7 @@ function useNav() {
   const entrees = ENTREES.map((e) => (e.alternative && mediatheque ? { to: e.alternative, label: "Médiathèque" } : e));
   if (accueil?.modules?.emploi) entrees.push({ to: "/emploi", label: "Emploi" });
   if (accueil?.modules?.annuaire) entrees.push({ to: "/annuaire", label: "Annuaire" });
+  if (accueil?.modules?.academy) entrees.push({ to: "/academy", label: "Academy" });
   return entrees;
 }
 

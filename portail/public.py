@@ -186,7 +186,8 @@ class AccueilView(PublicView):
             "predications": predications(reglages, limite=3)["videos"],
             "mediatheque": mediatheque_accueil(request),
             "campagnes": campagnes_accueil(request),
-            "modules": {"emploi": ouvert_au_public("emploi"), "annuaire": ouvert_au_public("business")},
+            "modules": {"emploi": ouvert_au_public("emploi"), "annuaire": ouvert_au_public("business"),
+                        "academy": ouvert_au_public("academy")},
             "contact": contact(reglages),
             "apercu": self.apercu,
         })
