@@ -57,16 +57,16 @@
         <a class="btn btn-primary" id="btnOpenApp" href="{{ deeplink_url|default:'#' }}">Ouvrir l’app</a>
 
         <!-- Lien universel (utile si iOS + associé au domaine) -->
-        <a class="btn btn-ghost" href="{{ universal_link }}">Ouvrir via lien sécurisé</a>
+        {% if universal_link %}<a class="btn btn-ghost" href="{{ universal_link }}">Ouvrir via lien sécurisé</a>{% endif %}
 
         <!-- Vérifier côté web (optionnel) -->
-        <a class="btn btn-ghost" href="{{ verify_url }}" target="_blank" rel="noopener">Vérifier le paiement</a>
+        {% if verify_url %}<a class="btn btn-ghost" href="{{ verify_url }}" target="_blank" rel="noopener">Vérifier le paiement</a>{% endif %}
       </div>
 
       <p class="small">
         Si l’app ne s’ouvre pas, installez-la :
-        <a href="{{ android_store }}" rel="noopener">Android</a> —
-        <a href="{{ ios_store }}" rel="noopener">iOS</a>
+        <a href="{{ android_store }}" rel="noopener">Android</a>{% if ios_store %} —
+        <a href="{{ ios_store }}" rel="noopener">iOS</a>{% endif %}
       </p>
     </div>
   </div>
@@ -95,7 +95,7 @@
         if (!opened) {
           if (isAndroid) {
             window.location.href = storeAndroid;
-          } else if (isIOS) {
+          } else if (isIOS && storeIOS) {
             window.location.href = storeIOS;
           }
         }

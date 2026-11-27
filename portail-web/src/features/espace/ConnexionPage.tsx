@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { LogIn } from "lucide-react";
 import { useState } from "react";
-import { Navigate, useNavigate, useSearchParams } from "react-router";
+import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
 import { LiensApplication } from "@/app/Layout";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/primitives";
@@ -61,12 +61,20 @@ export default function ConnexionPage() {
         <Button type="submit" className="w-full" disabled={connexion.isPending}>
           <LogIn /> Se connecter
         </Button>
-        <p className="text-center text-xs text-muted">
-          Mot de passe oublié ? Réinitialisez-le depuis l'application.
+        <p className="text-center text-sm">
+          <Link to="/mot-de-passe-oublie" className="font-medium text-primary hover:underline">
+            Mot de passe oublié ?
+          </Link>
         </p>
       </form>
+      <p className="text-center text-sm text-muted">
+        Pas encore de compte ?{" "}
+        <Link to={`/inscription${suite !== "/espace" ? `?suite=${encodeURIComponent(suite)}` : ""}`} className="font-medium text-primary hover:underline">
+          Créer un compte
+        </Link>
+      </p>
       <div className="flex justify-center">
-        <LiensApplication titre="Pas encore de compte ? Créez-le dans l'application" />
+        <LiensApplication titre="Disponible aussi dans l'application" />
       </div>
     </div>
   );

@@ -184,6 +184,33 @@ class ChaineDonTests(TestCase):
                                  HTTP_X_PAYSTACK_SIGNATURE=sig)
         return r, push
 
+    def test_verification_manuelle_previent_une_fois_et_page_de_retour_locale(self):
+        from fidele.models import Donation
+        donateur = self.b.membre("cocody")
+        Donation.objects.create(user=donateur, category=self.cat, amount=5000, reference="DON-VERIF-1")
+        reponse = mock.Mock(status_code=200)
+        reponse.json.return_value = {"status": True, "data": {"status": "success", "amount": 500000}}
+        with mock.patch("api.views.ps_verify", return_value=reponse), \
+                mock.patch("abmci.services.notifications.push_inapp_notification", return_value=(1, 0)) as push, \
+                self.captureOnCommitCallbacks(execute=True):
+            self.assertEqual(APIClient().get("/api/donations/verify/DON-VERIF-1/").json(), {"status": "success"})
+            APIClient().get("/api/donations/verify/DON-VERIF-1/")  # déjà confirmé : rien de plus
+        self.assertEqual(push.call_count, 1)
+        # Le webhook arrivé ensuite ne renotifie pas
+        _, push2 = self.webhook("DON-VERIF-1", 500000)
+        push2.assert_not_called()
+        # Page de retour Paystack : liens sur l'hôte courant, vrai identifiant Play Store, pas de lien fictif
+        html = APIClient().get("/api/donations/thanks/?reference=DON-VERIF-1&status=success").content.decode()
+        self.assertIn("http://testserver/api/donations/verify/DON-VERIF-1/", html)
+        self.assertIn("id=com.allianceconnect.app", html)
+        for fictif in ("com.your.app", "idXXXXXXXXXX", "administration.abmci.com", "thanks-app"):
+            self.assertNotIn(fictif, html)
+
+    def test_lien_de_reinitialisation_reste_sur_l_hote(self):
+        html = APIClient().get("/api/auth/password/reset/confirm/q/dipx8w-8f727ef0/").content.decode()
+        self.assertIn("http://testserver/app/reset-password?uid=q", html)
+        self.assertNotIn("administration.abmci.com", html)
+
     def test_chaine_complete(self):
         from fidele.models import Donation
         donateur = self.b.membre("cocody")

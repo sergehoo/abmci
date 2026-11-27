@@ -36,6 +36,8 @@ urlpatterns = [
     # Espace membre
     path("portail/auth/csrf/", CsrfView.as_view(), name="csrf"),
     path("portail/auth/connexion/", espace.ConnexionView.as_view(), name="connexion"),
+    path("portail/auth/inscription/", espace.InscriptionView.as_view(), name="inscription"),
+    path("portail/auth/mot-de-passe-oublie/", espace.MotDePasseOublieView.as_view(), name="mot-de-passe-oublie"),
     path("portail/auth/deconnexion/", espace.DeconnexionView.as_view(), name="deconnexion"),
     path("portail/session/", espace.SessionMembreView.as_view(), name="session"),
     path("portail/carte/", espace.CarteView.as_view(), name="carte"),

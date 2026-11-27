@@ -1,6 +1,9 @@
 import "@testing-library/jest-dom/vitest";
-import { cleanup } from "@testing-library/react";
+import { cleanup, configure } from "@testing-library/react";
 import { afterEach, vi } from "vitest";
+
+// Toutes les suites tournent en parallèle : 1 s (défaut) ne suffit pas toujours sous charge.
+configure({ asyncUtilTimeout: 5000 });
 
 afterEach(() => {
   cleanup();

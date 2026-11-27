@@ -111,6 +111,15 @@ class CustomRegisterSerializer(RegisterSerializer):
 
     NEARBY_RADIUS_KM = 10  # rayon de recherche
 
+    def validate_email(self, email):
+        # dj-rest-auth ne refuse que les adresses déjà *vérifiées* : une adresse non confirmée pouvait être
+        # réinscrite et créer un second compte avec le même e-mail (connexion ambiguë ensuite).
+        email = super().validate_email(email)
+        if email and User.objects.filter(email__iexact=email).exists():
+            raise serializers.ValidationError(
+                "Un compte existe déjà avec cette adresse e-mail. Connectez-vous ou réinitialisez votre mot de passe.")
+        return email
+
     def validate_birthdate(self, value):
         if value > timezone.now().date():
             raise ValidationError("La date de naissance ne peut pas être dans le futur.")

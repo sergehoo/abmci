@@ -5,6 +5,7 @@ import tempfile
 from datetime import timedelta
 from pathlib import Path
 
+from django.contrib.auth import get_user_model
 from django.contrib.gis.geos import Point
 from django.test import TestCase, override_settings
 from django.urls import reverse
@@ -167,13 +168,15 @@ class SeoTests(Base):
         self.assertEqual(r["X-Robots-Tag"], "noindex, nofollow")
 
     def test_pages_privees_non_indexees(self):
-        for chemin in ("/portail/espace", "/portail/espace/carte", "/portail/connexion"):
+        for chemin in ("/portail/espace", "/portail/espace/carte", "/portail/connexion", "/portail/inscription",
+                       "/portail/mot-de-passe-oublie"):
             r = self.anonyme.get(chemin)
             self.assertEqual(r.status_code, 200, chemin)
             self.assertIn('content="noindex, nofollow"', r.content.decode())
             self.assertNotIn('rel="canonical"', r.content.decode())
         robots = self.anonyme.get("/robots.txt").content.decode()
-        for regle in ("Disallow: /portail/espace", "Disallow: /portail/connexion", "Allow: /portail/",
+        for regle in ("Disallow: /portail/espace", "Disallow: /portail/connexion", "Disallow: /portail/inscription",
+                      "Disallow: /portail/mot-de-passe-oublie", "Allow: /portail/",
                       "Sitemap: http://testserver/portail/sitemap.xml"):
             self.assertIn(regle, robots)
         self.assertEqual(self.anonyme.get("/console/")["X-Robots-Tag"], "noindex, nofollow")
@@ -223,6 +226,71 @@ class EspaceMembreTests(Base):
         self.assertEqual(r.status_code, 400)
         self.assertEqual(self.anonyme.get(reverse("portail:carte")).status_code, 403)
         self.assertIsNone(self.anonyme.get(reverse("portail:session")).json()["membre"])
+
+    def _csrf(self):
+        c = APIClient(enforce_csrf_checks=True)
+        c.get(reverse("portail:csrf"))
+        return c, c.cookies["csrftoken"].value
+
+    def test_inscription_web_envoie_la_verification_sans_connecter(self):
+        from django.core import mail
+        from fidele.models import Location
+        Location.objects.get_or_create(pk=1, defaults={"name": "Abidjan", "type": None})  # présente en production
+        c, jeton = self._csrf()
+        donnees = {"email": "nouveau@example.com", "password1": "Portail-test-2026!", "password2": "Portail-test-2026!",
+                   "first_name": "Koffi", "last_name": "Yao", "birthdate": "1990-04-12", "eglise": self.cocody.pk}
+        self.assertEqual(c.post(reverse("portail:inscription"), donnees, format="json").status_code, 403)  # sans CSRF
+        r = c.post(reverse("portail:inscription"), donnees, format="json", HTTP_X_CSRFTOKEN=jeton)
+        self.assertEqual(r.status_code, 201, r.content)
+        u = get_user_model().objects.get(email="nouveau@example.com")
+        self.assertEqual((u.first_name, u.fidele.eglise_id), ("Koffi", self.cocody.pk))
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn("nouveau@example.com", mail.outbox[0].to)
+        self.assertIsNone(c.get(reverse("portail:session")).json()["membre"])  # pas de connexion automatique
+        # Le lien reçu ouvre la page de confirmation habillée ; la confirmation active l'adresse
+        import re
+        from allauth.account.models import EmailAddress
+        lien = re.search(r"https?://[^/\s]+(/accounts/confirm-email/[^\s]+/)", mail.outbox[0].body).group(1)
+        page = self.client.get(lien)
+        self.assertContains(page, "Confirmer mon adresse")
+        self.assertNotContains(page, "Menu")
+        self.client.post(lien)
+        self.assertTrue(EmailAddress.objects.get(email="nouveau@example.com").verified)
+        self.assertContains(self.client.get("/accounts/confirm-email/inconnu/"), "a expiré ou n'est pas valide")
+        # Même adresse (même non vérifiée, casse différente) : refus explicite, aucun second compte
+        r = c.post(reverse("portail:inscription"), {**donnees, "email": "Nouveau@Example.com"}, format="json",
+                   HTTP_X_CSRFTOKEN=jeton)
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("email", r.json())
+        self.assertEqual(get_user_model().objects.filter(email__iexact="nouveau@example.com").count(), 1)
+        # Même règle pour l'inscription depuis l'application (API mobile)
+        r = APIClient().post("/api/auth/registration/", {**donnees, "eglise": None}, format="json")
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("email", r.json())
+
+    def test_inscription_refusee_portail_ferme_et_donnees_invalides(self):
+        c, jeton = self._csrf()
+        r = c.post(reverse("portail:inscription"), {"email": "x@example.com", "password1": "court",
+                                                    "password2": "autre"}, format="json", HTTP_X_CSRFTOKEN=jeton)
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("birthdate", r.json())
+        FeatureFlag.objects.filter(code="portail").update(enabled=False)
+        r = c.post(reverse("portail:inscription"), {"email": "x@example.com"}, format="json", HTTP_X_CSRFTOKEN=jeton)
+        self.assertEqual(r.status_code, 403)
+
+    def test_mot_de_passe_oublie_sans_enumeration(self):
+        from django.core import mail
+        self.membre()
+        c, jeton = self._csrf()
+        connu = c.post(reverse("portail:mot-de-passe-oublie"), {"email": "awa@example.com"}, format="json",
+                       HTTP_X_CSRFTOKEN=jeton)
+        inconnu = c.post(reverse("portail:mot-de-passe-oublie"), {"email": "personne@example.com"}, format="json",
+                         HTTP_X_CSRFTOKEN=jeton)
+        self.assertEqual((connu.status_code, inconnu.status_code), (200, 200))
+        self.assertEqual(connu.json(), inconnu.json())
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, ["awa@example.com"])
+        self.assertIn("/auth/password/reset/confirm/", mail.outbox[0].body)
 
     def test_invitation_digitale(self):
         u = self.membre()

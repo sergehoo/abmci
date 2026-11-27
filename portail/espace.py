@@ -62,6 +62,50 @@ class ConnexionView(EspaceView):
         return Response({"membre": membre(user)})
 
 
+@method_decorator(csrf_protect, name="dispatch")
+class InscriptionView(EspaceView):
+    """Création d'un compte depuis le portail (mêmes règles que l'application) puis e-mail de vérification.
+    Le compte n'est pas connecté automatiquement : l'adresse doit d'abord être confirmée."""
+    permission_classes = [AllowAny]
+    throttle_scope = "portail-login"
+
+    def initial(self, request, *args, **kwargs):
+        APIView.initial(self, request, *args, **kwargs)
+
+    def post(self, request):
+        from allauth.account.utils import send_email_confirmation
+        from dj_rest_auth.app_settings import api_settings
+
+        if not portail_ouvert():
+            return Response({"detail": "Le portail n'est pas encore ouvert."}, status=status.HTTP_403_FORBIDDEN)
+        ser = api_settings.REGISTER_SERIALIZER(data=request.data, context={"request": request})
+        ser.is_valid(raise_exception=True)
+        user = ser.save(request)
+        send_email_confirmation(request._request, user, signup=True)
+        return Response({"detail": "Compte créé. Un e-mail de confirmation vient d'être envoyé à "
+                                   f"{user.email} : cliquez sur le lien pour activer votre compte."},
+                        status=status.HTTP_201_CREATED)
+
+
+@method_decorator(csrf_protect, name="dispatch")
+class MotDePasseOublieView(EspaceView):
+    """Envoie le lien de réinitialisation ; réponse identique que le compte existe ou non (pas d'énumération)."""
+    permission_classes = [AllowAny]
+    throttle_scope = "portail-login"
+
+    def initial(self, request, *args, **kwargs):
+        APIView.initial(self, request, *args, **kwargs)
+
+    def post(self, request):
+        from dj_rest_auth.app_settings import api_settings
+
+        ser = api_settings.PASSWORD_RESET_SERIALIZER(data=request.data, context={"request": request})
+        ser.is_valid(raise_exception=True)
+        ser.save()
+        return Response({"detail": "Si un compte correspond à cette adresse, un e-mail de réinitialisation vient "
+                                   "d'être envoyé."})
+
+
 class DeconnexionView(EspaceView):
     def initial(self, request, *args, **kwargs):
         APIView.initial(self, request, *args, **kwargs)

@@ -33,7 +33,8 @@ def csp(request):
             "style-src 'self' 'unsafe-inline'; font-src 'self' data:; "
             f"connect-src 'self' {ws}; manifest-src 'self'; worker-src 'self'; "
             "frame-src https://www.youtube-nocookie.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'")
-PRIVEES = re.compile(r"^(espace|connexion)(/|$)")
+PRIVEES = re.compile(r"^(espace|connexion|inscription|mot-de-passe-oublie)(/|$)")
+TITRES_PRIVES = {"connexion": "Connexion", "inscription": "Créer un compte", "mot-de-passe-oublie": "Mot de passe oublié"}
 DEBUT_TETE, FIN_TETE = "<!--portail:head-->", "<!--/portail:head-->"
 PRERENDU = "<!--portail:ssr-->"
 
@@ -317,8 +318,8 @@ def meta_pour(request, chemin):
                     image=request.build_absolute_uri(e.banner.url) if e and e.banner else None,
                     corps=format_html("<h1>{}</h1><p>{}</p>", titre, description))
 
-    if PRIVEES.match(chemin.strip("/")):
-        return Meta("Mon espace", indexable=False)
+    if m := PRIVEES.match(chemin.strip("/")):
+        return Meta(TITRES_PRIVES.get(m.group(1), "Mon espace"), indexable=False)
     return _introuvable()
 
 
@@ -414,7 +415,8 @@ def robots_txt(request):
     lignes = ["User-agent: *", "Disallow: /"]
     if portail_ouvert():
         lignes = ["User-agent: *", "Allow: /portail/", "Allow: /media/event/banner/", "Allow: /media/portail/",
-                  "Disallow: /portail/espace", "Disallow: /portail/connexion", "Disallow: /portail/i/",
+                  "Disallow: /portail/espace", "Disallow: /portail/connexion", "Disallow: /portail/inscription",
+                  "Disallow: /portail/mot-de-passe-oublie", "Disallow: /portail/i/",
                   "Disallow: /", "", f"Sitemap: {request.build_absolute_uri('/portail/sitemap.xml')}"]
     resp = HttpResponse("\n".join(lignes) + "\n", content_type="text/plain; charset=utf-8")
     patch_cache_control(resp, public=True, max_age=3600)

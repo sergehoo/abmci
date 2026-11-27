@@ -1,0 +1,49 @@
+{% extends 'layout/account_base.html' %}
+{% load i18n %}
+{% block head_title %}Confirmer l'adresse e-mail – Alliance Connect{% endblock %}
+
+{% block content %}
+<div>
+    <div class="mb-8 text-center">
+        <div class="w-16 h-16 mx-auto rounded-2xl bg-brand-100 dark:bg-brand-900/30 grid place-items-center mb-4 ring-4 ring-brand-50 dark:ring-brand-900/10">
+            <svg class="w-8 h-8 text-brand-600 dark:text-brand-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
+        </div>
+        <h1 class="font-display text-2xl font-bold text-slate-900 dark:text-white">Confirmer l'adresse e-mail</h1>
+        {% if confirmation %}
+            {% if can_confirm %}
+                <p class="text-sm text-slate-500 dark:text-slate-400 mt-2 max-w-sm mx-auto">
+                    Confirmez que <span class="font-semibold text-slate-700 dark:text-slate-200">{{ confirmation.email_address.email }}</span>
+                    est bien votre adresse pour activer votre compte Alliance Connect.
+                </p>
+            {% else %}
+                <p class="text-sm text-slate-500 dark:text-slate-400 mt-2 max-w-sm mx-auto">
+                    Cette adresse est déjà confirmée pour un autre compte. Connectez-vous ou réinitialisez votre mot de passe.
+                </p>
+            {% endif %}
+        {% else %}
+            <p class="text-sm text-slate-500 dark:text-slate-400 mt-2 max-w-sm mx-auto">
+                Ce lien de confirmation a expiré ou n'est pas valide. Connectez-vous depuis l'application ou le portail :
+                un nouveau lien peut y être demandé.
+            </p>
+        {% endif %}
+    </div>
+
+    {% if confirmation and can_confirm %}
+        <form method="post" action="{% url 'account_confirm_email' confirmation.key %}">
+            {% csrf_token %}
+            {{ redirect_field }}
+            <button type="submit"
+                    class="w-full h-11 rounded-lg bg-brand-600 hover:bg-brand-700 text-white font-semibold text-sm
+                           transition shadow-sm hover:shadow-soft-lg flex items-center justify-center gap-2">
+                <span>Confirmer mon adresse</span>
+            </button>
+        </form>
+    {% else %}
+        <a href="{% url 'account_login' %}"
+           class="w-full h-11 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200
+                  font-medium text-sm hover:bg-slate-50 dark:hover:bg-slate-800/50 flex items-center justify-center gap-2 transition">
+            <span>Aller à la connexion</span>
+        </a>
+    {% endif %}
+</div>
+{% endblock %}

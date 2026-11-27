@@ -22,6 +22,7 @@ from django.db import IntegrityError, transaction, models
 from django.db.models import Q, Prefetch
 from django.http import JsonResponse, HttpRequest, HttpResponseRedirect, HttpResponse, response
 from django.shortcuts import get_object_or_404, render
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from django.utils.decorators import method_decorator
@@ -168,7 +169,8 @@ class PasswordResetConfirmRedirectView(View):
         mobile_deeplink = f"allianceconnect://reset-password?{query}"
 
         # Fallback web (peut être ta page React/Vue/Template ou une route Flutter Web)
-        web_fallback = f"https://administration.abmci.com/app/reset-password?{query}"
+        # Même hôte que le lien reçu : un staging ne renvoie jamais vers la production
+        web_fallback = request.build_absolute_uri(f"/app/reset-password?{query}")
 
         html = f"""
 <!DOCTYPE html>
@@ -989,40 +991,6 @@ class RecuDonView(APIView):
         return recu_pdf(don)
 
 
-class DonationVerifyAPIView(APIView):
-    permission_classes = [IsAuthenticatedOrReadOnly]
-
-    def get(self, request, reference: str):
-        # 1) Vérifier la donation locale
-        try:
-            donation = Donation.objects.get(reference=reference)
-        except Donation.DoesNotExist:
-            return Response({'detail': 'Référence introuvable'}, status=404)
-
-        # 2) Interroger Paystack
-        headers = {
-            "Authorization": f"Bearer {settings.PAYSTACK_SECRET_KEY}",
-            "Content-Type": "application/json",
-        }
-        url = f"{settings.PAYSTACK_BASE_URL}/transaction/verify/{reference}"
-        try:
-            r = requests.get(url, headers=headers, timeout=20)
-            data = r.json()
-        except Exception as ex:
-            return Response({'detail': f'Erreur Paystack: {ex}'}, status=502)
-
-        # 3) Mettre à jour le statut
-        if r.status_code == 200 and data.get('status') and data['data']['status'] == 'success':
-            donation.status = 'success'
-            donation.paid_at = timezone.now()
-            donation.save(update_fields=['status', 'paid_at'])
-            return Response({'status': 'success'})
-        else:
-            donation.status = 'failed'
-            donation.save(update_fields=['status'])
-            return Response({'status': 'failed', 'paystack': data}, status=400)
-
-
 def paystack_return_view(request: HttpRequest):
     """
     Page de retour Paystack (callback utilisateur, PAS webhook).
@@ -1039,20 +1007,19 @@ def paystack_return_view(request: HttpRequest):
     deeplink_qs = urlencode({"reference": ref, "status": status})
     deeplink_url = f"{deeplink_scheme}://{deeplink_host}{deeplink_path}?{deeplink_qs}"
 
-    # 2) Universal link HTTPS (si vous l’avez configuré)
-    # Exemple: https://administration.abmci.com/donations/thanks-app?...
-    # (Peut être le même endpoint; ici on distingue pour clarté)
-    site = getattr(settings, "SITE_URL_PUBLIC", "https://administration.abmci.com").rstrip("/")
-    universal_path = "/donations/thanks-app"
-    universal_link = f"{site}{universal_path}?{deeplink_qs}"
+    # 2) Lien universel HTTPS : seulement s'il est réellement configuré (aucune route /donations/thanks-app)
+    universal_base = getattr(settings, "UNIVERSAL_LINK_DONS", "")
+    universal_link = f"{universal_base.rstrip('/')}?{deeplink_qs}" if universal_base else None
 
-    # 3) Lien “vérifier paiement” côté web (purement informatif)
-    verify_api_base = getattr(settings, "SITE_URL_API", "https://administration.abmci.com/api").rstrip("/")
-    verify_url = f"{verify_api_base}/donations/verify/{escape(ref)}"
+    # 3) Lien « vérifier le paiement » sur le même hôte (un staging ne renvoie pas vers la production)
+    verify_url = request.build_absolute_uri(reverse("donation-verify", args=[ref])) if ref else None
 
-    # 4) Stores (remplacez par vos vrais IDs)
-    android_store = getattr(settings, "PLAYSTORE_URL", "https://play.google.com/store/apps/details?id=com.your.app")
-    ios_store = getattr(settings, "APPSTORE_URL", "https://apps.apple.com/app/idXXXXXXXXXX")
+    # 4) Stores : mêmes liens que le portail (paramétrage mobile de la console), sinon l'identifiant Android réel
+    from rbac.models import ParametresMobile
+    p = ParametresMobile.courant()
+    android_store = p.url_android or getattr(settings, "PLAYSTORE_URL",
+                                             "https://play.google.com/store/apps/details?id=com.allianceconnect.app")
+    ios_store = p.url_ios or getattr(settings, "APPSTORE_URL", "")
 
     ctx = {
         "reference": ref,
@@ -1066,15 +1033,6 @@ def paystack_return_view(request: HttpRequest):
         "status_ok": status.lower() == "success",
     }
     return render(request, "landing/payments/return.html", ctx)
-
-
-class UserDetailView(generics.RetrieveUpdateAPIView):
-    serializer_class = UserSerializer
-    permission_classes = [permissions.IsAuthenticated]
-    parser_classes = [JSONParser, MultiPartParser, FormParser]
-
-    def get_object(self):
-        return self.request.user
 
 
 class StandardResultsSetPagination(pagination.PageNumberPagination):
@@ -1144,48 +1102,6 @@ class AccountDeletePerformWebhook(APIView):
         return JsonResponse({"status": "requested"})
 
 
-def notifier_don_confirme(don):
-    """Le donateur est prévenu (in-app + push) que son don est confirmé et que le reçu est disponible."""
-    from abmci.services.notifications import push_inapp_notification
-    from fidele.recus import montant
-
-    def envoyer():
-        try:
-            push_inapp_notification([don.user_id], type="DON_CONFIRME", title="Don confirmé",
-                                    body=f"Merci ! Votre don de {montant(don.amount, don.currency)} est confirmé. "
-                                         "Votre reçu est disponible dans l'application.",
-                                    data={"type": "DON_CONFIRME", "reference": don.reference})
-        except Exception:  # la confirmation du don ne dépend jamais de l'envoi de la notification
-            logger.exception("Notification de don confirmé impossible (%s)", don.reference)
-    transaction.on_commit(envoyer)
-
-
-class MesDonsView(APIView):
-    """Historique des dons du membre connecté (application et portail), avec lien vers le reçu."""
-    permission_classes = [permissions.IsAuthenticated]
-
-    def get(self, request):
-        dons = Donation.objects.filter(user=request.user).select_related("category", "campagne").order_by("-created_at")[:100]
-        return Response([{
-            "reference": d.reference, "categorie": d.category.name, "campagne": d.campagne.titre if d.campagne_id else None,
-            "montant": d.amount, "devise": d.currency, "statut": d.status, "cree_le": d.created_at, "paye_le": d.paid_at,
-            "recu": f"/api/donations/{d.reference}/recu/" if d.status == "success" else None,
-        } for d in dons])
-
-
-class RecuDonView(APIView):
-    """Reçu PDF d'un don confirmé : uniquement pour son donateur (404 sinon, y compris pour les responsables)."""
-    permission_classes = [permissions.IsAuthenticated]
-
-    def get(self, request, reference):
-        from fidele.recus import recu_pdf
-        don = Donation.objects.filter(reference=reference, user=request.user, status="success") \
-            .select_related("category", "campagne", "user").first()
-        if don is None:
-            return Response({"detail": "Reçu introuvable."}, status=404)
-        return recu_pdf(don)
-
-
 class DonationVerifyAPIView(APIView):
     permission_classes = [permissions.IsAuthenticatedOrReadOnly]
 
@@ -1209,6 +1125,8 @@ class DonationVerifyAPIView(APIView):
         if (r.status_code == 200 and payload.get("status") and ps_data.get("status") == "success"
                 and str(ps_data.get("amount")) == str(int(donation.amount) * 100)):
             donation.mark_success()
+            if donation.user_id:  # confirmé ici avant le webhook : le donateur est prévenu une seule fois
+                notifier_don_confirme(donation)
             return Response({'status': 'success'})
 
         if ps_data.get("status") in ("failed", "abandoned"):
