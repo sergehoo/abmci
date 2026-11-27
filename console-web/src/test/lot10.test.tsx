@@ -43,3 +43,33 @@ describe("Lot 10 — paramètres de l'IA", () => {
     expect(envoye.fonctions.copilote.active).toBe(true);
   });
 });
+
+describe("Lot 10 — dons et offrandes", () => {
+  it("totaux, paiements à vérifier, filtre et export", async () => {
+    const urls: string[] = [];
+    const tresorier: Session = { ...session, permissions: { ...session.permissions, "finances.view": "all", "finances.export": "all" } };
+    mockApi((url) => {
+      if (url.endsWith("/console/session/")) return { body: tresorier };
+      if (url.includes("/console/finances/dons/")) {
+        urls.push(url);
+        return { body: {
+          count: 2, page: 1, pages: 1, a_verifier: 1, peut_exporter: true,
+          totaux: { success: { nombre: 1, montant: 5000 }, pending: { nombre: 1, montant: 2000 }, failed: { nombre: 0, montant: 0 }, abandoned: { nombre: 0, montant: 0 } },
+          categories: [{ id: 1, name: "Dîme" }], statuts: [{ code: "success", label: "Confirmé" }, { code: "pending", label: "En attente" }, { code: "failed", label: "Échoué" }, { code: "abandoned", label: "Abandonné" }],
+          results: [
+            { id: 1, reference: "DON-1", donateur: "Awa Kouassi", anonyme: false, categorie: "Dîme", campagne: null, eglise: "ABMCI Cocody", montant: 5000, devise: "XOF", recurrence: "none", statut: "success", statut_label: "Confirmé", cree_le: "2026-11-27T10:00:00Z", paye_le: "2026-11-27T10:02:00Z", a_verifier: false },
+            { id: 2, reference: "DON-2", donateur: "Anonyme", anonyme: true, categorie: "Dîme", campagne: null, eglise: null, montant: 2000, devise: "XOF", recurrence: "none", statut: "pending", statut_label: "En attente", cree_le: "2026-11-25T10:00:00Z", paye_le: null, a_verifier: true },
+          ],
+        } };
+      }
+      return { status: 404 };
+    });
+    renderRoutes(routes, "/finances/dons");
+    expect(await screen.findByText("DON-2")).toBeInTheDocument();
+    expect(screen.getByText("à vérifier")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Exporter/ })).toHaveAttribute("href", "/api/v2/console/finances/dons/?export=csv");
+    const user = userEvent.setup();
+    await user.click(screen.getByText(/paiement\(s\) en attente depuis plus de 24 h/));
+    await waitFor(() => expect(urls.some((u) => u.includes("a_verifier=1"))).toBe(true));
+  });
+});

@@ -160,3 +160,63 @@ class SupervisionTests(TestCase):
             r = self.client.get("/healthz/profond")
         self.assertEqual((r.status_code, r.json()["cache"]), (503, "ko"))
         self.assertEqual(self.client.get("/healthz").status_code, 200)
+
+
+@override_settings(PAYSTACK_SECRET_KEY="sk_test_lot10_dons")
+class ChaineDonTests(TestCase):
+    """Paiement → webhook signé → confirmation → notification → reçu (donateur seul) → console (périmètre, export)."""
+
+    def setUp(self):
+        from emploi.tests import BaseModules
+        self.b = BaseModules()
+        self.b.setUp()
+        from fidele.models import DonationCategory
+        self.cat = DonationCategory.objects.create(name="Dîme")
+
+    def webhook(self, reference, montant):
+        import hashlib, hmac, json
+        corps = json.dumps({"event": "charge.success", "data": {"reference": reference, "status": "success",
+                                                                 "amount": montant, "currency": "XOF"}})
+        sig = hmac.new(b"sk_test_lot10_dons", corps.encode(), hashlib.sha512).hexdigest()
+        with mock.patch("abmci.services.notifications.push_inapp_notification", return_value=(1, 0)) as push, \
+                self.captureOnCommitCallbacks(execute=True):
+            r = APIClient().post("/api/paystack/webhook/", corps, content_type="application/json",
+                                 HTTP_X_PAYSTACK_SIGNATURE=sig)
+        return r, push
+
+    def test_chaine_complete(self):
+        from fidele.models import Donation
+        donateur = self.b.membre("cocody")
+        autre = self.b.membre("yop")
+        d = Donation.objects.create(user=donateur, category=self.cat, amount=5000, reference="DON-E2E-1")
+        Donation.objects.create(user=autre, category=self.cat, amount=2000, reference="DON-E2E-2")
+        # Montant incohérent : ignoré
+        r, push = self.webhook("DON-E2E-1", 1)
+        d.refresh_from_db()
+        self.assertEqual((r.status_code, d.status), (200, "pending"))
+        r, push = self.webhook("DON-E2E-1", 500000)
+        d.refresh_from_db()
+        self.assertEqual((d.status, push.call_args.args[0]), ("success", [donateur.pk]))
+        self.assertIn("5 000 F CFA", push.call_args.kwargs["body"])
+        # Rejeu du même webhook : aucune seconde notification
+        _, push2 = self.webhook("DON-E2E-1", 500000)
+        push2.assert_not_called()
+        mes = self.b.jwt(donateur).get("/api/donations/mes-dons/").json()
+        self.assertEqual((mes[0]["statut"], mes[0]["recu"]), ("success", "/api/donations/DON-E2E-1/recu/"))
+        pdf = self.b.jwt(donateur).get("/api/donations/DON-E2E-1/recu/")
+        self.assertEqual((pdf.status_code, pdf["Content-Type"], pdf.content[:5]), (200, "application/pdf", b"%PDF-"))
+        self.assertEqual(self.b.jwt(autre).get("/api/donations/DON-E2E-1/recu/").status_code, 404)
+        self.assertEqual(self.b.jwt(autre).get("/api/donations/DON-E2E-2/recu/").status_code, 404)  # non confirmé
+        # Console : trésorier local de Cocody → seulement les dons de son assemblée ; export réservé
+        tresorier = self.b.membre("cocody", role="tresorier")
+        vue = self.b.session(tresorier).get("/api/v2/console/finances/dons/").json()
+        self.assertEqual([x["reference"] for x in vue["results"]], ["DON-E2E-1"])
+        self.assertEqual(vue["totaux"]["success"], {"nombre": 1, "montant": 5000})
+        csv = self.b.session(tresorier).get("/api/v2/console/finances/dons/?export=csv")
+        self.assertEqual(csv.status_code, 200)
+        self.assertIn("DON-E2E-1", csv.content.decode())
+        secretaire = self.b.membre("cocody", role="secretaire")
+        self.assertEqual(self.b.session(secretaire).get("/api/v2/console/finances/dons/").status_code, 403)
+        national = self.b.membre(role="admin_national", national=True)
+        tous = self.b.session(national).get("/api/v2/console/finances/dons/?statut=pending").json()
+        self.assertEqual([x["reference"] for x in tous["results"]], ["DON-E2E-2"])

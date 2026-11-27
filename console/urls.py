@@ -18,6 +18,7 @@ from . import academy as academy_console
 from . import quiz as quiz_console
 from . import kids as kids_console
 from . import mentorat as mentorat_console
+from . import dons as dons_console
 from . import ia as ia_console
 from . import predications as predications_console
 
@@ -165,6 +166,7 @@ urlpatterns = [
     path("console/financement/campagnes/<int:pk>/", financement_console.CampagneView.as_view(), name="campagne"),
     path("console/financement/campagnes/<int:pk>/justificatifs/", financement_console.JustificatifsView.as_view(),
          name="justificatifs"),
+    path("console/finances/dons/", dons_console.DonsView.as_view(), name="dons"),
     path("console/financement/campagnes/<int:pk>/dons/", financement_console.DonsCampagneView.as_view(),
          name="dons-campagne"),
     path("console/benevolat/missions/", benevolat_console.MissionsView.as_view(), name="missions"),

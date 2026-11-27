@@ -78,7 +78,7 @@ MODULES = [
     ]),
     ("finances", "Finances", "wallet", "finances.view", None, [
         ("Campagnes", "spa", "/finances/campagnes", None),
-        ("Dons", "legacy", "donation-list", None),
+        ("Dons", "spa", "/finances/dons", None),
     ]),
     ("ia", "Intelligence artificielle", "sparkles", "ia.view", None, [
         ("Copilote", "spa", "/ia/copilote", None),

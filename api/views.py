@@ -938,11 +938,55 @@ class PaystackWebhookView(generics.GenericAPIView):
             d.status = 'success'
             d.paid_at = timezone.now()
             d.save(update_fields=['status', 'paid_at'])
+            if d.user_id:
+                notifier_don_confirme(d)
         elif status_ps in ('failed', 'abandoned'):
             d.status = status_ps
             d.save(update_fields=['status'])
 
         return Response(status=200)
+
+
+def notifier_don_confirme(don):
+    """Le donateur est prévenu (in-app + push) que son don est confirmé et que le reçu est disponible."""
+    from abmci.services.notifications import push_inapp_notification
+    from fidele.recus import montant
+
+    def envoyer():
+        try:
+            push_inapp_notification([don.user_id], type="DON_CONFIRME", title="Don confirmé",
+                                    body=f"Merci ! Votre don de {montant(don.amount, don.currency)} est confirmé. "
+                                         "Votre reçu est disponible dans l'application.",
+                                    data={"type": "DON_CONFIRME", "reference": don.reference})
+        except Exception:  # la confirmation du don ne dépend jamais de l'envoi de la notification
+            logger.exception("Notification de don confirmé impossible (%s)", don.reference)
+    transaction.on_commit(envoyer)
+
+
+class MesDonsView(APIView):
+    """Historique des dons du membre connecté (application et portail), avec lien vers le reçu."""
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        dons = Donation.objects.filter(user=request.user).select_related("category", "campagne").order_by("-created_at")[:100]
+        return Response([{
+            "reference": d.reference, "categorie": d.category.name, "campagne": d.campagne.titre if d.campagne_id else None,
+            "montant": d.amount, "devise": d.currency, "statut": d.status, "cree_le": d.created_at, "paye_le": d.paid_at,
+            "recu": f"/api/donations/{d.reference}/recu/" if d.status == "success" else None,
+        } for d in dons])
+
+
+class RecuDonView(APIView):
+    """Reçu PDF d'un don confirmé : uniquement pour son donateur (404 sinon, y compris pour les responsables)."""
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request, reference):
+        from fidele.recus import recu_pdf
+        don = Donation.objects.filter(reference=reference, user=request.user, status="success") \
+            .select_related("category", "campagne", "user").first()
+        if don is None:
+            return Response({"detail": "Reçu introuvable."}, status=404)
+        return recu_pdf(don)
 
 
 class DonationVerifyAPIView(APIView):
@@ -1098,6 +1142,48 @@ class AccountDeletePerformWebhook(APIView):
 
         # déconnexion côté web ; pour mobile, renvoie 200 et laisse le client purger son token
         return JsonResponse({"status": "requested"})
+
+
+def notifier_don_confirme(don):
+    """Le donateur est prévenu (in-app + push) que son don est confirmé et que le reçu est disponible."""
+    from abmci.services.notifications import push_inapp_notification
+    from fidele.recus import montant
+
+    def envoyer():
+        try:
+            push_inapp_notification([don.user_id], type="DON_CONFIRME", title="Don confirmé",
+                                    body=f"Merci ! Votre don de {montant(don.amount, don.currency)} est confirmé. "
+                                         "Votre reçu est disponible dans l'application.",
+                                    data={"type": "DON_CONFIRME", "reference": don.reference})
+        except Exception:  # la confirmation du don ne dépend jamais de l'envoi de la notification
+            logger.exception("Notification de don confirmé impossible (%s)", don.reference)
+    transaction.on_commit(envoyer)
+
+
+class MesDonsView(APIView):
+    """Historique des dons du membre connecté (application et portail), avec lien vers le reçu."""
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        dons = Donation.objects.filter(user=request.user).select_related("category", "campagne").order_by("-created_at")[:100]
+        return Response([{
+            "reference": d.reference, "categorie": d.category.name, "campagne": d.campagne.titre if d.campagne_id else None,
+            "montant": d.amount, "devise": d.currency, "statut": d.status, "cree_le": d.created_at, "paye_le": d.paid_at,
+            "recu": f"/api/donations/{d.reference}/recu/" if d.status == "success" else None,
+        } for d in dons])
+
+
+class RecuDonView(APIView):
+    """Reçu PDF d'un don confirmé : uniquement pour son donateur (404 sinon, y compris pour les responsables)."""
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request, reference):
+        from fidele.recus import recu_pdf
+        don = Donation.objects.filter(reference=reference, user=request.user, status="success") \
+            .select_related("category", "campagne", "user").first()
+        if don is None:
+            return Response({"detail": "Reçu introuvable."}, status=404)
+        return recu_pdf(don)
 
 
 class DonationVerifyAPIView(APIView):

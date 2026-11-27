@@ -7,7 +7,7 @@ from api.views import VerificationEnvoyeeView, VerifyEmailView, UserDetailView, 
     FideleCreateView, ParticipationListCreateView, ScanQRCodeAPIView, VerseDuJourView, UpcomingEventsView, \
     UpcomingEventsHomeView, PrayerCategoryViewSet, PrayerRequestViewSet, PrayerCommentViewSet, DeviceViewSet, \
     BibleVersionViewSet, BibleVerseViewSet, BibleTagViewSet, BannerListView, CategoryListView, \
-    CreateIntentView, PaystackWebhookView, DonationVerifyAPIView, EgliseListView, EgliseDetailView, \
+    CreateIntentView, PaystackWebhookView, DonationVerifyAPIView, MesDonsView, RecuDonView, EgliseListView, EgliseDetailView, \
     EgliseProcheListView, eglises_avec_verset_du_jour, paystack_return_view, PasswordResetConfirmRedirectView, \
     ProblemCategoryViewSet, ProblemReportViewSet, UserNotificationViewSet, PastEventsView, AllEventsView, \
     ChoicesView, UserSearchView, AnnuaireViewSet, FormationViewSet
@@ -48,6 +48,8 @@ urlpatterns = [
     path('donations/intents/', CreateIntentView.as_view()),
     path('paystack/webhook/', PaystackWebhookView.as_view()),
     path('donations/verify/<str:reference>/', DonationVerifyAPIView.as_view(), name='donation-verify'),
+    path('donations/mes-dons/', MesDonsView.as_view(), name='mes-dons'),
+    path('donations/<str:reference>/recu/', RecuDonView.as_view(), name='recu-don'),
     path("donations/thanks/", paystack_return_view, name="donations-thanks"),
 
     path("banners/", BannerListView.as_view(), name="banner-list"),
