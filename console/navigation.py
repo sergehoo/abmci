@@ -56,6 +56,8 @@ MODULES = [
     ]),
     ("formation", "Formation", "graduation-cap", "formation.view", None, [
         ("Parcours et sessions", "spa", "/formations", None),
+        ("Alliance Academy", "spa", "/formations/academy", None),
+        ("Quiz bibliques", "spa", "/formations/quiz", None),
         ("Ancienne interface", "legacy", "formations_index", None),
     ]),
     ("communication", "Communication", "megaphone", "communication.view", None, [

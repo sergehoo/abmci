@@ -104,6 +104,8 @@ INSTALLED_APPS = [
     'emploi',
     'business',
     'billetterie',
+    'academy',
+    'quiz',
 ]
 
 MIDDLEWARE = [
@@ -329,6 +331,14 @@ CELERY_BEAT_SCHEDULE = {
         "schedule": crontab(minute="*/15"),
     },
     # Rappels des missions de bénévolat (veille)
+    "quiz-du-jour": {
+        "task": "quiz.tasks.preparer_quiz_du_jour",
+        "schedule": crontab(hour=0, minute=5),
+    },
+    "quiz-podiums": {
+        "task": "quiz.tasks.badges_podium",
+        "schedule": crontab(hour=0, minute=20),
+    },
     "rappels-benevolat": {
         "task": "benevolat.tasks.envoyer_rappels",
         "schedule": crontab(minute=0),

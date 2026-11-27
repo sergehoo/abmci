@@ -14,6 +14,8 @@ from . import financement as financement_console
 from . import solidarite as solidarite_console
 from . import billetterie as billetterie_console
 from . import emploi_business
+from . import academy as academy_console
+from . import quiz as quiz_console
 
 app_name = "console"
 
@@ -186,4 +188,12 @@ urlpatterns = [
          name="billetterie-rembourser"),
     path("console/billetterie/rapprochement/", billetterie_console.RapprochementView.as_view(),
          name="billetterie-rapprochement"),
+    # Lot 08 : Alliance Academy, quiz bibliques
+    path("console/academy/cours/", academy_console.CoursListeView.as_view(), name="academy-cours"),
+    path("console/academy/cours/<int:pk>/", academy_console.CoursView.as_view(), name="academy-cours-detail"),
+    path("console/quiz/questions/", quiz_console.QuestionsView.as_view(), name="quiz-questions"),
+    path("console/quiz/questions/<int:pk>/", quiz_console.QuestionView.as_view(), name="quiz-question"),
+    path("console/quiz/challenges/", quiz_console.ChallengesView.as_view(), name="quiz-challenges"),
+    path("console/quiz/challenges/<int:pk>/", quiz_console.ChallengeView.as_view(), name="quiz-challenge"),
+    path("console/quiz/statistiques/", quiz_console.StatistiquesView.as_view(), name="quiz-statistiques"),
 ]
