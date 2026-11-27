@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Baby, Bot, BookOpen, BookOpenCheck, Briefcase, Compass, GraduationCap, CalendarCheck, Handshake, HandHeart, HeartHandshake, Home, LifeBuoy, LogOut, MessagesSquare, Mic, Newspaper, NotebookPen, Sparkles, Store, Ticket } from "lucide-react";
+import { useEffect, useRef } from "react";
 import { Navigate, NavLink, Outlet, useLocation } from "react-router";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/primitives";
@@ -51,6 +52,13 @@ export default function EspaceLayout() {
     },
   });
 
+  // Sur mobile la barre d'onglets défile : l'onglet de la page courante est ramené dans le champ
+  const nav = useRef<HTMLElement>(null);
+  const connecte = !!membre.data;
+  useEffect(() => {
+    nav.current?.querySelector('[aria-current="page"]')?.scrollIntoView?.({ block: "nearest", inline: "center" });
+  }, [pathname, connecte]);
+
   if (membre.isPending) return <Skeleton className="h-64 w-full" />;
   if (!membre.data) return <Navigate to={`/connexion?suite=${encodeURIComponent(pathname + search)}`} replace />;
   const m = membre.data;
@@ -67,7 +75,7 @@ export default function EspaceLayout() {
           <LogOut /> Se déconnecter
         </Button>
       </header>
-      <nav aria-label="Mon espace" className="-mx-4 overflow-x-auto px-4">
+      <nav ref={nav} aria-label="Mon espace" className="-mx-4 overflow-x-auto px-4">
         <ul className="flex min-w-max gap-1 rounded-xl border border-border bg-surface p-1">
           {onglets.map((o) => (
             <li key={o.to}>
