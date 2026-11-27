@@ -1,6 +1,7 @@
 """Intelligence artificielle (`ia.*`) : copilote administratif (`ia.view`) et consommation (`ia.manage`)."""
 import re
 from datetime import timedelta
+from decimal import Decimal
 
 from django.conf import settings
 from django.db.models import Count, Sum
@@ -75,7 +76,7 @@ class FonctionSerializer(serializers.Serializer):
 
 
 class ConfigurationSerializer(serializers.Serializer):
-    budget_mensuel_usd = serializers.DecimalField(max_digits=9, decimal_places=2, min_value=0, allow_null=True, required=False)
+    budget_mensuel_usd = serializers.DecimalField(max_digits=9, decimal_places=2, min_value=Decimal("0"), allow_null=True, required=False)
     numeros_urgence = serializers.CharField(max_length=300, allow_blank=True, required=False)
     fonctions = serializers.DictField(child=FonctionSerializer(), required=False)
 
