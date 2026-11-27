@@ -453,6 +453,57 @@ Recette navigateur locale : offres, fiche, billet gratuit → QR → contrôle (
 **Reste** (lot suivant) : CVthèque consultable par les recruteurs (consentement), carte de l'annuaire, billets
 nominatifs transférables, scan depuis l'application des équipes.
 
+## 5 quinquies. Lot 08 (non déployé) : Academy, quiz bibliques, Kids, mentorat
+
+Préalable : intégration cumulative vérifiée (toutes les branches `v2/*` sont ancêtres de `v2/lot08`, backend et
+Flutter) ; `test/widget_test.dart` remplacé par un vrai test de fumée (application complète, écran de connexion
+sans session, routes des modules) ; dernier avertissement de l'analyse Flutter (code mort) supprimé.
+
+**Vague 1 — Alliance Academy** (INN-22, app `academy`, flag `academy`) : réutilise le catalogue `formation` (aucune
+table formation modifiée) — un parcours devient un cours en ligne : chapitres, ressources texte / vidéo YouTube
+(lecture sans cookie) / audio / PDF, évaluations (questions à choix, tentatives limitées, bonnes réponses dévoilées
+après réussite ou dernière tentative), inscriptions individuelles (cours ouvert à tous ou réservé aux fidèles de
+l'assemblée), progression, **certificat PDF à QR** vérifiable sur `/certificats/<code>`. **Espace formateur**
+(portail) : contenus et suivi des apprenants ; même éditeur dans la console (`formation.update`) ; publication
+réservée aux responsables. Pages publiques `/portail/academy` (SEO, plan du site).
+
+**Vague 1 — Quiz bibliques** (INN-23, app `quiz`, flag `quiz`) : banque administrable (référence biblique sur les
+66 livres LSG, niveau, thème) ; rédaction `formation.update`, **validation** `formation.manage`, toute modification
+repasse en relecture ; 37 questions initiales aux références vérifiées, **importées « à valider »** ; quiz du jour
+(5 questions validées les moins récemment utilisées, tirage unique), entraînement par niveau (dont Enfants),
+challenges par assemblée ou nationaux avec classement, corrections avec référence et texte du verset (si la Bible
+est en base), séries et 7 badges (podium attribué chaque nuit).
+
+**Vague 2 — Alliance Kids** (INN-24, app `kids`, flag `kids`) : profils enfants dans le compte du parent (prénom,
+année, avatar ; 3 à 12 ans ; jamais publics), **code parent** haché (blocage 15 min après 5 essais) exigé pour
+modifier les profils et quitter le mode enfant ; contrôle parental : minutes par jour, plage horaire, types
+autorisés ; contenus par tranche d'âge (histoires, chants, vidéos, jeux) **validés** par `formation.manage` ; jeux :
+quiz junior (questions « Enfants » validées) et verset à remettre dans l'ordre ; journal de 14 jours pour le
+parent. Ni messagerie, ni commentaire, ni publicité, ni lien sortant ; console : statistiques agrégées seulement.
+Mode enfant plein écran (portail) / retour bloqué sans code (application).
+
+**Vague 2 — Mentorat et discipulat** (INN-25, app `mentorat`, flag `mentorat`) : candidatures de mentors (fidèles)
+validées par la pastorale (`pastorale.manage`), demandes (fidèles et non-fidèles, assemblée choisie ; message
+confidentiel jamais notifié), attribution avec capacité du mentor, **parcours** (modèles « Préparation au
+baptême » et « Premiers pas de disciple » importés **désactivés**, cours Academy recommandé), objectifs, notes
+privées ou partagées, **rencontres = rendez-vous de la pastorale existante** (rappels, liste « mes rendez-vous »).
+
+**Console** : Formation → Alliance Academy, Quiz bibliques, Alliance Kids ; Pastorale → Mentorat et discipulat.
+**Portail** : Academy, espace « Mes cours » (dont espace formateur), « Quiz », « Kids », « Mentorat ».
+**Application 1.10.0+28** : Academy, Quiz, Kids (espace parent, mode enfant), Mentorat ; installée sur le Samsung
+(démarrage vérifié).
+
+**Migrations** (additives) : `academy.0001`, `quiz.0001-0002` (banque, badges, flag `quiz`), `kids.0001`,
+`mentorat.0001-0002` (flag `mentorat`, modèles) ; flags `academy` et `kids` déjà présents ; tous fermés.
+
+**Tests** : Django 4.2 — 252 tests OK (14 nouveaux) ; console — 30 Vitest ; portail — 36 Vitest ; Flutter — 55 tests
+(tous verts, test de fumée compris). Recette navigateur locale : inscription → leçon → évaluation → certificat,
+quiz du jour, code parent → profil → mode enfant plein écran, modèles de parcours en console.
+
+**À valider avant ouverture** : relecture des 37 questions et des modèles de parcours ; contenus Kids à produire
+(aucun contenu fictif livré) ; un rôle « pastorale nationale » pour gérer les modèles nationaux ; avis juridique
+sur les comptes enfants.
+
 ## 6. Déploiement de la console (quand validé)
 
 Le code est monté dans le conteneur (`.:/app`) : la build doit exister sur l'hôte.
@@ -485,6 +536,11 @@ l'image) ; redémarrer Celery beat (expiration des réservations toutes les 5 mi
 vérifier que le webhook Paystack pointe toujours sur `/api/paystack/webhook/` ; attribuer `emploi_business.*`
 (modération, vérification) ; tester un paiement en mode sandbox ; puis activer `emploi`, `business`, `billetterie`.
 
+Lot 08 : `python manage.py migrate academy quiz kids mentorat` ; redémarrer Celery beat (quiz du jour à 00:05,
+badges « Podium » à 00:20) ; faire valider les questions (`formation.manage`), produire et valider les contenus
+Kids, relire et activer les modèles de parcours ; mettre des parcours en ligne et désigner les formateurs ; puis
+activer `academy`, `quiz`, `kids`, `mentorat`.
+
 ## 7. Matrice des 30 innovations
 
 Légende : **Existant** (en production) · **Partiel** (base présente, à compléter) · **À développer** · colonne « Testé » = tests automatisés ou recette appareil existants.
@@ -512,10 +568,10 @@ Légende : **Existant** (en production) · **Partiel** (base présente, à compl
 | INN-19 | Alliance Business | Livré (non déployé) | Annuaire vérifié, fiches (photos, services, contacts, position), recherche et proximité, favoris, mise en relation, référentiel commun des compétences (lot 07 v2) | Oui (API + console + portail + Flutter) |
 | INN-20 | Bénévolat | Existant (non activé) | Missions, engagements, profil (compétences, disponibilités), mobilisation ciblée, présences, rappels (lot 07) | Oui (API + console + portail + Flutter) |
 | INN-21 | Financement participatif | Existant (non activé) | Campagnes, objectifs, dons Paystack, progression, justificatifs, rapports (lot 07) ; reste : reçus fiscaux | Oui (API + console + portail + Flutter) |
-| INN-22 | Alliance Academy | Partiel | Formations, sessions, modules, inscriptions, présences, notes (console lot 02) | Oui (API + appareil + console) |
-| INN-23 | Quiz bibliques | À développer | — | — |
-| INN-24 | Alliance Kids | À développer | — | — |
-| INN-25 | Mentorat | À développer | Sacrements (suivi) | — |
+| INN-22 | Alliance Academy | Livré (non déployé) | Formations, sessions, présences (lot 02) ; cours en ligne (chapitres, vidéo, audio, PDF), évaluations, progression, certificats PDF à QR, espace formateur (lot 08) | Oui (API + console + portail + Flutter) |
+| INN-23 | Quiz bibliques | Livré (non déployé) | Banque validée à références bibliques, quiz du jour, entraînement, challenges, corrections, séries et badges (lot 08) | Oui (API + console + portail + Flutter) |
+| INN-24 | Alliance Kids | Livré (non déployé) | Profils supervisés, code et contrôle parental, contenus validés par âge, jeux, journal ; contenus à produire (lot 08) | Oui (API + console + portail + Flutter) |
+| INN-25 | Mentorat | Livré (non déployé) | Mentors validés, demandes, affectations, parcours (baptême), objectifs, notes, rencontres via la pastorale (lot 08) | Oui (API + console + portail + Flutter) |
 | INN-26 | Découverte | Partiel | Portail public : assemblées sur carte, événements publiés, formations, Bible, pages « Découvrir », SEO (lot 05) | Oui (API + SEO + Vitest) |
 | INN-27 | Invitation digitale | Existant (non activé) | Liens d'invitation personnels (prénom seul), événement joint, compteur, WhatsApp / partage natif, partage et « Inviter un proche » dans l'application 1.5.0 (lot 05) | Oui (API + Vitest + Flutter + appareil) |
 | INN-28 | Radio et médiathèque | Partiel | Médiathèque (vidéo, audio, PDF, séries, téléchargement autorisé), flux podcast RSS (lot 06) ; reste : radio, Bible audio, playlists | Oui (API + console + portail + Flutter) |
