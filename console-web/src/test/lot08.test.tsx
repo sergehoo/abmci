@@ -52,4 +52,43 @@ describe("Lot 08 — Academy et quiz", () => {
     await user.click(within(dialog).getByRole("button", { name: /chapitre/i }));
     await waitFor(() => expect(JSON.parse(corps!)).toEqual({ titre: "Le salut", ordre: 1 }));
   });
+
+  it("kids : valide un contenu proposé", async () => {
+    let corps: string | undefined;
+    const contenu = { id: 8, titre: "Daniel et les lions", type: "histoire", type_label: "Histoire biblique", tranches: ["6-8"], resume: "", texte: "Daniel priait…", youtube_id: "", audio: null,
+      image: null, jeu: "", reference: "Daniel 6", statut: "propose", statut_label: "À valider", auteur: "Awa Koné", valide_par: null, vues: 0 };
+    mockApi((url, init) => {
+      if (url.endsWith("/console/session/")) return { body: resp };
+      if (url.endsWith("/console/kids/contenus/8/") && init?.method === "POST") { corps = init.body as string; return { body: { ...contenu, statut: "valide" } }; }
+      if (url.includes("/console/kids/statistiques/")) return { body: { profils: 3, familles: 2, par_tranche: {}, activites: [] } };
+      if (url.includes("/console/kids/contenus/")) return { body: { count: 1, results: [contenu], compteurs: { propose: 1 }, types: [], tranches: [], livres: [], droits: { update: true, manage: true } } };
+      return { status: 404 };
+    });
+    renderRoutes(routes, "/formations/kids");
+    const user = userEvent.setup();
+    expect(await screen.findByText("Daniel 6")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /valider/i }));
+    await waitFor(() => expect(JSON.parse(corps!)).toEqual({ action: "valider" }));
+  });
+
+  it("mentorat : attribue un mentor avec un parcours", async () => {
+    let corps: string | undefined;
+    const pastorale: Session = { ...session, permissions: { ...session.permissions, "pastorale.view": [3], "pastorale.manage": [3] } };
+    mockApi((url, init) => {
+      if (url.endsWith("/console/session/")) return { body: pastorale };
+      if (url.endsWith("/console/mentorat/demandes/4/") && init?.method === "POST") { corps = init.body as string; return { status: 201, body: { statut: "affectee" } }; }
+      if (url.includes("/console/mentorat/demandes/")) return { body: [{ id: 4, demandeur: "Jean Yao", type: "bapteme", type_label: "Préparation au baptême", message: "Je souhaite être baptisé.", statut_label: "En attente", eglise: { id: 3, name: "ABMCI Cocody" }, le: "2026-11-27T08:00:00Z", mentor_souhaite: null, droits: { manage: true } }] };
+      if (url.includes("/console/mentorat/mentors/")) return { body: [{ id: 2, nom: "Paul Kouassi", email: "", domaines: ["bapteme"], presentation: "", eglise: "ABMCI Cocody", statut: "valide", statut_label: "Validé", capacite: 3, disponible: true, actifs: 1, droits: { manage: true } }] };
+      if (url.includes("/console/mentorat/modeles/")) return { body: { modeles: [{ id: 1, type: "bapteme", type_label: "Préparation au baptême", titre: "Préparation au baptême", etapes: [{ titre: "Témoignage", description: "" }], actif: true, eglise: null, cours_academy: null }], types: [], cours: [] } };
+      return { status: 404 };
+    });
+    renderRoutes(routes, "/pastorale/mentorat");
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: /Jean Yao/ }));
+    const dialog = await screen.findByRole("dialog");
+    await user.selectOptions(await within(dialog).findByLabelText("Mentor"), "2");
+    await user.selectOptions(within(dialog).getByLabelText(/Parcours/), "1");
+    await user.click(within(dialog).getByRole("button", { name: "Attribuer" }));
+    await waitFor(() => expect(JSON.parse(corps!)).toMatchObject({ action: "affecter", mentor: 2, modele: 1 }));
+  });
 });

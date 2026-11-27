@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { BookOpen, BookOpenCheck, Briefcase, GraduationCap, CalendarCheck, Handshake, HandHeart, HeartHandshake, Home, LifeBuoy, LogOut, MessagesSquare, Mic, Newspaper, NotebookPen, Sparkles, Store, Ticket } from "lucide-react";
+import { Baby, BookOpen, BookOpenCheck, Briefcase, Compass, GraduationCap, CalendarCheck, Handshake, HandHeart, HeartHandshake, Home, LifeBuoy, LogOut, MessagesSquare, Mic, Newspaper, NotebookPen, Sparkles, Store, Ticket } from "lucide-react";
 import { Navigate, NavLink, Outlet, useLocation } from "react-router";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/primitives";
@@ -24,6 +24,8 @@ const ONGLETS: { to: string; label: string; icone: typeof Home; espace?: keyof E
   { to: "/espace/billets", label: "Mes billets", icone: Ticket, espace: "billets" },
   { to: "/espace/academy", label: "Mes cours", icone: GraduationCap, espace: "academy" },
   { to: "/espace/quiz", label: "Quiz", icone: BookOpenCheck, espace: "quiz" },
+  { to: "/espace/kids", label: "Kids", icone: Baby, espace: "kids" },
+  { to: "/espace/mentorat", label: "Mentorat", icone: Compass, espace: "mentorat" },
   { to: "/espace/emploi", label: "Emploi", icone: Briefcase, espace: "emploi" },
   { to: "/espace/business", label: "Business", icone: Store, espace: "business" },
 ];

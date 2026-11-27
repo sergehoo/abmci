@@ -7,7 +7,7 @@ import { mockApi, renderRoutes } from "./utils";
 
 const membre: Membre = {
   id: 7, prenom: "Awa", nom: "Koné", email: "awa@ex.ci", eglise: null,
-  espaces: { fil: false, prieres: false, messagerie: false, dons: true, entraide: false, academy: true, quiz: true },
+  espaces: { fil: false, prieres: false, messagerie: false, dons: true, entraide: false, academy: true, quiz: true, kids: true, mentorat: true },
 };
 type Appel = { url: string; init?: RequestInit };
 
@@ -72,5 +72,47 @@ describe("Lot 08 — portail", () => {
     expect(screen.getByText("Matthieu 2:1")).toBeInTheDocument();
     const envoi = appels.find((a) => a.init?.method === "POST");
     expect(JSON.parse(envoi!.init!.body as string).reponses).toEqual({ 5: 1 });
+  });
+
+  it("kids : mode enfant, jeu du verset, sortie protégée par le code parent", async () => {
+    const appels: Appel[] = [];
+    const enfant = { id: 2, prenom: "Noé", annee_naissance: 2019, avatar: "lion", tranche: "6-8", minutes_par_jour: 30, heure_debut: null, heure_fin: null, types_autorises: [], minutes_aujourdhui: 0, acces: true, raison: "" };
+    api({
+      "POST /kids/enfants/2/activites/": { juste: true, verset: "Dieu est amour", reference: "1 Jean 4:8" },
+      "POST /kids/code/": { valide: true },
+      "/kids/enfants/2/contenus/7/": { id: 7, titre: "Verset du jour", type: "jeu", type_label: "Jeu", resume: "", image: null, duree_minutes: 5, jeu: "verset", reference: "1 Jean 4:8", texte: "", mots: ["amour", "Dieu", "est"] },
+      "/kids/enfants/2/contenus/": { acces: true, contenus: [{ id: 7, titre: "Verset du jour", type: "jeu", type_label: "Jeu", resume: "", image: null, duree_minutes: 5, jeu: "verset", reference: "1 Jean 4:8" }] },
+      "/kids/enfants/2/journal/": { par_jour: [], activites: [] },
+      "/kids/": { code_defini: true, enfants: [enfant], avatars: ["lion"], types: [] },
+    }, appels);
+    renderRoutes(routes, "/espace/kids");
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Mode enfant" }));
+    await user.click(await screen.findByRole("button", { name: /Verset du jour/ }));
+    for (const mot of ["Dieu", "est", "amour"]) await user.click(await screen.findByRole("button", { name: mot }));
+    await user.click(screen.getByRole("button", { name: "Vérifier" }));
+    expect(await screen.findByText(/Bravo, c'est juste/)).toBeInTheDocument();
+    const activite = appels.find((a) => a.init?.method === "POST" && a.url.includes("/activites/"));
+    expect(JSON.parse(activite!.init!.body as string)).toMatchObject({ contenu: 7, ordre: ["Dieu", "est", "amour"] });
+    await user.click(screen.getByRole("button", { name: /Parent/ }));
+    await user.type(screen.getByLabelText("Code parent"), "2468");
+    await user.click(screen.getByRole("button", { name: "OK" }));
+    expect(await screen.findByRole("button", { name: "Mode enfant" })).toBeInTheDocument();
+  });
+
+  it("mentorat : demande d'accompagnement", async () => {
+    const appels: Appel[] = [];
+    api({
+      "POST /mentorat/demandes/": { id: 1 },
+      "/mentorat/": { types: [{ code: "bapteme", label: "Préparation au baptême" }, { code: "discipulat", label: "Discipulat" }], demandes: [], accompagnements: [], mentor: null, mentores: [], a_une_assemblee: true },
+    }, appels);
+    renderRoutes(routes, "/espace/mentorat");
+    const user = userEvent.setup();
+    await user.selectOptions(await screen.findByLabelText("Je souhaite"), "bapteme");
+    await user.type(screen.getByLabelText(/Vos attentes/), "Je veux me faire baptiser.");
+    await user.click(screen.getByRole("button", { name: "Envoyer ma demande" }));
+    await screen.findByRole("button", { name: "Envoyer ma demande" });
+    const envoi = appels.find((a) => a.init?.method === "POST" && a.url.includes("/mentorat/demandes/"));
+    expect(JSON.parse(envoi!.init!.body as string)).toEqual({ type: "bapteme", message: "Je veux me faire baptiser.", eglise: null });
   });
 });
