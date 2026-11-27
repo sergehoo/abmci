@@ -580,7 +580,38 @@ Décision : **NO-GO production, GO staging** — détail et conditions dans `doc
   « Signaler »), formations, campagnes, solidarité, bénévolat, assemblées (carte, liste, détail), annonces, paramètres,
   sécurité ; couleurs figées et police Poppins remplacées par le thème (mode sombre cohérent). Captures avant/après et
   recette sur Samsung (backend local, flags activés) : publication réelle depuis « Publier » vérifiée de bout en bout.
-- **Tests** : backend 230/231 (1 test WebSocket instable sous charge, vert isolé), console 34, Flutter 60/60.
+- **Recette E2E finale (27 novembre 2026)**, ordre mobile → backend → console → portail → transversal, sur le
+  backend local servi en ASGI (Uvicorn), données de recette, capture SMTP locale, aucun appel extérieur :
+  - *Mobile (Samsung)* : les 28 fonctionnalités du catalogue s'ouvrent sans erreur ni réponse HTTP ≥ 400 ; réaction,
+    commentaire, story et prière privée créés depuis l'appareil ; hors ligne : cache conservé, reprise au retour du
+    réseau ; expiration de session → retour propre à la connexion. Corrigé : options Anonyme / Privée de la demande de
+    prière masquées par le bouton fixe (une prière « privée » partait publique) ; « Mes dons » + reçu PDF ajoutés.
+  - *Backend* : 263 → 231 tests expliqué (40 tests `api` plus découverts faute de `api/__init__.py`) et corrigé ;
+    test WebSocket stabilisé (drapeaux effacés par un `TransactionTestCase`) ; WebSockets réellement servis par
+    Uvicorn (`websockets` ajouté aux dépendances, la messagerie temps réel renvoyait 404 sous WSGI).
+  - *Console* : 37 pages SPA (13 modules) + pages IA + 28 pages en accès transitoire parcourues sans erreur ni appel en
+    échec ; nouvelle page **Dons** (filtres, totaux par statut, « à vérifier », rapprochement, export réservé) ;
+    intitulés « (ancienne interface) » ; barres d'actions qui débordaient à 375 px corrigées.
+  - *Portail* : 13 pages publiques + 404 et 20 pages de l'espace membre parcourues (titres, SEO, 375 px sans
+    débordement, PWA vérifiée côté serveur). Ajoutés : **inscription web** et **mot de passe oublié** (mêmes règles que
+    l'application, sans énumération), **reçu PDF** des dons, notification à la confirmation d'un don, onglet courant
+    toujours visible sur mobile ; page de confirmation d'e-mail habillée.
+  - *Transversal* : 8 chaînes, 43 étapes vertes (`scripts/recette/chaines_e2e.py`, rejouable sur le staging) —
+    inscription → validation → accès ; publication → modération → diffusion → interactions ; RDV → confirmation →
+    rappel ; événement → billet QR → contrôle → attestation ; aide → décision → notification ; formation →
+    évaluation → certificat ; emploi → candidature → suivi ; paiement → webhook signé → reçu → rapprochement
+    (**simulé** : pas de sandbox Paystack).
+  - *Anomalies corrigées en plus* : une adresse non vérifiée pouvait être réinscrite (**second compte avec le même
+    e-mail**, application comprise) ; lien de réinitialisation et page de retour Paystack **codés en dur vers la
+    production** (un staging y renvoyait ses utilisateurs) et liens de stores fictifs ; commentaire non notifié à
+    l'auteur ; vérification manuelle d'un don sans notification ; noms accessibles erronés ; définitions en double
+    dans `api/views.py`.
+  - *Nettoyage* : 20 fichiers Dart jamais importés, 4 dépendances qu'ils étaient seuls à utiliser (`dio`,
+    `jwt_decoder`, `workmanager`, `flutter_background_service`), la déclaration de service Workmanager (classe
+    inexistante) et la permission `FOREGROUND_SERVICE_DATA_SYNC` (aucun service de premier plan), 6 images et une
+    base SQLite sans référence, 3 utilitaires du portail ; avertissements d'analyse Flutter ramenés à zéro.
+- **Tests** : backend 278/278 ; console 35 (12 fichiers) + build ; portail 42 (9 fichiers) + build ; Flutter
+  60/60, `flutter analyze` sans erreur ni avertissement ; APK profil compilé (AAB reporté, à la demande).
 
 ## 6. Déploiement de la console (quand validé)
 
@@ -626,37 +657,37 @@ Lot 09 : reconstruire l'image (dépendance `anthropic`), `python manage.py migra
 
 ## 7. Matrice des 30 innovations
 
-Légende : **Existant** (en production) · **Partiel** (base présente, à compléter) · **À développer** · colonne « Testé » = tests automatisés ou recette appareil existants.
+Légende : **Existant** (en production) · **Partiel** (base présente, à compléter) · **À développer** · colonne « Testé » = tests automatisés ou recette appareil existants · colonne « Recette finale » : **Recetté** (parcours réel : appareil, navigateur ou HTTP de bout en bout), **Simulé** (service externe remplacé : paiement par webhook signé, IA simulée), **Bloqué** (dépend d'un accès externe absent).
 
-| ID | Module | Statut | Existant réutilisable | Testé |
-|---|---|---|---|---|
-| INN-01 | Fil d'actualité | Livré (non déployé) | Fil communautaire (texte, photos, réactions, commentaires) — lot 04 ; accueil de l'application en réseau social, publication rapide (lot 10) ; reste : vidéos et partages dans les publications | Oui (API + console + Flutter) |
-| INN-02 | Communautés | Partiel | Groupes publics / privés, adhésions, responsables — lot 04 | Oui (API + console) |
-| INN-03 | Messagerie | Partiel | Conversations privées / collectives, temps réel, vocaux, lecture (lot 04 v2), messagerie web du portail (lot 05 v2) ; reste : appels | Oui (API + WebSocket + Flutter + Vitest) |
-| INN-04 | Stories | Existant (non activé) | Stories 24 h, audience, vues, réactions (lot 04 v2) ; en tête de l'accueil et dans « Publier » (lot 10) | Oui (API + Flutter) |
-| INN-05 | Assistant spirituel | Livré (non déployé) | Réponses fondées sur la Bible en base et les enseignements publiés, citations exactes, historique privé, orientation pastorale et urgences, voix (lot 09) ; dictée vocale native, citations vérifiées, paramètres et plafond console (lot 10) | Oui (API simulée + portail + Flutter) — essai réel en attente d'une clé |
-| INN-06 | Prédications intelligentes | Livré (non déployé) | Transcription importée (VTT/SRT), résumé, chapitres, versets, fiche de méditation, relecture, recherche plein texte (lot 09) ; transcription automatique de l'audio (lot 10, service Whisper à fournir) | Oui (API simulée + console + portail + Flutter) |
-| INN-07 | Parcours spirituel | Existant (non activé) | Plans de lecture générés depuis la Bible, méditations, rappel quotidien, suivi privé (lot 06 v2) ; verset du jour, lecteur Bible | Oui (API + console + portail + Flutter) |
-| INN-08 | Traduction | Livré (non déployé) | Sous-titres, résumé et fiche en anglais, dioula et baoulé (expérimentaux), relecture humaine, .vtt / .srt (lot 09) | Oui (API simulée + console + portail) |
-| INN-09 | Mur de prières | Livré (non déployé) | Demandes publiques / anonymes, « Je prie pour toi », commentaires, audio, modération réversible (lot 02), mur web (lot 05 v2), témoignages d'exaucement (lot 06) ; demandes privées réservées aux pasteurs (lot 10) | Oui (API + appareil + Vitest + Flutter) |
-| INN-10 | Rendez-vous pastoral | Existant (non activé) | Disponibilités, réservation, demande libre, confirmation, rappels, annulation, sur place / téléphone / visio, confidentialité tracée (lot 06) | Oui (API + console + portail + Flutter) |
-| INN-11 | Journal spirituel | Existant (non activé) | Notes privées, références, favoris, recherche, export texte / JSON (lot 06 v2) | Oui (API + portail + Flutter) |
-| INN-12 | Salons de prière | Partiel | Programmation, sujets, modérateurs, inscriptions, rappels, lien audio externe réservé aux inscrits (lot 06 v2) ; reste : audio intégré | Oui (API + console + portail + Flutter) |
-| INN-13 | Église en ligne | Partiel | Hub YouTube, prédications du portail (lot 05 v2), médiathèque éditorialisée avec références bibliques et podcasts (lot 06) ; reste : commentaires des replays | Oui (flux réel + tests) |
-| INN-14 | Événements intelligents | Livré (non déployé) | Événements, récurrence, QR de présence, inscriptions et présences (lot 02), programme et intervenants, attestations PDF vérifiables (lot 06 v2), billetterie gratuite / Paystack, quotas, PDF et QR signés, contrôle anti-double scan, remboursements et rapprochement (lot 07 v2) | Oui (API + console + portail + Flutter) |
-| INN-15 | Cartographie | Partiel | Assemblées géolocalisées (PostGIS), carte OpenStreetMap publique et « près de moi » (lot 05) | Oui (API portail) |
-| INN-16 | Alliance ID | Existant (non déployé) | Numéro permanent, carte à QR signé révocable, rattachements, doublons (lot 04) | Oui (API + console + Flutter) |
-| INN-17 | Alliance Solidarité | Existant (non activé) | Demandes d'aide, instruction, décision, remises, suivi, statistiques anonymisées (lot 07) ; signalements d'assistance (lot 05 v2) | Oui (API + console + portail + Flutter) |
-| INN-18 | Alliance Emploi | Livré (non déployé) | Offres modérées, profils, CV privés, candidatures et suivi, favoris, alertes, recherche (lot 07 v2) | Oui (API + console + portail + Flutter) |
-| INN-19 | Alliance Business | Livré (non déployé) | Annuaire vérifié, fiches (photos, services, contacts, position), recherche et proximité, favoris, mise en relation, référentiel commun des compétences (lot 07 v2) | Oui (API + console + portail + Flutter) |
-| INN-20 | Bénévolat | Existant (non activé) | Missions, engagements, profil (compétences, disponibilités), mobilisation ciblée, présences, rappels (lot 07) | Oui (API + console + portail + Flutter) |
-| INN-21 | Financement participatif | Existant (non activé) | Campagnes, objectifs, dons Paystack, progression, justificatifs, rapports (lot 07) ; reste : reçus fiscaux | Oui (API + console + portail + Flutter) |
-| INN-22 | Alliance Academy | Livré (non déployé) | Formations, sessions, présences (lot 02) ; cours en ligne (chapitres, vidéo, audio, PDF), évaluations, progression, certificats PDF à QR, espace formateur (lot 08) | Oui (API + console + portail + Flutter) |
-| INN-23 | Quiz bibliques | Livré (non déployé) | Banque validée à références bibliques, quiz du jour, entraînement, challenges, corrections, séries et badges (lot 08) | Oui (API + console + portail + Flutter) |
-| INN-24 | Alliance Kids | Livré (non déployé) | Profils supervisés, code et contrôle parental, contenus validés par âge, jeux, journal ; contenus à produire (lot 08) | Oui (API + console + portail + Flutter) |
-| INN-25 | Mentorat | Livré (non déployé) | Mentors validés, demandes, affectations, parcours (baptême), objectifs, notes, rencontres via la pastorale (lot 08) | Oui (API + console + portail + Flutter) |
-| INN-26 | Découverte | Partiel | Portail public : assemblées sur carte, événements publiés, formations, Bible, pages « Découvrir », SEO (lot 05) ; onglet Découvrir de l'application : 7 univers, recherche, accès rapides (lot 10) | Oui (API + SEO + Vitest + Flutter) |
-| INN-27 | Invitation digitale | Existant (non activé) | Liens d'invitation personnels (prénom seul), événement joint, compteur, WhatsApp / partage natif, partage et « Inviter un proche » dans l'application 1.5.0 (lot 05) | Oui (API + Vitest + Flutter + appareil) |
-| INN-28 | Radio et médiathèque | Partiel | Médiathèque (vidéo, audio, PDF, séries, téléchargement autorisé), flux podcast RSS (lot 06) ; reste : radio, Bible audio, playlists | Oui (API + console + portail + Flutter) |
-| INN-29 | Observatoire | Partiel | Tableau de bord (lot 01), rapports périodiques par assemblée et exports cloisonnés (lot 02) | Oui (lots 01-02) |
-| INN-30 | Copilote administratif IA | Livré (non déployé) | Questions sur les données autorisées (outils RBAC, agrégats), synthèses, brouillons, consommation (lot 09) | Oui (API simulée + console) |
+| ID | Module | Statut | Existant réutilisable | Testé | Recette finale (27/11) |
+|---|---|---|---|---|---|
+| INN-01 | Fil d'actualité | Livré (non déployé) | Fil communautaire (texte, photos, réactions, commentaires) — lot 04 ; accueil de l'application en réseau social, publication rapide (lot 10) ; reste : vidéos et partages dans les publications | Oui (API + console + Flutter) | Recetté (appareil, chaîne B, portail) |
+| INN-02 | Communautés | Partiel | Groupes publics / privés, adhésions, responsables — lot 04 | Oui (API + console) | Recetté (écrans app, console) |
+| INN-03 | Messagerie | Partiel | Conversations privées / collectives, temps réel, vocaux, lecture (lot 04 v2), messagerie web du portail (lot 05 v2) ; reste : appels | Oui (API + WebSocket + Flutter + Vitest) | Recetté (WebSocket ASGI, app, portail) ; push bloqué (Firebase) |
+| INN-04 | Stories | Existant (non activé) | Stories 24 h, audience, vues, réactions (lot 04 v2) ; en tête de l'accueil et dans « Publier » (lot 10) | Oui (API + Flutter) | Recetté (story créée depuis l'appareil) |
+| INN-05 | Assistant spirituel | Livré (non déployé) | Réponses fondées sur la Bible en base et les enseignements publiés, citations exactes, historique privé, orientation pastorale et urgences, voix (lot 09) ; dictée vocale native, citations vérifiées, paramètres et plafond console (lot 10) | Oui (API simulée + portail + Flutter) — essai réel en attente d'une clé | Bloqué (aucune clé IA) ; écrans recettés, réponses simulées en tests |
+| INN-06 | Prédications intelligentes | Livré (non déployé) | Transcription importée (VTT/SRT), résumé, chapitres, versets, fiche de méditation, relecture, recherche plein texte (lot 09) ; transcription automatique de l'audio (lot 10, service Whisper à fournir) | Oui (API simulée + console + portail + Flutter) | Simulé (IA simulée) ; transcription bloquée (service Whisper) |
+| INN-07 | Parcours spirituel | Existant (non activé) | Plans de lecture générés depuis la Bible, méditations, rappel quotidien, suivi privé (lot 06 v2) ; verset du jour, lecteur Bible | Oui (API + console + portail + Flutter) | Recetté (app, portail) |
+| INN-08 | Traduction | Livré (non déployé) | Sous-titres, résumé et fiche en anglais, dioula et baoulé (expérimentaux), relecture humaine, .vtt / .srt (lot 09) | Oui (API simulée + console + portail) | Simulé (IA simulée) |
+| INN-09 | Mur de prières | Livré (non déployé) | Demandes publiques / anonymes, « Je prie pour toi », commentaires, audio, modération réversible (lot 02), mur web (lot 05 v2), témoignages d'exaucement (lot 06) ; demandes privées réservées aux pasteurs (lot 10) | Oui (API + appareil + Vitest + Flutter) | Recetté (prière privée depuis l'appareil) |
+| INN-10 | Rendez-vous pastoral | Existant (non activé) | Disponibilités, réservation, demande libre, confirmation, rappels, annulation, sur place / téléphone / visio, confidentialité tracée (lot 06) | Oui (API + console + portail + Flutter) | Recetté (chaîne C : confirmation, rappel) |
+| INN-11 | Journal spirituel | Existant (non activé) | Notes privées, références, favoris, recherche, export texte / JSON (lot 06 v2) | Oui (API + portail + Flutter) | Recetté (app, portail) |
+| INN-12 | Salons de prière | Partiel | Programmation, sujets, modérateurs, inscriptions, rappels, lien audio externe réservé aux inscrits (lot 06 v2) ; reste : audio intégré | Oui (API + console + portail + Flutter) | Recetté (écrans) ; audio intégré absent |
+| INN-13 | Église en ligne | Partiel | Hub YouTube, prédications du portail (lot 05 v2), médiathèque éditorialisée avec références bibliques et podcasts (lot 06) ; reste : commentaires des replays | Oui (flux réel + tests) | Recetté (pages prédications, médiathèque) |
+| INN-14 | Événements intelligents | Livré (non déployé) | Événements, récurrence, QR de présence, inscriptions et présences (lot 02), programme et intervenants, attestations PDF vérifiables (lot 06 v2), billetterie gratuite / Paystack, quotas, PDF et QR signés, contrôle anti-double scan, remboursements et rapprochement (lot 07 v2) | Oui (API + console + portail + Flutter) | Recetté (chaîne D : billet QR, contrôle, attestation) ; billet payant simulé |
+| INN-15 | Cartographie | Livré (non déployé) | Assemblées géolocalisées (PostGIS), carte OpenStreetMap publique et « près de moi » (lot 05) ; carte, liste et détail dans l'application (lot 10) | Oui (API portail) | Recetté (carte portail et application) |
+| INN-16 | Alliance ID | Existant (non déployé) | Numéro permanent, carte à QR signé révocable, rattachements, doublons (lot 04) | Oui (API + console + Flutter) | Recetté (chaîne A, carte du portail) |
+| INN-17 | Alliance Solidarité | Existant (non activé) | Demandes d'aide, instruction, décision, remises, suivi, statistiques anonymisées (lot 07) ; signalements d'assistance (lot 05 v2) | Oui (API + console + portail + Flutter) | Recetté (chaîne E : décision, notification) |
+| INN-18 | Alliance Emploi | Livré (non déployé) | Offres modérées, profils, CV privés, candidatures et suivi, favoris, alertes, recherche (lot 07 v2) | Oui (API + console + portail + Flutter) | Recetté (chaîne G : modération, candidature, suivi) |
+| INN-19 | Alliance Business | Livré (non déployé) | Annuaire vérifié, fiches (photos, services, contacts, position), recherche et proximité, favoris, mise en relation, référentiel commun des compétences (lot 07 v2) | Oui (API + console + portail + Flutter) | Recetté (écrans app, portail, console) |
+| INN-20 | Bénévolat | Existant (non activé) | Missions, engagements, profil (compétences, disponibilités), mobilisation ciblée, présences, rappels (lot 07) | Oui (API + console + portail + Flutter) | Recetté (écrans app, portail, console) |
+| INN-21 | Financement participatif | Existant (non activé) | Campagnes, objectifs, dons Paystack, progression, justificatifs, rapports (lot 07) ; reçu PDF de chaque don confirmé (application, portail, lot 10) ; reste : mentions fiscales à valider | Oui (API + console + portail + Flutter) | Simulé (webhook signé, pas de sandbox Paystack) ; reçus recettés |
+| INN-22 | Alliance Academy | Livré (non déployé) | Formations, sessions, présences (lot 02) ; cours en ligne (chapitres, vidéo, audio, PDF), évaluations, progression, certificats PDF à QR, espace formateur (lot 08) | Oui (API + console + portail + Flutter) | Recetté (chaîne F : évaluation, certificat) |
+| INN-23 | Quiz bibliques | Livré (non déployé) | Banque validée à références bibliques, quiz du jour, entraînement, challenges, corrections, séries et badges (lot 08) | Oui (API + console + portail + Flutter) | Recetté (écrans app, portail) |
+| INN-24 | Alliance Kids | Livré (non déployé) | Profils supervisés, code et contrôle parental, contenus validés par âge, jeux, journal ; contenus à produire (lot 08) | Oui (API + console + portail + Flutter) | Recetté (écrans) ; contenus à produire |
+| INN-25 | Mentorat | Livré (non déployé) | Mentors validés, demandes, affectations, parcours (baptême), objectifs, notes, rencontres via la pastorale (lot 08) | Oui (API + console + portail + Flutter) | Recetté (écrans app, portail, console) |
+| INN-26 | Découverte | Livré (non déployé) | Portail public : assemblées sur carte, événements publiés, formations, Bible, pages « Découvrir », SEO (lot 05) ; onglet Découvrir de l'application : 7 univers, recherche, accès rapides ; inscription et mot de passe oublié sur le web (lot 10) | Oui (API + SEO + Vitest + Flutter) | Recetté (portail public, inscription web, Découvrir) |
+| INN-27 | Invitation digitale | Existant (non activé) | Liens d'invitation personnels (prénom seul), événement joint, compteur, WhatsApp / partage natif, partage et « Inviter un proche » dans l'application 1.5.0 (lot 05) | Oui (API + Vitest + Flutter + appareil) | Recetté (tests + appareil, lots 05-06) |
+| INN-28 | Radio et médiathèque | Partiel | Médiathèque (vidéo, audio, PDF, séries, téléchargement autorisé), flux podcast RSS (lot 06) ; reste : radio, Bible audio, playlists | Oui (API + console + portail + Flutter) | Recetté (médiathèque) ; radio absente |
+| INN-29 | Observatoire | Partiel | Tableau de bord (lot 01), rapports périodiques par assemblée et exports cloisonnés (lot 02) | Oui (lots 01-02) | Recetté (tableau de bord console) |
+| INN-30 | Copilote administratif IA | Livré (non déployé) | Questions sur les données autorisées (outils RBAC, agrégats), synthèses, brouillons, consommation (lot 09) | Oui (API simulée + console) | Bloqué (aucune clé IA) ; simulé en tests |
