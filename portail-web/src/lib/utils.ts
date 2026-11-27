@@ -20,16 +20,6 @@ export function formatMoney(n: number, currency: string) {
   }
 }
 
-const mois = new Intl.DateTimeFormat("fr-FR", { month: "short" });
-const moisAnnee = new Intl.DateTimeFormat("fr-FR", { month: "long", year: "numeric" });
-
-/** « 2026-03 » → « mars » (ou « mars 2026 » en version longue) */
-export function formatMonth(ym: string, long = false) {
-  const [y, m] = ym.split("-").map(Number);
-  const d = new Date(y, m - 1, 1);
-  return (long ? moisAnnee : mois).format(d).replace(".", "");
-}
-
 const dateHeure = new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeStyle: "short" });
 
 export function formatDateTime(iso: string) {
@@ -37,11 +27,6 @@ export function formatDateTime(iso: string) {
 }
 
 /** Variation en % vs période précédente ; null si non calculable. */
-export function delta(value: number, previous?: number | null) {
-  if (previous === undefined || previous === null || previous === 0) return null;
-  return Math.round(((value - previous) / previous) * 100);
-}
-
 const dateSeule = new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium" });
 
 /** « 2026-11-20 » ou ISO complet → « 20 nov. 2026 » ; « — » si vide. */
@@ -49,14 +34,6 @@ export function formatDate(value: string | null | undefined) {
   if (!value) return "—";
   const d = /^\d{4}-\d{2}-\d{2}$/.test(value) ? new Date(`${value}T00:00:00`) : new Date(value);
   return Number.isNaN(d.getTime()) ? value : dateSeule.format(d);
-}
-
-/** ISO → valeur d'un <input type="datetime-local"> (heure locale). */
-export function versSaisieLocale(iso: string | null | undefined) {
-  if (!iso) return "";
-  const d = new Date(iso);
-  const p = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
 }
 
 /** Valeur d'un <input type="datetime-local"> → ISO (fuseau du navigateur). */
