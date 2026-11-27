@@ -15,8 +15,12 @@ const ENTREES: { to: string; label: string; alternative?: string }[] = [
 
 /** La médiathèque, une fois ouverte, remplace l'entrée « Prédications » (qui reste accessible depuis elle). */
 function useNav() {
-  const mediatheque = useAccueil().data?.mediatheque;
-  return ENTREES.map((e) => (e.alternative && mediatheque ? { to: e.alternative, label: "Médiathèque" } : e));
+  const accueil = useAccueil().data;
+  const mediatheque = accueil?.mediatheque;
+  const entrees = ENTREES.map((e) => (e.alternative && mediatheque ? { to: e.alternative, label: "Médiathèque" } : e));
+  if (accueil?.modules?.emploi) entrees.push({ to: "/emploi", label: "Emploi" });
+  if (accueil?.modules?.annuaire) entrees.push({ to: "/annuaire", label: "Annuaire" });
+  return entrees;
 }
 
 function lienNav({ isActive }: { isActive: boolean }) {

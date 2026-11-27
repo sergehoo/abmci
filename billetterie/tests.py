@@ -15,7 +15,7 @@ from django.utils import timezone
 from rest_framework.test import APIClient
 
 from abmci.factories import make_eglise, make_user
-from emploi.tests import PUSH, BaseModules
+from emploi.tests import MEDIA, PUSH, BaseModules
 from event.models import Evenement, ParticipationEvenement
 from rbac.models import FeatureFlag
 
@@ -203,7 +203,7 @@ class BilletterieTests(BaseModules):
         self.assertIn("Entrée libre", csv.content.decode())
 
 
-@override_settings(PAYSTACK_SECRET_KEY=CLE)
+@override_settings(PAYSTACK_SECRET_KEY=CLE, MEDIA_ROOT=MEDIA)
 class ConcurrenceTests(TransactionTestCase):
     """Accès réellement simultanés (une connexion PostgreSQL par fil d'exécution)."""
 

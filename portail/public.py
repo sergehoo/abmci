@@ -25,6 +25,8 @@ from formation.models import Formation, FormationInscription, FormationSession
 from rbac.models import FeatureFlag, ParametresMobile
 from rbac.services import resolve_grants
 
+from abmci.services.acces import ouvert_au_public
+
 from .medias import predications
 from .models import Invitation, PagePortail, ParametresPortail
 
@@ -184,6 +186,7 @@ class AccueilView(PublicView):
             "predications": predications(reglages, limite=3)["videos"],
             "mediatheque": mediatheque_accueil(request),
             "campagnes": campagnes_accueil(request),
+            "modules": {"emploi": ouvert_au_public("emploi"), "annuaire": ouvert_au_public("business")},
             "contact": contact(reglages),
             "apercu": self.apercu,
         })

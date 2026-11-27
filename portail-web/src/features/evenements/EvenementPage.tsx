@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { usePublic, useTitre } from "@/lib/queries";
 import type { Evenement } from "@/lib/types";
 import { formatHeure, formatPlage } from "@/lib/utils";
+import { BilletsEvenement } from "@/features/billetterie/BilletsEvenement";
 
 export default function EvenementPage() {
   const { code = "" } = useParams();
@@ -52,6 +53,7 @@ export default function EvenementPage() {
               </a>
             </Button>
           </div>
+          <BilletsEvenement code={e.code} />
           {e.description && <p className="whitespace-pre-line leading-relaxed text-foreground">{e.description}</p>}
           {e.programme && e.programme.length > 0 && (
             <section aria-label="Programme" className="space-y-3">

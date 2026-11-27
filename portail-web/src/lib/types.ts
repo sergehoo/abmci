@@ -80,6 +80,7 @@ export type Accueil = {
   predications: Video[];
   mediatheque: ContenuMedia[] | null;
   campagnes?: Campagne[] | null;
+  modules?: { emploi: boolean; annuaire: boolean };
   contact: Contact;
   evenements: EvenementResume[];
   formations: FormationResume[];
@@ -103,6 +104,9 @@ export type Espaces = {
   salons_priere?: boolean;
   solidarite?: boolean;
   benevolat?: boolean;
+  emploi?: boolean;
+  business?: boolean;
+  billets?: boolean;
 };
 
 export type Membre = {

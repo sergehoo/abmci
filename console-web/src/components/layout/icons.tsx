@@ -1,5 +1,6 @@
 import {
   BarChart3,
+  Briefcase,
   Building2,
   CalendarDays,
   Circle,
@@ -30,6 +31,7 @@ const ICONS: Record<string, LucideIcon> = {
   megaphone: Megaphone,
   library: Library,
   "hand-heart": HandHeart,
+  briefcase: Briefcase,
   settings: Settings,
 };
 
