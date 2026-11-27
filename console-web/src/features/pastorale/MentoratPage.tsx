@@ -111,7 +111,7 @@ function Modeles() {
               <div className="flex flex-wrap items-center gap-2"><span className="flex-1 font-medium">{m.titre}</span><Badge>{m.type_label}</Badge><Badge className={cn(m.actif ? "bg-success/15 text-success" : "bg-surface-muted text-muted")}>{m.actif ? "Actif" : "Inactif"}</Badge>{m.eglise ? <Badge className="bg-surface-muted text-muted">{m.eglise.name}</Badge> : null}</div>
               <ol className="list-decimal pl-5 text-xs text-muted">{m.etapes.map((e, i) => <li key={i}><span className="font-medium text-foreground">{e.titre}</span>{e.description ? ` — ${e.description}` : ""}</li>)}</ol>
               {m.cours_academy && <p className="text-xs text-primary">Cours recommandé : {m.cours_academy.titre}</p>}
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 <Button size="sm" variant="outline" onClick={() => { setEdition(m); setEtapes(m.etapes.map((e) => (e.description ? `${e.titre} | ${e.description}` : e.titre)).join("\n")); setCours(String(m.cours_academy?.id ?? "")); }}>Modifier</Button>
                 <Button size="sm" variant="ghost" onClick={() => agir(() => api(`/console/mentorat/modeles/${m.id}/`, { method: "PATCH", body: { actif: !m.actif } }), m.actif ? "Modèle désactivé." : "Modèle activé.")}>{m.actif ? "Désactiver" : "Activer"}</Button>
               </div>

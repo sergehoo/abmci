@@ -83,7 +83,7 @@ export function FormationPage() {
           </div>
           {f.description && <p className="mt-3 max-w-2xl text-sm whitespace-pre-line text-muted">{f.description}</p>}
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           {f.droits.catalogue && <Button variant="outline" onClick={() => setEdition(true)}><Pencil /> Modifier</Button>}
           {f.droits.creer && <Button onClick={() => setSession(true)}><Plus /> Nouvelle session</Button>}
         </div>

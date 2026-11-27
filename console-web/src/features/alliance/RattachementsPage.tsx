@@ -64,7 +64,7 @@ export function RattachementsPage() {
                   )}
                 </div>
                 {d.decidable ? (
-                  <div className="flex gap-2">
+                  <div className="flex flex-wrap gap-2">
                     <Button size="sm" variant="outline" onClick={() => { setMotif(""); setErreur(null); setRefuser(d); }}><X /> Refuser</Button>
                     <Button size="sm" onClick={() => setAccepter(d)}><Check /> Accepter</Button>
                   </div>

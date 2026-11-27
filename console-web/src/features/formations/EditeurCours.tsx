@@ -98,7 +98,7 @@ function EditeurEvaluation({ e, agir }: { e: Evaluation; agir: ReturnType<typeof
 function NouvelleEvaluation({ cours, chapitre, agir }: { cours: number; chapitre: number | null; agir: ReturnType<typeof useAction> }) {
   const [titre, setTitre] = useState("");
   return (
-    <div className="flex gap-2">
+    <div className="flex flex-wrap gap-2">
       <Input aria-label={chapitre ? "Nouvelle évaluation du chapitre" : "Nouvelle évaluation finale"} placeholder={chapitre ? "Évaluation du chapitre" : "Évaluation finale"} value={titre} onChange={(e) => setTitre(e.target.value)} />
       <Button size="sm" variant="outline" disabled={!titre.trim()} onClick={async () => { if (await agir(() => api(`/academy/gestion/cours/${cours}/evaluations/`, { method: "POST", body: { titre, chapitre } }), "Évaluation créée")) setTitre(""); }}><Plus /> Évaluation</Button>
     </div>
@@ -155,7 +155,7 @@ export function EditeurCours({ id, notifier }: { id: number; notifier: (m: strin
           </div>
         </Card>
       ))}
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         <Input aria-label="Nouveau chapitre" placeholder="Titre du nouveau chapitre" value={chapitre} onChange={(e) => setChapitre(e.target.value)} />
         <Button onClick={async () => { if (await agir(() => api(`/academy/gestion/cours/${id}/chapitres/`, { method: "POST", body: { titre: chapitre, ordre: c.chapitres.length + 1 } }), "Chapitre ajouté")) setChapitre(""); }} disabled={!chapitre.trim()}><Plus /> Chapitre</Button>
       </div>

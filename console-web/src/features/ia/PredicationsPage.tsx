@@ -92,7 +92,7 @@ function Detail_({ id, langues, onClose }: { id: number; langues: Liste["langues
           {a && ["a_valider", "publiee"].includes(a.statut) && (
             <>
               <Releture d={d} onSave={(corps) => agir(() => api(`/console/ia/predications/${id}/`, { method: "PATCH", body: corps }), "Relecture enregistrée.")} />
-              {d.droits.manage && <div className="flex gap-2">{a.statut === "publiee"
+              {d.droits.manage && <div className="flex flex-wrap gap-2">{a.statut === "publiee"
                 ? <Button variant="outline" onClick={() => agir(() => api(`/console/ia/predications/${id}/`, { method: "POST", body: { action: "depublier" } }), "Synthèse retirée du portail.")}>Retirer du portail</Button>
                 : <Button onClick={() => agir(() => api(`/console/ia/predications/${id}/`, { method: "POST", body: { action: "publier" } }), "Synthèse publiée.")}>Publier après relecture</Button>}</div>}
               <Card className="space-y-3 p-4">

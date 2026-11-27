@@ -87,7 +87,7 @@ export function SessionPage() {
           <p className="mt-1 text-sm text-muted">{formatDate(s.date_debut)}{s.date_fin ? ` → ${formatDate(s.date_fin)}` : ""}{s.lieu ? ` · ${s.lieu}` : ""}{s.formateur ? ` · ${s.formateur}` : ""}</p>
           <div className="mt-2 flex flex-wrap gap-2 text-sm"><Badge>{s.statut_label}</Badge><span className="text-muted">{s.places_restantes} place(s) restante(s) sur {s.capacite_max}</span></div>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           {s.droits.catalogue && <Button variant="outline" onClick={() => setEdition(true)}><Pencil /> Modifier</Button>}
           {s.droits.inscrire && <Button onClick={() => { setChoix(null); setAjout(true); }} disabled={s.places_restantes <= 0}><UserPlus /> Inscrire</Button>}
         </div>

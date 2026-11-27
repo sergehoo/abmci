@@ -140,7 +140,7 @@ export function EvenementsPage() {
           <h1 className="text-xl font-semibold tracking-tight">Agenda</h1>
           <p className="text-sm text-muted">Événements des assemblées de votre périmètre, inscriptions et présences.</p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <div role="group" aria-label="Affichage" className="inline-flex rounded-lg border border-border bg-surface p-0.5">
             <button type="button" aria-pressed={vue === "liste"} onClick={() => list.setFilter("vue", null)}
               className={cn("inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm", vue === "liste" ? "bg-accent font-medium text-primary" : "text-muted")}><List className="size-4" /> Liste</button>
