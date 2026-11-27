@@ -68,6 +68,7 @@ def espaces(user):
         "quiz": bool(flags.get("quiz")),
         "kids": bool(flags.get("kids")),
         "mentorat": bool(flags.get("mentorat")),
+        "assistant": bool(flags.get("ia")),
     }
 
 

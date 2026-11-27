@@ -108,6 +108,7 @@ INSTALLED_APPS = [
     'quiz',
     'kids',
     'mentorat',
+    'ia',
 ]
 
 MIDDLEWARE = [
@@ -333,6 +334,10 @@ CELERY_BEAT_SCHEDULE = {
         "schedule": crontab(minute="*/15"),
     },
     # Rappels des missions de bénévolat (veille)
+    "ia-purge-conversations": {
+        "task": "ia.tasks.purger_conversations",
+        "schedule": crontab(hour=3, minute=10),
+    },
     "quiz-du-jour": {
         "task": "quiz.tasks.preparer_quiz_du_jour",
         "schedule": crontab(hour=0, minute=5),
@@ -374,6 +379,19 @@ CELERY_BEAT_SCHEDULE = {
 
     },
 }
+
+# Intelligence artificielle (lot 09) : API Anthropic. Sans clé, les fonctions IA sont simplement indisponibles.
+ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY", "")
+IA_MODELE = os.getenv("IA_MODELE", "claude-opus-5-5")
+IA_QUOTAS = {  # appels par personne et par jour
+    "assistant": int(os.getenv("IA_QUOTA_ASSISTANT", "30")),
+    "copilote": int(os.getenv("IA_QUOTA_COPILOTE", "60")),
+}
+IA_CONSERVATION_JOURS = int(os.getenv("IA_CONSERVATION_JOURS", "90"))  # conversations de l'assistant
+# Tarifs indicatifs (USD par million de jetons) pour l'estimation des coûts en console
+IA_TARIFS = {"claude-opus-5-5": {"entree": 4.0, "sortie": 20.0, "cache_lu": 0.20, "cache_ecrit": 5.0}}
+# Numéros d'urgence affichés par l'assistant (à confirmer par l'administration)
+IA_URGENCES = os.getenv("IA_URGENCES", "SAMU : 185 · Sapeurs-pompiers : 180 · Police secours : 170")
 
 PAYSTACK_SECRET_KEY = os.getenv('PAYSTACK_SECRET_KEY')
 # settings.py

@@ -18,6 +18,7 @@ from . import academy as academy_console
 from . import quiz as quiz_console
 from . import kids as kids_console
 from . import mentorat as mentorat_console
+from . import ia as ia_console
 
 app_name = "console"
 
@@ -209,4 +210,7 @@ urlpatterns = [
     path("console/mentorat/accompagnements/", mentorat_console.AccompagnementsView.as_view(), name="mentorat-accompagnements"),
     path("console/mentorat/modeles/", mentorat_console.ModelesView.as_view(), name="mentorat-modeles"),
     path("console/mentorat/modeles/<int:pk>/", mentorat_console.ModeleView.as_view(), name="mentorat-modele"),
+    # Lot 09 : intelligence artificielle
+    path("console/ia/copilote/", ia_console.CopiloteView.as_view(), name="ia-copilote"),
+    path("console/ia/consommation/", ia_console.ConsommationView.as_view(), name="ia-consommation"),
 ]

@@ -79,6 +79,10 @@ MODULES = [
         ("Campagnes", "spa", "/finances/campagnes", None),
         ("Dons", "legacy", "donation-list", None),
     ]),
+    ("ia", "Intelligence artificielle", "sparkles", "ia.view", None, [
+        ("Copilote", "spa", "/ia/copilote", None),
+        ("Consommation", "spa", "/ia/consommation", "ia.manage"),
+    ]),
     ("rapports", "Rapports", "bar-chart", "rapports.view", None, [
         ("Activité par assemblée", "spa", "/rapports", None),
     ]),
