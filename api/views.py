@@ -421,7 +421,9 @@ class PrayerRequestViewSet(viewsets.ModelViewSet):
         user = self.request.user
         # Contenus masqués par la modération : visibles de leur seul auteur
         visibles = models.Q(masque=False) | models.Q(user=user)
-        qs = PrayerRequest.objects.filter(visibles).select_related('user', 'category') \
+        # Demandes privées (réservées aux pasteurs) : jamais sur le mur, sauf pour leur auteur
+        qs = PrayerRequest.objects.filter(visibles).filter(models.Q(prive=False) | models.Q(user=user)) \
+            .select_related('user', 'category') \
             .prefetch_related(
             'likes',
             Prefetch('comments',
@@ -1439,3 +1441,12 @@ class FormationViewSet(viewsets.ReadOnlyModelViewSet):
               .select_related('session__formation', 'session__formateur')
               .order_by('-date_inscription')) if fidele else FormationInscription.objects.none()
         return Response(MesInscriptionsSerializer(qs, many=True).data)
+
+
+class VerificationEnvoyeeView(APIView):
+    """Après inscription : invite à confirmer l'adresse e-mail (remplace la page sans gabarit de dj-rest-auth)."""
+    permission_classes = [AllowAny]
+    authentication_classes = []
+
+    def get(self, request):
+        return Response({"detail": "Un e-mail de confirmation vous a été envoyé : cliquez sur le lien qu'il contient."})

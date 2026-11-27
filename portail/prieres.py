@@ -33,7 +33,7 @@ class PrieresView(EspaceView):
 
     def visibles(self, request):
         moi = request.user
-        return (PrayerRequest.objects.filter(Q(masque=False) | Q(user=moi))
+        return (PrayerRequest.objects.filter(Q(masque=False) | Q(user=moi)).filter(Q(prive=False) | Q(user=moi))
                 .select_related("user", "category")
                 .annotate(nb_amen=Count("likes", distinct=True),
                           nb_commentaires=Count("comments", filter=Q(comments__masque=False) | Q(comments__user=moi),
@@ -48,6 +48,7 @@ def presenter(request, p):
         "type_label": p.get_prayer_type_display(),
         "categorie": {"id": p.category_id, "nom": p.category.name} if p.category_id else None,
         "anonyme": p.is_anonymous,
+        "prive": p.prive,
         "auteur": "Anonyme" if p.is_anonymous and not moi else _nom(p.user),
         "audio": request.build_absolute_uri(p.audio_note.url) if p.audio_note else None,
         "amen": getattr(p, "nb_amen", 0), "a_prie": bool(getattr(p, "a_prie", False)),
@@ -70,6 +71,7 @@ class DemandeSerializer(serializers.Serializer):
     categorie = serializers.PrimaryKeyRelatedField(queryset=PrayerCategory.objects.all(), required=False,
                                                    allow_null=True, default=None)
     anonyme = serializers.BooleanField(default=False)
+    prive = serializers.BooleanField(default=False)
 
 
 class ListePrieresView(PrieresView):
@@ -97,7 +99,8 @@ class ListePrieresView(PrieresView):
         ser.is_valid(raise_exception=True)
         v = ser.validated_data
         demande = PrayerRequest.objects.create(user=request.user, title=v["titre"].strip(), content=v["contenu"].strip(),
-                                               prayer_type=v["type"], category=v["categorie"], is_anonymous=v["anonyme"])
+                                               prayer_type=v["type"], category=v["categorie"], is_anonymous=v["anonyme"],
+                                               prive=v.get("prive", False))
         return Response(presenter(request, self.visibles(request).get(pk=demande.pk)), status=status.HTTP_201_CREATED)
 
 

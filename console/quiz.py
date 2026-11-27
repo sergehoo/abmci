@@ -158,6 +158,8 @@ class ChallengesView(Base):
 
 
 class ChallengeView(ChallengesView):
+    http_method_names = ["patch", "options"]  # pas de GET de détail (évite l'appel du GET de liste avec pk)
+
     def patch(self, request, pk):
         c = get_object_or_404(self.challenges(), pk=pk)
         if not _peut(request.grants, "update", c.eglise_id):

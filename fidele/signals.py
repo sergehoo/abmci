@@ -65,6 +65,21 @@ def create_user_profile_completion(sender, request, user, **kwargs):
 def notify_new_prayer(sender, instance: PrayerRequest, created, **kwargs):
     if not created:
         return
+    if instance.prive:
+        # Demande privée : aucune diffusion ; seuls les pasteurs de l'assemblée sont prévenus, sans contenu
+        try:
+            from django.db import transaction
+            from pastorale.services import pasteurs_de
+            from abmci.services.notifications import push_inapp_notification
+            eglise = getattr(getattr(instance.user, "fidele", None), "eglise_id", None)
+            cibles = pasteurs_de(eglise) - {instance.user_id} if eglise else set()
+            if cibles:
+                transaction.on_commit(lambda: push_inapp_notification(
+                    cibles, type="PRIERE_PRIVEE", title="Demande de prière confidentielle",
+                    body="Un fidèle de votre assemblée vous confie une demande.", data={"type": "PRIERE_PRIVEE"}))
+        except Exception:
+            logging.getLogger(__name__).exception("Notification de demande privée non envoyée (#%s)", instance.pk)
+        return
     title = 'Nouveau sujet de prière'
     body = instance.title[:120]
     data = {'type': 'prayer', 'prayer_id': instance.id}

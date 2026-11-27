@@ -179,6 +179,8 @@ class ModelesView(Base):
 
 
 class ModeleView(ModelesView):
+    http_method_names = ["patch", "options"]
+
     def patch(self, request, pk):
         m = get_object_or_404(self.modeles(), pk=pk)
         self.exiger_modele(m.eglise_id)

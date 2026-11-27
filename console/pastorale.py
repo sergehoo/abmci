@@ -57,7 +57,7 @@ def _moderer(obj, data, user):
 
 def _priere(p, detail=False):
     data = {"id": p.pk, "titre": p.title, "type": p.get_prayer_type_display(), "categorie": p.category.name
-            if p.category_id else None, "anonyme": p.is_anonymous,
+            if p.category_id else None, "anonyme": p.is_anonymous, "prive": p.prive,
             "auteur": None if p.is_anonymous else _nom(p.user),
             "eglise": p.user.fidele.eglise.name if getattr(p.user, "fidele", None) and p.user.fidele.eglise_id else None,
             "date": p.created_at, "commentaires": getattr(p, "nb_commentaires", None),
@@ -95,6 +95,8 @@ class PrieresListeView(PrieresBase):
             qs = qs.filter(category_id=int(p["categorie"]))
         if p.get("masque") in ("0", "1"):
             qs = qs.filter(masque=p["masque"] == "1")
+        if p.get("prive") in ("0", "1"):
+            qs = qs.filter(prive=p["prive"] == "1")
         if p.get("signalement") == "1":  # commentaires masqués à revoir
             qs = qs.filter(comments__masque=True).distinct()
         qs = ordonner(qs, request, {"date": ("created_at",), "commentaires": ("nb_commentaires",),

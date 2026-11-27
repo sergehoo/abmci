@@ -234,6 +234,8 @@ class CompetencesView(Base):
 
 
 class CompetenceView(CompetencesView):
+    http_method_names = ["patch", "options"]
+
     def patch(self, request, pk):
         if not request.grants.is_national(f"{PERM}.manage"):
             raise PermissionDenied("Référentiel commun : gestion nationale.")

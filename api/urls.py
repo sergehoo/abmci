@@ -3,7 +3,7 @@ from django.conf.urls.static import static
 from django.urls import path, include
 from rest_framework.routers import DefaultRouter
 
-from api.views import VerifyEmailView, UserDetailView, FideleDetailView, FideleListView, ProfileCompletionView, \
+from api.views import VerificationEnvoyeeView, VerifyEmailView, UserDetailView, FideleDetailView, FideleListView, ProfileCompletionView, \
     FideleCreateView, ParticipationListCreateView, ScanQRCodeAPIView, VerseDuJourView, UpcomingEventsView, \
     UpcomingEventsHomeView, PrayerCategoryViewSet, PrayerRequestViewSet, PrayerCommentViewSet, DeviceViewSet, \
     BibleVersionViewSet, BibleVerseViewSet, BibleTagViewSet, BannerListView, CategoryListView, \
@@ -32,6 +32,9 @@ urlpatterns = [
     path('', include(router.urls)),
     path('auth/', include('dj_rest_auth.urls')),
     path('auth/firebase/', FirebaseLoginView.as_view(), name='firebase-login'),
+    # dj-rest-auth expose cette page sans gabarit (erreur 500) : réponse JSON explicite, déclarée avant l'include
+    path('auth/registration/account-email-verification-sent/', VerificationEnvoyeeView.as_view(),
+         name='account_email_verification_sent'),
     path('auth/registration/', include('dj_rest_auth.registration.urls')),
     path('auth/verify-email/<str:key>/', VerifyEmailView.as_view(), name='verify_email'),
     path("auth/password/reset/confirm/<uidb64>/<token>/", PasswordResetConfirmRedirectView.as_view(),  name="password_reset_confirm"),

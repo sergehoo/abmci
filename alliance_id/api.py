@@ -268,7 +268,12 @@ class DecisionDoublonView(ConsoleAPIView):
 class DecisionsDoublonsView(ConsoleAPIView):
     required_permission = "fideles.update"
 
-    def get(self, request):
+    def get(self, request, pk=None):
+        if pk is not None:
+            return Response({"detail": "Méthode non autorisée."}, status=405)
+        return self.liste(request)
+
+    def liste(self, request):
         from .models import DecisionDoublon
         qs = DecisionDoublon.objects.select_related("user_a", "user_b", "principal", "par")[:100]
         visibles = set(request.grants.filter(Fidele.objects.all(), "fideles.view").values_list("user_id", flat=True))

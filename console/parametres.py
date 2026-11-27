@@ -78,6 +78,8 @@ class RoleListeView(ParametresBase):
 
 
 class RoleDetailView(RoleListeView):
+    http_method_names = ["patch", "delete", "options"]
+
     def patch(self, request, pk):
         self.exiger_gestion()
         role = get_object_or_404(AccessRole, pk=pk)

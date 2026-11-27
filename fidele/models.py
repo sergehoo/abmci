@@ -833,6 +833,8 @@ class PrayerRequest(models.Model):
     prayer_type = models.CharField(max_length=2, choices=TYPE_CHOICES, default=PRAYER, db_index=True)
     audio_note = models.FileField(upload_to='prayer_audios/', null=True, blank=True)
     is_anonymous = models.BooleanField(default=False)
+    # Demande privée : visible de son auteur et de l'accompagnement pastoral de son assemblée seulement (INN-09)
+    prive = models.BooleanField("privée (pasteurs)", default=False, db_index=True)
     # Modération réversible (console) : un contenu masqué n'est plus servi qu'à son auteur
     masque = models.BooleanField(default=False, db_index=True)
     masque_motif = models.CharField(max_length=300, blank=True, default="")

@@ -435,7 +435,7 @@ class PrayerRequestSerializer(serializers.ModelSerializer):
     class Meta:
         model = PrayerRequest
         fields = [
-            'id', 'title', 'content', 'prayer_type', 'is_anonymous',
+            'id', 'title', 'content', 'prayer_type', 'is_anonymous', 'prive',
             'user', 'category', 'category_id',
             'audio_note', 'audio_note_url',
             'likes_count', 'comments_count', 'has_liked',

@@ -1,0 +1,151 @@
+"""Lot 10 — non-régression transversale : balayage de toutes les routes GET de l'API sous sept profils (aucune
+erreur serveur), confidentialité des demandes de prière privées (INN-09)."""
+import re
+from unittest import mock
+
+from django.test import TestCase, override_settings
+from django.urls import URLPattern, URLResolver, get_resolver, reverse
+from rest_framework.test import APIClient
+
+from abmci.factories import fidele_of, make_eglise, make_user
+from fidele.models import PrayerRequest
+from rbac.models import AccessRole, FeatureFlag, RoleAssignment
+
+CONVERTISSEURS = re.compile(r"<(?:(\w+):)?(\w+)>")
+EXCLUS = ("admin/", "console/", "portail/", "media/", "static/", "attestations/", "certificats/", "swagger", "redoc")
+
+
+def routes(resolver=None, prefixe=""):
+    for p in (resolver or get_resolver()).url_patterns:
+        motif = prefixe + str(p.pattern)
+        if isinstance(p, URLResolver):
+            yield from routes(p, motif)
+        elif isinstance(p, URLPattern):
+            yield motif
+
+
+def chemin(motif):
+    if motif.startswith("^") or "(?P" in motif:
+        return None  # motifs regex (anciennes vues) : ignorés
+    return "/" + CONVERTISSEURS.sub(lambda m: "999999" if m.group(1) == "int" else "inexistant", motif)
+
+
+@override_settings(PAYSTACK_SECRET_KEY="sk_test_lot10", ANTHROPIC_API_KEY="")
+class BalayageTests(TestCase):
+    def setUp(self):
+        FeatureFlag.objects.update(enabled=True)
+        self.eglise = make_eglise("ABMCI Cocody")
+
+    def compte(self, nom, role=None, national=False):
+        u = make_user(nom)
+        f = fidele_of(u)
+        f.eglise = self.eglise
+        f.save()
+        if role:
+            RoleAssignment.objects.create(user=u, role=AccessRole.objects.get(code=role), eglise=None if national else self.eglise)
+        return u
+
+    def test_aucune_erreur_serveur_sur_les_routes_get(self):
+        chemins = sorted({c for c in map(chemin, routes()) if c and c.startswith("/api") and not c.startswith(tuple("/" + e for e in EXCLUS))})
+        self.assertGreater(len(chemins), 250)
+        anonyme = APIClient()
+        anonyme.raise_request_exception = False
+        profils = {"anonyme": anonyme}
+        for nom, role, national in [("national", "admin_national", True), ("local", "admin_local", False), ("pasteur", "pasteur", False),
+                                    ("secretaire", "secretaire", False), ("tresorier", "tresorier", False), ("membre", None, False)]:
+            u = self.compte(f"balayage-{nom}", role, national)
+            c = APIClient()
+            c.raise_request_exception = False  # collecter toutes les erreurs 500 plutôt que s'arrêter à la première
+            c.force_login(u)  # session (console, portail)
+            c.force_authenticate(u)  # et JWT (application)
+            profils[nom] = c
+        erreurs = []
+        with mock.patch("requests.get", side_effect=AssertionError("appel réseau interdit")), \
+                mock.patch("requests.post", side_effect=AssertionError("appel réseau interdit")):
+            for nom, c in profils.items():
+                for ch in chemins:
+                    try:
+                        r = c.get(ch)
+                    except AssertionError as e:
+                        erreurs.append(f"{nom} {ch} : {e}")
+                        continue
+                    if r.status_code >= 500:
+                        erreurs.append(f"{nom} {ch} : {r.status_code}")
+        self.assertEqual(erreurs, [], "\n" + "\n".join(erreurs))
+
+
+class PrierePriveeTests(TestCase):
+    def setUp(self):
+        FeatureFlag.objects.filter(code__in=["prieres", "portail"]).update(enabled=True)
+        self.cocody, self.yop = make_eglise("ABMCI Cocody"), make_eglise("ABMCI Yopougon")
+        self.auteur, self.autre = self.membre("auteur", self.cocody), self.membre("autre", self.cocody)
+
+    def membre(self, nom, eglise, role=None):
+        u = make_user(f"priv-{nom}")
+        f = fidele_of(u)
+        f.eglise = eglise
+        f.save()
+        if role:
+            RoleAssignment.objects.create(user=u, role=AccessRole.objects.get(code=role), eglise=eglise)
+        return u.__class__.objects.get(pk=u.pk)
+
+    def test_demande_privee_reservee_a_l_auteur_et_aux_pasteurs(self):
+        pasteur, pasteur_yop = self.membre("pasteur", self.cocody, "pasteur"), self.membre("pasteur-yop", self.yop, "pasteur")
+        with mock.patch("fidele.signals.send_to_topic") as topic, \
+                mock.patch("abmci.services.notifications.push_inapp_notification") as push, \
+                self.captureOnCommitCallbacks(execute=True):
+            c = APIClient()
+            c.force_authenticate(self.auteur)
+            r = c.post("/api/prayer-requests/", {"title": "Épreuve familiale", "content": "Situation délicate", "prive": True})
+        self.assertEqual(r.status_code, 201, r.content)
+        topic.assert_not_called()  # jamais diffusée
+        self.assertEqual(push.call_args.args[0], {pasteur.pk})
+        self.assertNotIn("délicate", str(push.call_args))
+        PrayerRequest.objects.create(user=self.autre, title="Publique", content="Merci de prier")
+        voir = APIClient()
+        voir.force_authenticate(self.autre)
+        donnees = voir.get("/api/prayer-requests/").json()
+        titres = [p["title"] for p in (donnees["results"] if isinstance(donnees, dict) else donnees)]
+        self.assertEqual(titres, ["Publique"])
+        moi = APIClient()
+        moi.force_authenticate(self.auteur)
+        mes = moi.get("/api/prayer-requests/").json()
+        self.assertIn("Épreuve familiale", str(mes))
+        portail = APIClient()
+        portail.force_login(self.autre)
+        self.assertNotIn("Épreuve familiale", str(portail.get(reverse("portail:prieres")).json()))
+        console = APIClient()
+        console.force_login(pasteur)
+        self.assertIn("Épreuve familiale", str(console.get(reverse("console:prieres")).json()))
+        console.force_login(pasteur_yop)
+        self.assertNotIn("Épreuve familiale", str(console.get(reverse("console:prieres")).json()))
+
+
+class AnonymisationTests(TestCase):
+    """Commande de préparation du staging : refus hors environnement explicite, identités et contenus remplacés."""
+
+    def test_refus_puis_anonymisation(self):
+        import os
+        from django.core.management import CommandError, call_command
+        eglise = make_eglise("ABMCI Yopougon")
+        u = make_user("kouassi.jean")
+        f = fidele_of(u)
+        f.phone, f.eglise = "+2250700000001", eglise
+        f.save()
+        PrayerRequest.objects.create(user=u, title="Santé", content="Guérison de ma mère", prive=True)
+        for env in ("", "prod", "production"):
+            with mock.patch.dict(os.environ, {"DJANGO_ENV": env}), self.assertRaises(CommandError):
+                call_command("anonymiser_base", "--copie-confirmee")
+        with mock.patch.dict(os.environ, {"DJANGO_ENV": "staging"}):
+            with self.assertRaises(CommandError):
+                call_command("anonymiser_base")  # sans confirmation explicite
+            call_command("anonymiser_base", "--copie-confirmee", stdout=open(os.devnull, "w"))
+        u.refresh_from_db()
+        f.refresh_from_db()
+        self.assertNotIn("kouassi", (u.username + u.email + u.first_name + u.last_name).lower())
+        self.assertFalse(u.has_usable_password())
+        self.assertIsNone(f.phone)
+        self.assertEqual(f.eglise, eglise)  # rattachements conservés
+        p = PrayerRequest.objects.get()
+        self.assertNotIn("mère", p.content)
+        self.assertTrue(p.prive)
