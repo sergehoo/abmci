@@ -220,3 +220,26 @@ class ChaineDonTests(TestCase):
         national = self.b.membre(role="admin_national", national=True)
         tous = self.b.session(national).get("/api/v2/console/finances/dons/?statut=pending").json()
         self.assertEqual([x["reference"] for x in tous["results"]], ["DON-E2E-2"])
+
+
+class NotificationCommentaireTests(TestCase):
+    def test_auteur_prevenu_sans_contenu_et_pas_pour_soi(self):
+        from communaute.models import Publication
+        auteur, autre = make_user("auteur.pub"), make_user("lecteur.pub")
+        autre.first_name = "Marc"
+        autre.save()
+        FeatureFlag.objects.filter(code="reseau_social").update(enabled=True)
+        p = Publication.objects.create(auteur=auteur, texte="Témoignage")
+        c = APIClient()
+        c.force_authenticate(autre)
+        with mock.patch("abmci.services.notifications.push_inapp_notification", return_value=(1, 0)) as push, \
+                self.captureOnCommitCallbacks(execute=True):
+            r = c.post(f"/api/v2/communaute/publications/{p.pk}/commentaires/", {"texte": "Amen, très touchant"}, format="json")
+        self.assertEqual(r.status_code, 201, r.content)
+        self.assertEqual(push.call_args.args[0], [auteur.pk])
+        self.assertEqual(push.call_args.kwargs["body"], "Marc a commenté votre publication.")
+        c.force_authenticate(auteur)
+        with mock.patch("abmci.services.notifications.push_inapp_notification") as push, \
+                self.captureOnCommitCallbacks(execute=True):
+            c.post(f"/api/v2/communaute/publications/{p.pk}/commentaires/", {"texte": "Merci"}, format="json")
+        push.assert_not_called()

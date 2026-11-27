@@ -187,6 +187,24 @@ class ReactionView(PublicationView):
         return Response({"ma_reaction": None})
 
 
+def notifier_commentaire(publication, auteur):
+    """L'auteur de la publication est prévenu d'un nouveau commentaire (prénom seulement, sans le contenu)."""
+    from django.db import transaction
+
+    from abmci.services.notifications import push_inapp_notification
+
+    prenom = (auteur.first_name or "Un membre").strip()
+
+    def envoyer():
+        try:
+            push_inapp_notification([publication.auteur_id], type="COMMENTAIRE", title="Nouveau commentaire",
+                                    body=f"{prenom} a commenté votre publication.",
+                                    data={"type": "COMMENTAIRE", "publication": publication.pk})
+        except Exception:  # le commentaire est enregistré même si la notification échoue
+            pass
+    transaction.on_commit(envoyer)
+
+
 class CommentairesView(PublicationView):
     throttle_scope = "communaute-ecriture"
 
@@ -207,6 +225,8 @@ class CommentairesView(PublicationView):
         if not texte or len(texte) > 2000:
             return Response({"texte": ["Commentaire vide ou trop long (2 000 caractères au plus)."]}, status=400)
         c = Commentaire.objects.create(publication=p, auteur=request.user, texte=texte)
+        if p.auteur_id != request.user.pk:
+            notifier_commentaire(p, request.user)
         return Response({"id": c.pk, "auteur": _auteur(request, request.user), "texte": c.texte,
                          "created_at": c.created_at, "supprimable": True}, status=status.HTTP_201_CREATED)
 
