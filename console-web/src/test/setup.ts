@@ -1,6 +1,9 @@
 import "@testing-library/jest-dom/vitest";
-import { cleanup } from "@testing-library/react";
+import { cleanup, configure } from "@testing-library/react";
 import { afterEach, vi } from "vitest";
+
+// Exécution parallèle (un worker par fichier) : laisser aux pages chargées à la demande le temps de s'afficher.
+configure({ asyncUtilTimeout: 5000 });
 
 afterEach(() => {
   cleanup();
