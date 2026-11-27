@@ -69,7 +69,7 @@ function Mentors() {
   const q = useQuery({ queryKey: ["mentorat", "mentors"], queryFn: () => api<MentorConsole[]>("/console/mentorat/mentors/") });
   return (
     <Card>
-      {q.isPending ? <Skeleton className="m-5 h-16" /> : q.data?.length ? (
+      {q.isPending ? <Skeleton className="m-5 h-16" /> : q.isError ? <ErrorState message={q.error.message} /> : q.data.length ? (
         <ul className="divide-y divide-border text-sm">{q.data.map((m) => (
           <li key={m.id} className="flex flex-wrap items-center gap-3 px-5 py-3">
             <span className="flex-1"><span className="block font-medium">{m.nom}</span><span className="block text-xs text-subtle">{m.eglise} · {m.domaines.join(", ")} · {m.actifs}/{m.capacite} accompagné(s){m.presentation ? ` · « ${m.presentation.slice(0, 80)} »` : ""}</span></span>
@@ -87,7 +87,7 @@ function Suivis() {
   const q = useQuery({ queryKey: ["mentorat", "accompagnements"], queryFn: () => api<Suivi[]>("/console/mentorat/accompagnements/") });
   return (
     <Card>
-      {q.isPending ? <Skeleton className="m-5 h-16" /> : q.data?.length ? (
+      {q.isPending ? <Skeleton className="m-5 h-16" /> : q.isError ? <ErrorState message={q.error.message} /> : q.data.length ? (
         <table className="w-full text-sm"><thead className="text-left text-xs text-subtle"><tr><th className="px-5 py-2">Mentoré</th><th>Mentor</th><th>Parcours</th><th>Progression</th><th>Rencontres</th><th>Depuis</th></tr></thead>
           <tbody className="divide-y divide-border">{q.data.map((a) => <tr key={a.id}><td className="px-5 py-2">{a.mentore}</td><td>{a.mentor}</td><td>{a.type_label}</td><td>{a.progression} %</td><td>{a.rencontres}</td><td>{formatDate(a.debut)}</td></tr>)}</tbody></table>
       ) : <EmptyState title="Aucun accompagnement en cours" />}
@@ -105,7 +105,7 @@ function Modeles() {
     <div className="space-y-3">
       <p className="text-sm text-muted">Les modèles proposés sont importés désactivés : relisez et adaptez leurs étapes, puis activez-les.</p>
       <Card>
-        {q.isPending ? <Skeleton className="m-5 h-16" /> : q.data?.modeles.length ? (
+        {q.isPending ? <Skeleton className="m-5 h-16" /> : q.isError ? <ErrorState message={q.error.message} /> : q.data.modeles.length ? (
           <ul className="divide-y divide-border text-sm">{q.data.modeles.map((m) => (
             <li key={m.id} className="space-y-1 px-5 py-3">
               <div className="flex flex-wrap items-center gap-2"><span className="flex-1 font-medium">{m.titre}</span><Badge>{m.type_label}</Badge><Badge className={cn(m.actif ? "bg-success/15 text-success" : "bg-surface-muted text-muted")}>{m.actif ? "Actif" : "Inactif"}</Badge>{m.eglise ? <Badge className="bg-surface-muted text-muted">{m.eglise.name}</Badge> : null}</div>

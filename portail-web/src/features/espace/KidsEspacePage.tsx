@@ -79,7 +79,9 @@ function ModeEnfant({ enfant, onQuitter }: { enfant: Enfant; onQuitter: () => vo
     const r = await api<{ valide: boolean }>("/kids/code/", { method: "POST", body: { code } });
     if (r.valide) onQuitter(); else setCode("");
   };
+  // Plein écran au-dessus de l'espace membre : aucune navigation (communauté, messages…) accessible sans le code parent
   return (
+    <div role="dialog" aria-modal="true" aria-label={`Espace de ${enfant.prenom}`} className="fixed inset-0 z-50 overflow-y-auto bg-surface p-4">
     <div className="mx-auto max-w-3xl space-y-5 rounded-3xl bg-gradient-to-b from-accent to-surface p-5">
       <div className="flex items-center gap-3">
         <span className="text-4xl" aria-hidden>{EMOJI[enfant.avatar] ?? "🐑"}</span>
@@ -117,6 +119,7 @@ function ModeEnfant({ enfant, onQuitter }: { enfant: Enfant; onQuitter: () => vo
           </>
         )}</Etat>
       )}
+    </div>
     </div>
   );
 }

@@ -57,7 +57,7 @@ export default function EvaluationPage() {
                   </fieldset>
                 );
               })}
-              {e.tentatives_restantes > 0 && <Button type="submit" disabled={envoyer.isPending || Object.keys(reponses).length === 0}>Valider mes réponses</Button>}
+              {e.tentatives_restantes > 0 && !e.reussie && !resultat?.reussie && <Button type="submit" disabled={envoyer.isPending || Object.keys(reponses).length === 0}>Valider mes réponses</Button>}
             </form>
           </article>
         );
