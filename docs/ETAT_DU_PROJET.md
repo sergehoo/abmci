@@ -396,7 +396,62 @@ selon les flags ; notifications SOLIDARITE et BENEVOLAT. Installée sur le Samsu
 **Tests** : Django 4.2 — 217 tests OK (dont 13 lot 07) ; console — 24 Vitest ; portail — 28 Vitest ; Flutter —
 43 tests.
 
-**Vague 2 prévue** : Alliance Emploi (INN-18), Alliance Business (INN-19), billetterie des événements (INN-14).
+### Lot 07 — vague 2 (non déployée) : Alliance Emploi, Alliance Business, billetterie
+
+Branches vérifiées : `v2/lot07-vague2` (backend, console, portail) et `v2/lot07-vague2` (Flutter) contiennent
+tous les lots précédents. Ouvert aux fidèles et aux non-fidèles (compte sans assemblée : modération nationale).
+
+**Alliance Emploi** (INN-18, app `emploi`, flag `emploi`) : profils recruteur (lien facultatif vers une fiche de
+l'annuaire) et candidat ; offres (emploi, stage, alternance, mission, intérim, bénévolat) **modérées avant
+publication** (`emploi_business.manage` de l'assemblée du recruteur, national sinon ; un contenu modifié repasse en
+modération ; refus et retrait motivés) ; recherche par métier, mots-clés, lieu, contrat et expérience ; favoris ;
+**alertes** (5 par compte) notifiées à la première publication ; candidatures et suivi des statuts (envoyée,
+consultée, présélectionnée, entretien, retenue / non retenue, retrait), note privée du recruteur, message au
+candidat. **CV PDF privés** : stockage `PRIVATE_MEDIA_ROOT` hors `/media/`, sans URL, contrôle de l'en-tête PDF
+(5 Mo), téléchargement réservé au candidat et au recruteur de l'offre (jamais à la modération). Pages publiques
+`/portail/emploi` (données structurées JobPosting, sitemap).
+
+**Alliance Business** (INN-19, app `business`, flag `business`) : fiches entreprise / entrepreneur / artisan /
+profession libérale / association (3 par compte) : présentation, logo, 6 photos, catalogue de services, contacts
+(affichage public au choix), adresse et position ; **vérification administrative** (vérifier, refuser, suspendre ;
+un changement de nom impose une nouvelle vérification) ; annuaire public des seules fiches vérifiées : recherche,
+types, catégories, ville, **proximité** (PostGIS) ; favoris ; **mise en relation** (message et téléphone transmis
+au seul titulaire, une demande par jour et par fiche). Les activités et compétences réutilisent le référentiel
+existant `fidele.Competence` (libellé retrouvé sans tenir compte de la casse, aucun doublon ; **fusion** des
+doublons en console). Pages publiques `/portail/annuaire`.
+
+**Billetterie** (INN-14, app `billetterie`, flag `billetterie`) : catégories par événement (gratuit ou payant,
+tarif, quota, maximum par commande, fenêtre de vente) ; **quotas** sous verrou de ligne (aucun dépassement, testé
+avec 12 achats simultanés) ; **réservation temporaire** de 15 minutes, 2 commandes non payées au plus par personne
+et par événement ; paiement **Paystack existant** (référence `BIL-…`, webhook signé existant étendu, vérification
+serveur au retour, montant et devise contrôlés, traitements **idempotents**) ; échec et abandon libèrent les places ;
+**expiration** (tâche toutes les 5 min) ; paiement tardif : places réattribuées si libres, sinon commande « à
+rembourser » ; **remboursement** Paystack (`finances.update`) ; **rapprochement** quotidien (et à la demande en
+console) ; billets **PDF** et **QR signés** (clé serveur) ; contrôle d'entrée en console (QR, caméra, code saisi)
+**anti-double scan** par mise à jour atomique (testé avec 8 contrôleurs simultanés), chaque tentative journalisée,
+présence enregistrée pour les fidèles (attestation) ; portefeuille « Mes billets » (à venir, historique),
+notifications (billets prêts, paiement confirmé, remboursement).
+
+**Console** : Emploi et Business (offres à modérer, fiches à vérifier, compétences et activités), Événements →
+Billetterie (catégories, ventes, commandes, export des participants, remboursements, rapprochement, contrôle).
+**Portail** : Emploi, Annuaire (menu affiché si ouverts), billets sur la page événement ; espace membre « Mes
+billets », « Emploi » (candidatures, profil et CV, alertes, favoris, « Je recrute »), « Business » (fiches, photos,
+services, demandes reçues).
+
+**Application 1.9.0+27** : Alliance Emploi (offres, candidature avec dépôt du CV PDF, suivi), Annuaire Business
+(fiche, contacts, mise en relation), Billets (achat depuis l'événement, Paystack puis « J'ai payé : vérifier »,
+« Mes billets » avec QR) ; menu et notifications EMPLOI, BUSINESS, BILLETTERIE selon les flags. Installée sur le
+Samsung (démarrage vérifié ; nouveaux écrans masqués tant que les flags de production sont fermés).
+
+**Migrations** (additives, aucune table existante modifiée) : `emploi.0001`, `business.0001`, `billetterie.0001`,
+`billetterie.0002` (flag `billetterie`, fermé) ; flags `emploi` et `business` déjà présents (fermés).
+
+**Tests** : Django 4.2 — 238 tests OK (21 nouveaux, dont concurrence réelle quotas / scans) ; console — 26 Vitest ;
+portail — 32 Vitest ; Flutter — 47 tests (seul `test/widget_test.dart`, vide depuis 1.1.0, ne compile pas).
+Recette navigateur locale : offres, fiche, billet gratuit → QR → contrôle (2e passage refusé), modération.
+
+**Reste** (lot suivant) : CVthèque consultable par les recruteurs (consentement), carte de l'annuaire, billets
+nominatifs transférables, scan depuis l'application des équipes.
 
 ## 6. Déploiement de la console (quand validé)
 
@@ -424,6 +479,12 @@ Lot 07 : `python manage.py migrate fidele solidarite financement benevolat`, red
 missions), attribuer les rôles (Trésorier pour les campagnes, `solidarite.manage` pour les décisions d'aide), puis
 activer les flags `solidarite`, `financement` et `benevolat`.
 
+Lot 07, vague 2 : `python manage.py migrate emploi business billetterie` ; **monter `PRIVATE_MEDIA_ROOT`** (CV) sur
+un volume persistant **non servi** par le serveur web (par défaut `<projet>/private_media`, exclu de Git et de
+l'image) ; redémarrer Celery beat (expiration des réservations toutes les 5 min, rapprochement quotidien) ;
+vérifier que le webhook Paystack pointe toujours sur `/api/paystack/webhook/` ; attribuer `emploi_business.*`
+(modération, vérification) ; tester un paiement en mode sandbox ; puis activer `emploi`, `business`, `billetterie`.
+
 ## 7. Matrice des 30 innovations
 
 Légende : **Existant** (en production) · **Partiel** (base présente, à compléter) · **À développer** · colonne « Testé » = tests automatisés ou recette appareil existants.
@@ -443,12 +504,12 @@ Légende : **Existant** (en production) · **Partiel** (base présente, à compl
 | INN-11 | Journal spirituel | Existant (non activé) | Notes privées, références, favoris, recherche, export texte / JSON (lot 06 v2) | Oui (API + portail + Flutter) |
 | INN-12 | Salons de prière | Partiel | Programmation, sujets, modérateurs, inscriptions, rappels, lien audio externe réservé aux inscrits (lot 06 v2) ; reste : audio intégré | Oui (API + console + portail + Flutter) |
 | INN-13 | Église en ligne | Partiel | Hub YouTube, prédications du portail (lot 05 v2), médiathèque éditorialisée avec références bibliques et podcasts (lot 06) ; reste : commentaires des replays | Oui (flux réel + tests) |
-| INN-14 | Événements intelligents | Partiel | Événements, récurrence, QR de présence, inscriptions et présences (lot 02), programme et intervenants, attestations PDF vérifiables (lot 06 v2) ; reste : billetterie | Oui (API + console + portail + Flutter) |
+| INN-14 | Événements intelligents | Livré (non déployé) | Événements, récurrence, QR de présence, inscriptions et présences (lot 02), programme et intervenants, attestations PDF vérifiables (lot 06 v2), billetterie gratuite / Paystack, quotas, PDF et QR signés, contrôle anti-double scan, remboursements et rapprochement (lot 07 v2) | Oui (API + console + portail + Flutter) |
 | INN-15 | Cartographie | Partiel | Assemblées géolocalisées (PostGIS), carte OpenStreetMap publique et « près de moi » (lot 05) | Oui (API portail) |
 | INN-16 | Alliance ID | Existant (non déployé) | Numéro permanent, carte à QR signé révocable, rattachements, doublons (lot 04) | Oui (API + console + Flutter) |
 | INN-17 | Alliance Solidarité | Existant (non activé) | Demandes d'aide, instruction, décision, remises, suivi, statistiques anonymisées (lot 07) ; signalements d'assistance (lot 05 v2) | Oui (API + console + portail + Flutter) |
-| INN-18 | Alliance Emploi | À développer | — | — |
-| INN-19 | Alliance Business | À développer | Profession / entreprise du fidèle | — |
+| INN-18 | Alliance Emploi | Livré (non déployé) | Offres modérées, profils, CV privés, candidatures et suivi, favoris, alertes, recherche (lot 07 v2) | Oui (API + console + portail + Flutter) |
+| INN-19 | Alliance Business | Livré (non déployé) | Annuaire vérifié, fiches (photos, services, contacts, position), recherche et proximité, favoris, mise en relation, référentiel commun des compétences (lot 07 v2) | Oui (API + console + portail + Flutter) |
 | INN-20 | Bénévolat | Existant (non activé) | Missions, engagements, profil (compétences, disponibilités), mobilisation ciblée, présences, rappels (lot 07) | Oui (API + console + portail + Flutter) |
 | INN-21 | Financement participatif | Existant (non activé) | Campagnes, objectifs, dons Paystack, progression, justificatifs, rapports (lot 07) ; reste : reçus fiscaux | Oui (API + console + portail + Flutter) |
 | INN-22 | Alliance Academy | Partiel | Formations, sessions, modules, inscriptions, présences, notes (console lot 02) | Oui (API + appareil + console) |
