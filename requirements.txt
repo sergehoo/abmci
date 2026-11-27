@@ -113,4 +113,5 @@ platformdirs~=4.2.2
 zipp~=3.23.0
 django-tinymce>=4.0.0
 uvicorn
+websockets==15.0.1  # requis par Uvicorn pour servir les WebSockets (messagerie temps réel)
 anthropic>=1.17,<2

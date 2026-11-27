@@ -172,7 +172,8 @@ class MessagerieTests(Base):
 class WebSocketTests(TransactionTestCase):
     def test_authentification_par_premier_message_et_reception(self):
         u = make_user("ws")
-        FeatureFlag.objects.filter(code="messagerie").update(enabled=True)
+        # Un TransactionTestCase précédent vide les tables (dont les flags créés par migration) : on recrée le flag
+        FeatureFlag.objects.update_or_create(code="messagerie", defaults={"label": "Messagerie", "enabled": True})
         jeton = str(AccessToken.for_user(u))
 
         async def scenario():
