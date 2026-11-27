@@ -62,6 +62,7 @@ export const routes: RouteObject[] = [
           { path: "quiz", ...page(() => import("@/features/espace/QuizEspacePage")) },
           { path: "kids", ...page(() => import("@/features/espace/KidsEspacePage")) },
           { path: "mentorat", ...page(() => import("@/features/espace/MentoratEspacePage")) },
+          { path: "assistant", ...page(() => import("@/features/espace/AssistantPage")) },
         ],
       },
       { path: "*", Component: Introuvable },

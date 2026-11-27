@@ -111,6 +111,7 @@ export type Espaces = {
   quiz?: boolean;
   kids?: boolean;
   mentorat?: boolean;
+  assistant?: boolean;
 };
 
 export type Membre = {

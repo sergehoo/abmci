@@ -12,6 +12,7 @@ import {
   Megaphone,
   MessagesSquare,
   Settings,
+  Sparkles,
   Users,
   Wallet,
   type LucideIcon,
@@ -33,6 +34,7 @@ const ICONS: Record<string, LucideIcon> = {
   "hand-heart": HandHeart,
   briefcase: Briefcase,
   settings: Settings,
+  sparkles: Sparkles,
 };
 
 export function ModuleIcon({ name, className }: { name: string; className?: string }) {
