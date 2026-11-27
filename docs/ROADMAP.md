@@ -13,10 +13,15 @@ Référence : `docs/CAHIER_DES_CHARGES_V2.md` (§18). Chaque lot est testé puis
 | 06 | Spiritualité, pastorale, Bible, directs, événements, médiathèque | P1 | **Livré (vagues 1 et 2, branches `v2/lot06-pastorale-medias` et `v2/lot06-vague2`, non déployé)** — rendez-vous pastoral, médiathèque + podcast, témoignages, parcours et journal spirituels, salons de prière, programme et attestations ; app 1.7.0+25 ; flags désactivés |
 | 07 | Solidarité, emploi, business, bénévolat, financement | P2 | **Livré (branches `v2/lot07-solidarite` puis `v2/lot07-vague2`, non déployé)** — vague 1 : demandes d'aide, campagnes de financement, bénévolat (app 1.8.0+26) ; vague 2 : Alliance Emploi (offres modérées, CV privés, candidatures, alertes), Alliance Business (annuaire vérifié, mise en relation, compétences communes), billetterie (Paystack, quotas, QR signés, anti-double scan, remboursements) ; app 1.9.0+27 ; flags désactivés ; `PRIVATE_MEDIA_ROOT` à monter |
 | 08 | Academy, Kids, quiz, mentorat | P2 | **Livré (branche `v2/lot08`, non déployé)** — vague 1 : Academy (cours en ligne du catalogue formation, évaluations, certificats, espace formateur), quiz bibliques (banque validée, quiz du jour, challenges, badges) ; vague 2 : Kids (contrôle parental, contenus validés), mentorat (parcours de baptême, rencontres pastorales) ; app 1.10.0+28 ; flags fermés ; contenus à valider |
-| 09 | IA spirituelle, prédications, traduction, copilote | P2 | **Livré (branche `v2/lot09`, non déployé)** — socle Claude (quotas, consommation, repli), assistant spirituel, copilote administratif, prédications intelligentes, traduction ; app 1.11.0+29 ; activation après clé API, contrat de traitement et relectures |
-| 10 | Recette, sécurité, stores, supervision, publication | P0 | À faire |
+| 09 | IA spirituelle, prédications, traduction, copilote | P2 | **Livré (branche `v2/lot09`, non déployé)** — socle Claude (quotas, consommation ; repli retiré au lot 10), assistant spirituel, copilote administratif, prédications intelligentes, traduction ; app 1.11.0+29 ; activation après clé API, contrat de traitement et relectures |
+| 10 | Recette, sécurité, stores, supervision, publication | P0 | **Code livré (branche `v2/lot10`, non déployé) — décision NO-GO production / GO staging** (`docs/GO_NO_GO_PRODUCTION.md`) : balayage sans 500, migrations vérifiées sur base « production », anonymisation staging, sauvegarde/restauration, healthcheck profond, staging compose ; IA multi-fournisseur, plafond mensuel, activation par fonction, citations vérifiées, transcription audio ; **refonte UX/UI Flutter 1.12.0+30** (accueil social, Découvrir, Publier, Communauté, Profil, mode sombre). Reste : staging réel, Paystack sandbox, clé IA de test, Firebase de test, identifiant iOS, fiches stores |
 
-## Prochaines étapes : fin du lot 00, recette du lot 02, lot 03
+## Prochaines étapes (après le lot 10) : staging réel puis décision GO
+
+0. **Lever les blocages de `docs/GO_NO_GO_PRODUCTION.md`** : staging HTTPS isolé (`docker-compose.staging.yml`), copie anonymisée,
+   Paystack sandbox, clé IA de test, projet Firebase de test, identifiant de bundle iOS, recette signée par rôle.
+
+## Étapes antérieures (référence)
 
 1. **Staging** : sous-domaine, base copie anonymisée, déploiement de la branche v2, validation PWA sous Chrome.
 2. **Django 5.2 LTS** sur staging (4.2 n'est plus maintenue), suite de tests + contrats mobiles.

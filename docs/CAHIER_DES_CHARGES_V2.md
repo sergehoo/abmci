@@ -312,6 +312,16 @@ Tests unitaires, intégration, Playwright E2E web et tests Flutter sur appareils
 | 10 | Recette, sécurité, stores, supervision, publication | P0 | 2 semaines |
 Estimations non contractuelles, à recalibrer après inspection ; parallélisation possible. Chaque lot doit être testé avant activation.
 
+### Précisions du lot 10 (finalisation)
+- **Expérience mobile 2.0** : navigation Accueil | Découvrir | Publier (+) | Communauté | Profil ; accueil en réseau
+  social communautaire (stories, publication rapide, méditation du jour, fil, vidéos, événements) ; Découvrir regroupe
+  les innovations par univers avec recherche ; design system Material 3 clair/sombre aux couleurs ABMCI.
+- **IA exploitable** : fournisseur et modèle par fonction configurables (aucun modèle figé dans le code), activation
+  par fonction, quotas, plafond de dépense mensuel bloquant, numéros d'urgence administrables, aucun repli vers un
+  autre modèle, références bibliques vérifiées, transcription audio auto-hébergée, saisie vocale native.
+- **Mise en production conditionnée** à une décision GO/NO-GO documentée (`docs/GO_NO_GO_PRODUCTION.md`) après
+  recette sur un staging isolé à données anonymisées (`docs/DEPLOIEMENT_V2.md`).
+
 ## 19. Livrables
 Backend modernisé, API OpenAPI, migrations, administration React PWA, portail communautaire React PWA, mise à jour Flutter Android/iOS, design system, documentation architecture/installation/exploitation, tests, Docker et CI/CD, rollback, rapport de sécurité, sauvegardes et restauration, monitoring, guides administrateur et utilisateur.
 
@@ -327,6 +337,8 @@ Quota : aucun sous-agent ni analyse répétée ; lire uniquement les fichiers ut
 Commencer lots 00 et 01 : vérifier branches, P0/P1 et contrats mobiles ; préparer coexistence ancien web/React ; initialiser React PWA ; design system, layout, sidebar, authentification, permissions, dashboard connecté ; tester et documenter. Ne pas modifier le métier hors périmètre ni toucher à la production. Bilan final maximum 15 lignes : fichiers, fonctionnalités, tests, blocages, prochain lot.
 
 ## 21. Points à valider
+Lot 10 : identifiant de bundle iOS réel (actuellement valeur par défaut), clé IA de test et plafond, projet Firebase de test, serveur et domaine de staging, service de transcription (Whisper auto-hébergé ou non), numéros d'urgence à confirmer par l'administration.
+
 Contrat de traitement des données avec le prestataire d'IA et budget mensuel ; relecture théologique des questions de quiz et des modèles de parcours, production des contenus Kids, rôle « pastorale nationale », avis juridique sur les comptes enfants ; volume persistant non public pour les CV (`PRIVATE_MEDIA_ROOT`) et politique de remboursement des billets (délais, frais Paystack) avant ouverture de la billetterie payante ; Portail public React PWA ; nomenclature Alliance ID ; convergence Conférence d’Abidjan ; prestataires IA, SMS, WhatsApp, stockage ; structure organisationnelle ; identité graphique ; objectifs de performance, délais et budgets. Le code et les configurations stores n’ont pas été inspectés directement lors de cette rédaction. Les exigences reposent sur les rapports transmis et la vision produit proposée.
 
 Priorité : administration React PWA comme centre de pilotage, tout en maintenant l’application Flutter en production. Les illustrations interactives de la conversation sont transposées ici en spécifications textuelles ; elles ne constituent pas des maquettes validées.
