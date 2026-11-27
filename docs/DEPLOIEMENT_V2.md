@@ -23,6 +23,9 @@ chat, un commit ou une sortie de commande.
 
 ## 2. Recette staging (à signer)
 
+- **Chaînes métier rejouables** : `scripts/recette/chaines_e2e.py` (8 chaînes, 43 étapes : inscription, publication,
+  rendez-vous, billetterie, aide, formation, emploi, paiement), lancé par `manage.py shell` avec `DJANGO_ENV=staging`
+  (refusé en production) ; comptes de test, sessions console et capture SMTP décrits dans l'en-tête du script.
 - **Rôles** : visiteur (portail), non-fidèle, fidèle, responsable local, national — menus, permissions, périmètre par assemblée.
 - **Paystack sandbox** : don ponctuel et récurrent, campagne, billet payant ; webhook signé reçu une seule fois
   (rejouer le même événement : pas de double crédit) ; remboursement total et partiel ; double clic sur « Payer ».
