@@ -61,6 +61,9 @@ def espaces(user):
         "salons_priere": bool(flags.get("salons_priere")),
         "solidarite": bool(flags.get("solidarite") and fidele and fidele.eglise_id),
         "benevolat": bool(flags.get("benevolat")),
+        "emploi": bool(flags.get("emploi")),
+        "business": bool(flags.get("business")),
+        "billets": bool(flags.get("billetterie")),
     }
 
 

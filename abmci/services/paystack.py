@@ -50,3 +50,9 @@ def ps_verify(reference: str, timeout=20):
     url = f"{settings.PAYSTACK_BASE_URL}/transaction/verify/{reference}"
     r = requests.get(url, headers=ps_headers(), timeout=timeout)
     return r
+
+
+def ps_refund(reference: str, amount_base: int | None = None, timeout=30):
+    """Remboursement (total, ou partiel si `amount_base`) d'une transaction confirmée."""
+    payload = {"transaction": reference, **({"amount": amount_base} if amount_base else {})}
+    return requests.post(f"{settings.PAYSTACK_BASE_URL}/refund", json=payload, headers=ps_headers(), timeout=timeout)

@@ -47,6 +47,7 @@ MODULES = [
         ("Agenda", "spa", "/evenements", None),
         ("Nouvel événement", "spa", "/evenements/nouveau", "evenements.create"),
         ("Salons de prière", "spa", "/evenements/salons", None),
+        ("Billetterie", "spa", "/evenements/billetterie", None),
         ("Ancienne interface", "legacy", "event-calend", None),
     ]),
     ("mediatheque", "Médiathèque", "library", "mediatheque.view", None, [
@@ -64,6 +65,11 @@ MODULES = [
     ("solidarite", "Solidarité", "hand-heart", "solidarite.view", None, [
         ("Demandes d'aide", "spa", "/solidarite", None),
         ("Bénévolat", "spa", "/solidarite/benevolat", None),
+    ]),
+    ("emploi_business", "Emploi et Business", "briefcase", "emploi_business.view", None, [
+        ("Offres d'emploi", "spa", "/emploi/offres", None),
+        ("Annuaire Business", "spa", "/emploi/annuaire", None),
+        ("Compétences et activités", "spa", "/emploi/competences", None),
     ]),
     ("finances", "Finances", "wallet", "finances.view", None, [
         ("Campagnes", "spa", "/finances/campagnes", None),

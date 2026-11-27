@@ -37,3 +37,6 @@ console-web/dist
 # Portail React : dépendances et build locales
 portail-web/node_modules
 portail-web/dist
+
+# Fichiers privés (CV)
+private_media

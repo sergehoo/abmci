@@ -101,6 +101,9 @@ INSTALLED_APPS = [
     'solidarite',
     'financement',
     'benevolat',
+    'emploi',
+    'business',
+    'billetterie',
 ]
 
 MIDDLEWARE = [
@@ -187,6 +190,8 @@ REST_FRAMEWORK = {
         "portail-don": os.getenv("THROTTLE_PORTAIL_DON_RATE", "20/hour"),
         "portail-entraide": os.getenv("THROTTLE_PORTAIL_ENTRAIDE_RATE", "10/hour"),
         "rendez-vous": os.getenv("THROTTLE_RENDEZ_VOUS_RATE", "10/hour"),
+        "billetterie-scan": os.getenv("THROTTLE_BILLETTERIE_SCAN_RATE", "120/min"),
+        "emploi-ecriture": os.getenv("THROTTLE_EMPLOI_RATE", "30/hour"),
     },
 }
 
@@ -233,6 +238,8 @@ STATICFILES_DIRS = [BASE_DIR / "static"]
 
 MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"
+# Fichiers privés (CV des candidats) : jamais servis par /media/, uniquement par des vues contrôlant les droits
+PRIVATE_MEDIA_ROOT = Path(os.getenv("PRIVATE_MEDIA_ROOT", BASE_DIR / "private_media"))
 
 SITE_ORIGIN = "https://administration.abmci.com"
 
@@ -325,6 +332,15 @@ CELERY_BEAT_SCHEDULE = {
     "rappels-benevolat": {
         "task": "benevolat.tasks.envoyer_rappels",
         "schedule": crontab(minute=0),
+    },
+    # Billetterie : libération des réservations expirées, rapprochement quotidien avec Paystack
+    "billetterie-expirations": {
+        "task": "billetterie.tasks.expirer_reservations",
+        "schedule": crontab(minute="*/5"),
+    },
+    "billetterie-rapprochement": {
+        "task": "billetterie.tasks.rapprocher",
+        "schedule": crontab(minute=40, hour=2),
     },
     "purger-stories-expirees": {
         "task": "communaute.tasks.purger_stories_expirees",

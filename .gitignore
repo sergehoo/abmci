@@ -22,3 +22,6 @@ staticfiles/*.json
 static/*.json
 staticfiles/*.json
 secrets/
+
+# Fichiers privés (CV) — jamais versionnés
+private_media/

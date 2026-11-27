@@ -32,6 +32,7 @@ from console.views import console_spa
 from portail.seo import portail_spa, robots_txt, sitemap_xml
 from mediatheque.api import podcast_xml
 from event.attestations import verifier_attestation
+from billetterie.api import RetourPaiementView
 from fidele.views import HomePageView, FideleListView, mark_all_read, mark_read, all_notifications, \
     AccountDeleteRequestView, AccountDeleteDoneView
 
@@ -51,6 +52,10 @@ urlpatterns = [
                   path('api/v2/', include('solidarite.urls')),
                   path('api/v2/', include('financement.urls')),
                   path('api/v2/', include('benevolat.urls')),
+                  path('api/v2/', include('emploi.urls')),
+                  path('api/v2/', include('business.urls')),
+                  path('api/v2/', include('billetterie.urls')),
+                  path('billetterie/retour/', RetourPaiementView.as_view(), name='billetterie-retour'),
                   path('api/v2/', include('event.api_urls')),
                   path('attestations/<str:code>', verifier_attestation, name='attestation-verifier'),
                   path('mediatheque/podcast.xml', podcast_xml, name='podcast'),

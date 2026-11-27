@@ -12,6 +12,8 @@ from . import (evenements, fideles, formations, mediatheque, mobile, organisatio
 from . import benevolat as benevolat_console
 from . import financement as financement_console
 from . import solidarite as solidarite_console
+from . import billetterie as billetterie_console
+from . import emploi_business
 
 app_name = "console"
 
@@ -164,4 +166,24 @@ urlpatterns = [
     path("console/benevolat/missions/<int:pk>/benevoles/<int:engagement>/", benevolat_console.EngagementConsoleView.as_view(),
          name="engagement"),
     path("console/benevolat/missions/<int:pk>/mobiliser/", benevolat_console.MobiliserView.as_view(), name="mobiliser"),
+    # Lot 07, vague 2 : Alliance Emploi, Alliance Business, billetterie
+    path("console/emploi/offres/", emploi_business.OffresView.as_view(), name="offres-emploi"),
+    path("console/emploi/offres/<int:pk>/", emploi_business.OffreView.as_view(), name="offre-emploi"),
+    path("console/business/fiches/", emploi_business.FichesView.as_view(), name="fiches-business"),
+    path("console/business/fiches/<int:pk>/", emploi_business.FicheView.as_view(), name="fiche-business"),
+    path("console/competences/", emploi_business.CompetencesView.as_view(), name="competences"),
+    path("console/competences/<int:pk>/", emploi_business.CompetenceView.as_view(), name="competence"),
+    path("console/billetterie/evenements/", billetterie_console.EvenementsView.as_view(), name="billetterie"),
+    path("console/billetterie/evenements/<int:pk>/", billetterie_console.EvenementView.as_view(),
+         name="billetterie-evenement"),
+    path("console/billetterie/evenements/<int:pk>/commandes/", billetterie_console.CommandesView.as_view(),
+         name="billetterie-commandes"),
+    path("console/billetterie/evenements/<int:pk>/controle/", billetterie_console.ControleView.as_view(),
+         name="billetterie-controle"),
+    path("console/billetterie/categories/<int:pk>/", billetterie_console.CategorieView.as_view(),
+         name="billetterie-categorie"),
+    path("console/billetterie/commandes/<int:pk>/rembourser/", billetterie_console.RembourserView.as_view(),
+         name="billetterie-rembourser"),
+    path("console/billetterie/rapprochement/", billetterie_console.RapprochementView.as_view(),
+         name="billetterie-rapprochement"),
 ]

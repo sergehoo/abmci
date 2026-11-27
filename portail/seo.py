@@ -83,6 +83,25 @@ def _evenement_jsonld(request, e):
     return data
 
 
+CONTRATS_SCHEMA = {"cdi": "FULL_TIME", "cdd": "TEMPORARY", "stage": "INTERN", "alternance": "INTERN",
+                   "freelance": "CONTRACTOR", "interim": "TEMPORARY", "benevolat": "VOLUNTEER"}
+
+
+def _offre_jsonld(request, o):
+    data = {"@context": "https://schema.org", "@type": "JobPosting", "title": o.titre,
+            "description": _court(o.description, 3000), "datePosted": timezone.localtime(o.publie_le).date().isoformat()
+            if o.publie_le else None, "employmentType": CONTRATS_SCHEMA.get(o.type_contrat, "OTHER"),
+            "hiringOrganization": {"@type": "Organization", "name": o.organisation},
+            "jobLocation": {"@type": "Place", "address": {"@type": "PostalAddress", "addressLocality": o.localisation,
+                                                           "addressCountry": "CI"}},
+            "url": request.build_absolute_uri(f"/portail/emploi/{o.pk}")}
+    if o.date_limite:
+        data["validThrough"] = o.date_limite.isoformat()
+    if o.teletravail:
+        data["jobLocationType"] = "TELECOMMUTE"
+    return data
+
+
 def _media_jsonld(request, m):
     url = request.build_absolute_uri(f"/portail/mediatheque/{m.slug}")
     base = {"@context": "https://schema.org", "name": m.titre, "description": _court(m.description or m.titre, 500),
@@ -227,6 +246,42 @@ def meta_pour(request, chemin):
                     corps=format_html("<h1>{}</h1><p>{}</p><p>Collecté : {} / {} {}</p><p>{}</p>", c.titre, c.resume,
                                       c.collecte or 0, c.objectif, c.devise, c.description))
 
+    if tete == "emploi":
+        from abmci.services.acces import ouvert_au_public
+        from emploi.api import offres_publiees
+        if not ouvert_au_public("emploi"):
+            return _introuvable()
+        if len(morceaux) == 1:
+            return Meta("Alliance Emploi", "Offres d'emploi, stages et missions publiées par les membres et partenaires de l'ABMCI.",
+                        corps=format_html("<h1>Alliance Emploi</h1>{}", _liens(
+                            (f"/portail/emploi/{o.pk}", o.titre, f" — {o.organisation}, {o.localisation}")
+                            for o in offres_publiees().order_by("-publie_le")[:60])))
+        o = offres_publiees().filter(pk=int(morceaux[1]) if morceaux[1].isdigit() else 0).first()
+        if not o or len(morceaux) > 2:
+            return _introuvable()
+        return Meta(f"{o.titre} — {o.organisation}", _court(f"{o.get_type_contrat_display()} · {o.localisation} · {o.description}"),
+                    type_og="article", jsonld=_offre_jsonld(request, o),
+                    corps=format_html("<h1>{}</h1><p>{} — {} — {}</p><p>{}</p>", o.titre, o.organisation,
+                                      o.get_type_contrat_display(), o.localisation, o.description))
+
+    if tete == "annuaire":
+        from abmci.services.acces import ouvert_au_public
+        from business.api import verifiees
+        if not ouvert_au_public("business"):
+            return _introuvable()
+        if len(morceaux) == 1:
+            return Meta("Annuaire Alliance Business", "Entreprises, entrepreneurs, artisans et professionnels vérifiés du réseau ABMCI.",
+                        corps=format_html("<h1>Annuaire Alliance Business</h1>{}", _liens(
+                            (f"/portail/annuaire/{e.slug}", e.nom, f" — {e.ville}" if e.ville else "")
+                            for e in verifiees().order_by("nom")[:100])))
+        e = verifiees().filter(slug=morceaux[1]).first()
+        if not e or len(morceaux) > 2:
+            return _introuvable()
+        return Meta(e.nom, _court(e.description or f"{e.get_type_display()} — {e.ville}"),
+                    image=request.build_absolute_uri(e.logo.url) if e.logo else None, type_og="profile",
+                    corps=format_html("<h1>{}</h1><p>{} — {}</p><p>{}</p>", e.nom, e.get_type_display(), e.ville,
+                                      e.description))
+
     if tete == "predications" and len(morceaux) == 1:
         d = predications(ParametresPortail.courant(), limite=15)
         return Meta("Prédications", "Les dernières prédications et cultes de l'ABMCI en vidéo.",
@@ -365,6 +420,15 @@ def sitemap_xml(request):
     if financement_ouvert():
         urls.append((f"{base}campagnes", None))
         urls += [(f"{base}campagnes/{slug}", None) for slug in Campagne.objects.filter(publiee=True).values_list("slug", flat=True)]
+    from abmci.services.acces import ouvert_au_public
+    if ouvert_au_public("emploi"):
+        from emploi.api import offres_publiees
+        urls.append((f"{base}emploi", None))
+        urls += [(f"{base}emploi/{pk}", maj.date()) for pk, maj in offres_publiees().values_list("pk", "updated_at")[:2000]]
+    if ouvert_au_public("business"):
+        from business.api import verifiees
+        urls.append((f"{base}annuaire", None))
+        urls += [(f"{base}annuaire/{slug}", maj.date()) for slug, maj in verifiees().values_list("slug", "updated_at")[:2000]]
     from mediatheque.api import ouverte, publies
     if ouverte():
         urls.append((f"{base}mediatheque", None))

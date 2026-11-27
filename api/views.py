@@ -911,6 +911,15 @@ class PaystackWebhookView(generics.GenericAPIView):
         if not reference:
             return Response(status=200)
 
+        if str(reference).startswith('BIL-'):
+            # Billetterie : traitement idempotent (montant et devise contrôlés, commande verrouillée)
+            from billetterie import services as billetterie
+            if event_type == 'charge.success' and status_ps == 'success':
+                billetterie.confirmer(reference, data.get('amount'), data.get('currency'), origine='webhook')
+            elif status_ps in ('failed', 'abandoned'):
+                billetterie.liberer(reference, 'echouee', 'webhook', status_ps)
+            return Response(status=200)
+
         try:
             d = Donation.objects.get(reference=reference)
         except Donation.DoesNotExist:
