@@ -13,6 +13,9 @@ services:
   abmciweb:
     build: .
     container_name: abmciweb
+    # aucun dump mémoire de plantage (12 fichiers trouvés en oct. 2025 dans /app = dossier du dépôt, avec secrets en mémoire)
+    ulimits:
+      core: 0
     env_file: [ .env ]
     environment:
       # Evite les doublons : gardons ces 2 var ici pour clarté (ou seulement dans Dockerfile)
@@ -99,6 +102,8 @@ services:
   celery:
     build: .
     container_name: abmcicelery
+    ulimits:
+      core: 0
     command: >
       celery -A abmci worker
       --loglevel=warning
@@ -130,6 +135,8 @@ services:
   celery-beat:
     build: .
     container_name: abmcicelerybeat
+    ulimits:
+      core: 0
     command: >
       celery -A abmci beat
       --loglevel=warning
