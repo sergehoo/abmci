@@ -95,6 +95,7 @@ export function SalonsPage() {
   const [creation, setCreation] = useState(false);
   const [suppression, setSuppression] = useState<SalonPriere | null>(null);
   const [journal, setJournal] = useState<SalonPriere | null>(null);
+  const [fin, setFin] = useState<SalonPriere | null>(null);
   const stats = useQuery({ queryKey: ["salons-stats"], queryFn: () => api<StatsSalons>("/console/spiritualite/salons/statistiques/") });
   const terminer = async (s: SalonPriere) => {
     try {
@@ -139,13 +140,20 @@ export function SalonsPage() {
                   <span className="block font-medium text-foreground">{s.titre}</span>
                   <span className="block text-xs text-subtle">{formatDateTime(s.debut)} · {s.duree_minutes} min · {s.inscrits} inscrit(s){s.connectes ? ` · ${s.connectes} connecté(s)` : ""}{s.organisateur ? ` · organisé par ${s.organisateur}` : ""}{s.moderateurs.length ? ` · modération : ${s.moderateurs.map((m) => m.nom).join(", ")}` : ""} · {s.eglise?.name ?? "National"}{s.mode === "integre" ? " · salle intégrée" : ""}</span>
                 </span>
-                {s.statut === "en_direct" && <Badge className="bg-danger/10 text-danger">En direct</Badge>}
+                {s.statut === "en_direct" && (
+                  <span className="flex items-center gap-1 rounded-full bg-red-600 px-2 py-0.5 text-[10px] font-bold tracking-wide text-white">
+                    <span className="size-1.5 animate-pulse rounded-full bg-white" />EN DIRECT{s.connectes ? ` · ${s.connectes}` : ""}
+                  </span>
+                )}
                 {s.statut === "termine" && <Badge className="bg-surface-muted text-muted">Terminé</Badge>}
                 {s.annule && <Badge className="bg-danger/10 text-danger">Annulé</Badge>}
-                <Button variant="ghost" size="icon" aria-label={`Journal de ${s.titre}`} onClick={() => setJournal(s)}><History /></Button>
-                {s.droits.update && s.mode === "integre" && s.statut === "en_direct" && <Button variant="ghost" size="sm" onClick={() => terminer(s)}><Square /> Terminer</Button>}
-                {s.droits.update && <Button variant="ghost" size="sm" onClick={() => annuler(s)}>{s.annule ? "Rétablir" : "Annuler"}</Button>}
-                {s.droits.delete && <Button variant="ghost" size="icon" aria-label={`Supprimer ${s.titre}`} onClick={() => setSuppression(s)}><Trash2 /></Button>}
+                {/* commandes organisateur : mêmes libellés que dans la salle (portail et application) */}
+                <span className="flex flex-wrap items-center gap-1">
+                  <Button variant="ghost" size="sm" aria-label={`Journal de ${s.titre}`} onClick={() => setJournal(s)}><History /> Journal</Button>
+                  {s.droits.update && s.mode === "integre" && s.statut === "en_direct" && <Button variant="outline" size="sm" className="text-danger" onClick={() => setFin(s)}><Square /> Terminer pour tous</Button>}
+                  {s.droits.update && <Button variant="ghost" size="sm" onClick={() => annuler(s)}>{s.annule ? "Rétablir" : "Annuler"}</Button>}
+                  {s.droits.delete && <Button variant="ghost" size="icon" aria-label={`Supprimer ${s.titre}`} onClick={() => setSuppression(s)}><Trash2 /></Button>}
+                </span>
               </li>
             ))}
           </ul>
@@ -153,6 +161,9 @@ export function SalonsPage() {
       </Card>
       {creation && <Creation onClose={() => setCreation(false)} />}
       {journal && <Journal salon={journal} onClose={() => setJournal(null)} />}
+      <ConfirmDialog open={!!fin} onOpenChange={(o) => !o && setFin(null)} title="Terminer la séance pour tous ?" danger confirmLabel="Terminer"
+        message={`Les ${fin?.connectes ?? 0} participant(s) connecté(s) à « ${fin?.titre} » seront déconnectés. Aucun enregistrement n'est conservé.`}
+        onConfirm={async () => { await terminer(fin!); setFin(null); }} />
       <ConfirmDialog open={!!suppression} onOpenChange={(o) => !o && setSuppression(null)} title="Supprimer ce salon ?" danger confirmLabel="Supprimer"
         message={`« ${suppression?.titre} » et ses ${suppression?.inscrits ?? 0} inscription(s) seront supprimés. Pour prévenir les inscrits, préférez « Annuler ».`}
         onConfirm={async () => { await api(`/console/spiritualite/salons/${suppression!.id}/`, { method: "DELETE" }); await qc.invalidateQueries({ queryKey: ["salons"] }); }} />

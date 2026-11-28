@@ -390,7 +390,7 @@ export type Salon = {
   recurrence?: string;
   mon_statut?: "inscrit" | "invite" | "accepte" | "decline" | null;
   salle_ouverte?: boolean;
-  participants?: { id: number; nom: string; statut: string; exclu: boolean; connecte: boolean; moderateur: boolean }[];
+  participants?: { id: number; nom: string; statut: string; exclu: boolean; connecte: boolean; moderateur: boolean; photo?: string }[];
 };
 export type AccesSalle = { url: string; jeton: string; salle: string; identite: string; role: "organisateur" | "moderateur" | "participant"; sources: string[]; discussion: boolean; enregistrement: false };
 export type PositionBible = { version: string; livre: string; chapitre: number; verset: number; fin?: number | null; reference?: number[]; references?: Record<string, number[] | null> };

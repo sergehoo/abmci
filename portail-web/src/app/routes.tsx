@@ -2,8 +2,26 @@ import type { RouteObject } from "react-router";
 import { Layout } from "./Layout";
 import { Introuvable } from "./Introuvable";
 
+/** Fragment introuvable (nouvelle version publiée pendant la visite) : un seul rechargement, puis l'erreur normale. */
+async function chargerOuRecharger<T>(charger: () => Promise<T>): Promise<T> {
+  const cle = "portail-recharge-fragment";
+  try {
+    const m = await charger();
+    try { sessionStorage.removeItem(cle); } catch { /* stockage indisponible */ }
+    return m;
+  } catch (e) {
+    let deja = true;
+    try { deja = sessionStorage.getItem(cle) === "1"; sessionStorage.setItem(cle, "1"); } catch { /* stockage indisponible */ }
+    if (!deja) {
+      window.location.reload();
+      return new Promise<T>(() => undefined);
+    }
+    throw e;
+  }
+}
+
 const page = (charger: () => Promise<{ default: React.ComponentType }>) => ({
-  lazy: async () => ({ Component: (await charger()).default }),
+  lazy: async () => ({ Component: (await chargerOuRecharger(charger)).default }),
 });
 
 export const routes: RouteObject[] = [

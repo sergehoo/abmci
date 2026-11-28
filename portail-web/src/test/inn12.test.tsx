@@ -104,10 +104,18 @@ describe("INN-12 — Salon de prière 2.0 (portail)", () => {
     expect(lk.micro).not.toHaveBeenCalled(); // micro coupé à l'entrée
     await user.click(await screen.findByRole("button", { name: /activer mon micro/i }));
     expect(lk.micro).toHaveBeenCalledWith(true);
-    await user.selectOptions(screen.getByLabelText("Modérer Bintou"), "couper_micro");
+    // interface immersive : grille avec photo/initiales, intervenant actif signalé par LiveKit, panneau de modération
+    expect(screen.getByRole("region", { name: /salle : intercession du soir/i })).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Bintou, parle, main levée" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Participants (2)" }));
+    await user.click(screen.getByRole("button", { name: "Modérer Bintou" }));
+    await user.click(screen.getByRole("menuitem", { name: "Couper le micro" }));
     await waitFor(() => expect(appels.some((a) => a.url.endsWith("/9/moderation/") && JSON.parse(a.init!.body as string).cible === 8)).toBe(true));
     await user.click(screen.getByRole("button", { name: /lever la main/i }));
     expect(lk.attributs).toHaveBeenCalledWith({ main: "1" });
+    await user.click(screen.getByRole("button", { name: "Réagir" }));
+    await user.click(screen.getByRole("menuitem", { name: "Réagir 🙏" }));
+    expect(lk.donnees).toHaveBeenCalledWith("🙏", "reaction");
     // Live Bible : authentification par ticket, passage du lecteur, demande de lecture
     await waitFor(() => expect(FauxWebSocket.instances[0]?.envoyes[0]).toEqual({ type: "auth", ticket: "t" }));
     const ws = FauxWebSocket.instances[0];
@@ -118,5 +126,12 @@ describe("INN-12 — Salon de prière 2.0 (portail)", () => {
     ws.recevoir({ type: "demande_lecture", cible: 7, par: "Pasteur" });
     await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Accepter" }));
     expect(ws.envoyes.at(-1)).toEqual({ type: "accepter_lecture" });
+    // réduire : la séance continue dans le mini-lecteur, puis quitter
+    await user.click(screen.getByRole("button", { name: "Réduire (la séance continue)" }));
+    const mini = await screen.findByRole("region", { name: "Séance en cours" });
+    expect(lk.deconnexion).not.toHaveBeenCalled();
+    await user.click(within(mini).getByRole("button", { name: "Quitter la salle" }));
+    expect(lk.deconnexion).toHaveBeenCalled();
+    await waitFor(() => expect(screen.queryByRole("region", { name: "Séance en cours" })).not.toBeInTheDocument());
   });
 });

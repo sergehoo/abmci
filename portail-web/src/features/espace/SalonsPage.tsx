@@ -11,6 +11,7 @@ import { api, ensureCsrf } from "@/lib/api";
 import { useTitre } from "@/lib/queries";
 import type { Salon } from "@/lib/types";
 import { formatDateTime, formatHeure } from "@/lib/utils";
+import { useSalleOptionnelle } from "@/features/salons/salle";
 import { EspaceFerme, useEspaceOuvert } from "./EspaceLayout";
 
 export default function SalonsPage() {
@@ -18,6 +19,8 @@ export default function SalonsPage() {
   const ouvert = useEspaceOuvert("salons_priere");
   const qc = useQueryClient();
   const notifier = useToast();
+  const seance = useSalleOptionnelle();
+  const enSeance = (s: Salon) => !!seance?.room && seance.salon?.id === s.id && seance.etat !== "deconnecte";
   const salons = useQuery({ queryKey: ["salons"], queryFn: () => api<Salon[]>("/portail/salons-priere/"), enabled: ouvert, refetchInterval: 60_000 });
   const inscription = useMutation({
     mutationFn: async ({ s, venir }: { s: Salon; venir: boolean }) => {
@@ -50,7 +53,7 @@ export default function SalonsPage() {
                   {s.moderateurs.length > 0 && <p className="text-xs text-subtle">Animé par {s.moderateurs.join(", ")}</p>}
                   {s.sujets && <p className="whitespace-pre-line rounded-lg bg-surface-muted px-3 py-2 text-sm text-foreground">{s.sujets}</p>}
                   <div className="flex flex-wrap items-center gap-2">
-                    {s.mode === "integre" && (s.salle_ouverte || s.animateur) && <Button asChild><Link to={`/espace/salons/${s.id}`}><Mic /> Entrer</Link></Button>}
+                    {s.mode === "integre" && (s.salle_ouverte || s.animateur) && <Button asChild><Link to={`/espace/salons/${s.id}`}><Mic /> {enSeance(s) ? "Revenir à la salle" : "Entrer"}</Link></Button>}
                     {s.mode !== "integre" && s.lien && /^https:\/\//.test(s.lien) && (
                       <Button asChild><a href={s.lien} target="_blank" rel="noopener noreferrer"><Mic /> Rejoindre le salon</a></Button>
                     )}

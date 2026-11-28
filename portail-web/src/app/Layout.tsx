@@ -1,6 +1,8 @@
 import { Menu, UserRound, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, NavLink, Outlet, ScrollRestoration, useLocation } from "react-router";
+import { MiniSalle } from "@/features/salons/MiniSalle";
+import { SalleProvider } from "@/features/salons/salle";
 import { useAccueil, useMembre } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 
@@ -41,6 +43,7 @@ export function Layout() {
   useEffect(() => setOuvert(false), [pathname]);
 
   return (
+    <SalleProvider>
     <div className="flex min-h-full flex-col">
       <a href="#contenu" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded focus:bg-surface focus:px-3 focus:py-2">
         Aller au contenu
@@ -117,7 +120,9 @@ export function Layout() {
         </div>
       </footer>
       <ScrollRestoration />
+      <MiniSalle />
     </div>
+    </SalleProvider>
   );
 }
 

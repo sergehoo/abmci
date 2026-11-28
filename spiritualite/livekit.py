@@ -99,11 +99,15 @@ def couper(salle, identity, source):
     return bool(sid)
 
 
-def permissions(salle, identity, sources, publier_donnees=True):
-    """Met à jour ce que le participant *peut* publier ; il reste seul à décider d'ouvrir son micro."""
-    service("UpdateParticipant", salle, {"room": salle, "identity": identity, "permission": {
+def permissions(salle, identity, sources, publier_donnees=True, metadata=None):
+    """Met à jour ce que le participant *peut* publier ; il reste seul à décider d'ouvrir son micro.
+    `metadata` (rôle, photo) : mise à jour visible immédiatement par tous les participants."""
+    corps = {"room": salle, "identity": identity, "permission": {
         "can_subscribe": True, "can_publish": bool(sources), "can_publish_data": publier_donnees,
-        "can_publish_sources": [s.upper() for s in sources]}})
+        "can_publish_sources": [s.upper() for s in sources]}}
+    if metadata is not None:
+        corps["metadata"] = json.dumps(metadata, separators=(",", ":"))
+    service("UpdateParticipant", salle, corps)
 
 
 def retirer(salle, identity):

@@ -1,113 +1,154 @@
 import { useQuery } from "@tanstack/react-query";
-import { BookOpen, Lightbulb, RefreshCw } from "lucide-react";
-import { useState } from "react";
-import { Button } from "@/components/ui/button";
-import { Badge, Input } from "@/components/ui/primitives";
+import { BookOpen, Check, Crown, Lightbulb, NotebookPen, RefreshCw, Search, Share2, X } from "lucide-react";
+import { useEffect, useState } from "react";
 import type { Chapitre2 } from "@/features/bible/bible2";
 import { useEditions } from "@/features/bible/bible2";
 import { api } from "@/lib/api";
 import type { PositionBible } from "@/lib/types";
-import { cn } from "@/lib/utils";
-import { dans, useLiveBible } from "./liveBible";
+import { cn, initiales } from "@/lib/utils";
+import { dans, type useLiveBible } from "./liveBible";
 
 type Livre = { code: string; nom: string; chapitres: number };
+type Personne = { uid: number; nom: string; photo?: string };
+
+const champ = "h-9 rounded-full border border-foreground/15 bg-background px-3 text-sm outline-none focus:border-primary";
+const puce = "inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-sm font-medium transition [&_svg]:size-4";
 
 /** Live Bible collaborative : suivre le lecteur (ou lire librement puis revenir), piloter si on est le lecteur,
- *  proposer un passage, carnet de séance. */
-export function LiveBiblePanel({ salon, participants = [], onPartager }: { salon: number; participants?: { uid: number; nom: string }[]; onPartager?: (texte: string) => void }) {
-  const lb = useLiveBible(salon);
+ *  proposer un passage, confier la lecture, carnet de séance. Le serveur vérifie chaque permission. */
+export function LiveBiblePanel({ lb, participants = [], onPartager }: { lb: ReturnType<typeof useLiveBible>; participants?: Personne[]; onPartager?: (texte: string) => void }) {
   const editions = useEditions();
   const [edition, setEdition] = useState("LSG");
   const [suivre, setSuivre] = useState(true);
   const [libre, setLibre] = useState<PositionBible | null>(null);
   const [note, setNote] = useState("");
+  const [confier, setConfier] = useState(false);
+  const [outils, setOutils] = useState(false); // mobile : navigation repliée, la lecture d'abord
   const e = lb.etat;
   const pilote = !!e?.moi?.peut_piloter && suivre;
   const position = suivre ? e?.position ?? null : libre;
   const ref = position ? dans(position, edition) ?? [position.chapitre, position.verset] : null;
   const ed = position && dans(position, edition) ? edition : position?.version ?? edition;
-  const livres = useQuery({ queryKey: ["bible", "livres", ed], queryFn: () => api<Livre[]>(`/bible/${ed}/livres/`), enabled: !!position || pilote });
+  const livres = useQuery({ queryKey: ["bible", "livres", ed], queryFn: () => api<Livre[]>(`/bible/${ed}/livres/`), enabled: !!position || pilote || !suivre });
   const texte = useQuery({
     queryKey: ["bible", "chapitre", ed, position?.livre, ref?.[0]],
     queryFn: () => api<Chapitre2>(`/bible/${ed}/${position!.livre}/${ref![0]}/`),
     enabled: !!position && !!ref,
   });
   const [choix, setChoix] = useState({ livre: "JHN", chapitre: 1 });
-  const aller = () => {
-    const p: PositionBible = { version: edition, livre: choix.livre, chapitre: choix.chapitre, verset: 1 };
+  // le sélecteur suit le passage affiché (lecteur ou lecture libre)
+  useEffect(() => { if (position) setChoix({ livre: position.livre, chapitre: position.chapitre }); }, [position?.livre, position?.chapitre]); // eslint-disable-line react-hooks/exhaustive-deps
+  const aller = (p: PositionBible = { version: edition, livre: choix.livre, chapitre: choix.chapitre, verset: 1 }) => {
     if (pilote) lb.naviguer(p);
     else { setSuivre(false); setLibre(p); }
   };
-  if (lb.exclu) return <p className="p-4 text-sm text-danger">Vous ne participez plus à ce salon.</p>;
+  const lecteur = participants.find((p) => p.uid === e?.lecteur);
+  if (lb.exclu) return <p className="p-4 text-sm text-red-500">Vous ne participez plus à ce salon.</p>;
   return (
     <section aria-label="Live Bible" className="flex h-full flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <BookOpen className="size-4 text-primary" aria-hidden />
-        <strong className="text-sm">{!lb.connecte ? "Connexion à la Live Bible…" : e?.moi?.peut_piloter ? "Vous lisez pour le salon" : `Lecteur : ${e?.lecteur_nom ?? "organisateur"}`}</strong>
-        {e?.moi?.animateur && !e.moi.peut_piloter && <Button size="sm" variant="ghost" onClick={lb.reprendre}>Reprendre</Button>}
-        <select aria-label="Mon édition" className="ml-auto h-8 rounded-md border border-border bg-background px-2 text-sm" value={edition} onChange={(x) => setEdition(x.target.value)}>
+      <div className="flex flex-wrap items-center gap-2.5">
+        <span className="relative grid size-9 shrink-0 place-items-center overflow-hidden rounded-full bg-gradient-to-br from-violet-500 to-indigo-600 text-xs font-semibold text-white">
+          {e?.moi?.peut_piloter ? <BookOpen className="size-4" /> : lecteur?.photo ? <img src={lecteur.photo} alt="" className="size-full object-cover" /> : initiales(e?.lecteur_nom ?? "") || <BookOpen className="size-4" />}
+        </span>
+        <div className="min-w-0 flex-1">
+          <strong className="block truncate text-sm">{!lb.connecte ? "Connexion à la Live Bible…" : e?.moi?.peut_piloter ? "Vous lisez pour le salon" : `Lecteur : ${e?.lecteur_nom ?? "organisateur"}`}</strong>
+          <span className={cn("text-[11px]", lb.connecte && suivre ? "text-emerald-600 dark:text-emerald-400" : "text-subtle")}>
+            {lb.connecte ? (suivre ? "● Synchronisé avec le lecteur" : "Lecture libre — rien ne change pour les autres") : "Reconnexion…"}
+          </span>
+        </div>
+        {e?.moi?.animateur && !e.moi.peut_piloter && <button type="button" className={cn(puce, "bg-amber-400 text-black hover:bg-amber-300")} onClick={lb.reprendre}><Crown /> Reprendre</button>}
+        {e?.moi?.animateur && participants.length > 0 && (
+          <button type="button" aria-pressed={confier} className={cn(puce, "bg-foreground/10 hover:bg-foreground/15")} onClick={() => setConfier(!confier)}>Confier la lecture</button>
+        )}
+        <select aria-label="Mon édition" className={champ} value={edition} onChange={(x) => setEdition(x.target.value)}>
           {(editions.data ?? [{ code: "LSG", nom: "Louis Segond", disponible: true }]).filter((x) => x.disponible).map((x) => <option key={x.code} value={x.code}>{x.code}</option>)}
         </select>
       </div>
-      {lb.erreur && <p role="alert" className="text-sm text-danger">{lb.erreur}</p>}
+      {lb.erreur && <p role="alert" className="rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-600 dark:text-red-400">{lb.erreur}</p>}
       {lb.demandePar && (
-        <div role="alertdialog" aria-label="Demande de lecture" className="flex flex-wrap items-center gap-2 rounded-lg border border-primary bg-accent/40 p-3 text-sm">
+        <div role="alertdialog" aria-label="Demande de lecture" className="flex flex-wrap items-center gap-2 rounded-2xl border border-violet-400/50 bg-violet-500/10 p-3 text-sm">
+          <BookOpen className="size-5 text-violet-500" aria-hidden />
           <span className="flex-1">{lb.demandePar} vous confie la lecture de la Bible pour tous.</span>
-          <Button size="sm" onClick={() => lb.repondre(true)}>Accepter</Button>
-          <Button size="sm" variant="ghost" onClick={() => lb.repondre(false)}>Refuser</Button>
+          <button type="button" className={cn(puce, "bg-primary text-primary-fg")} onClick={() => lb.repondre(true)}><Check /> Accepter</button>
+          <button type="button" className={cn(puce, "hover:bg-foreground/10")} onClick={() => lb.repondre(false)}><X /> Refuser</button>
         </div>
       )}
-      <div className="flex flex-wrap items-center gap-2 text-sm">
-        <label className="flex items-center gap-1"><input type="checkbox" checked={suivre} onChange={(x) => { setSuivre(x.target.checked); if (!x.target.checked) setLibre(e?.position ?? null); }} /> Suivre le lecteur</label>
-        {!suivre && <Button size="sm" variant="outline" onClick={() => setSuivre(true)}><RefreshCw /> Revenir au passage commun</Button>}
-        <select aria-label="Livre" className="h-8 rounded-md border border-border bg-background px-2" value={choix.livre} onChange={(x) => setChoix({ livre: x.target.value, chapitre: 1 })}>
-          {(livres.data ?? []).map((l) => <option key={l.code} value={l.code}>{l.nom}</option>)}
-        </select>
-        <Input aria-label="Chapitre" type="number" min={1} max={150} className="h-8 w-20" value={choix.chapitre} onChange={(x) => setChoix({ ...choix, chapitre: Number(x.target.value) || 1 })} />
-        <Button size="sm" variant={pilote ? "primary" : "outline"} onClick={aller}>{pilote ? "Afficher pour tous" : "Lire en privé"}</Button>
-        {!e?.moi?.peut_piloter && position && <Button size="sm" variant="ghost" onClick={() => lb.proposer(position)}><Lightbulb /> Proposer ce passage</Button>}
-      </div>
-      {e?.moi?.animateur && participants.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2 text-xs">
-          <span className="text-subtle">Confier la lecture :</span>
-          {participants.map((p) => <Button key={p.uid} size="sm" variant="ghost" onClick={() => lb.confier(p.uid)}>{p.nom}</Button>)}
-        </div>
-      )}
-      {e?.moi?.animateur && !!e.propositions.length && (
-        <ul aria-label="Propositions" className="flex flex-wrap gap-2">
-          {e.propositions.map((p) => (
-            <li key={p.id}><Badge className="gap-2">{p.position.livre} {p.position.chapitre}:{p.position.verset} · {p.auteur}
-              <button type="button" className="underline" onClick={() => { lb.retenir(p.id); if (e.moi?.peut_piloter) lb.naviguer(p.position); }}>retenir</button>
-              <button type="button" aria-label="Écarter" onClick={() => lb.ecarter(p.id)}>×</button></Badge></li>
+      {confier && e?.moi?.animateur && (
+        <ul aria-label="Confier la lecture à" className="flex flex-wrap gap-2 rounded-2xl bg-foreground/5 p-2">
+          {participants.map((p) => (
+            <li key={p.uid}>
+              <button type="button" className={cn(puce, "bg-surface hover:bg-foreground/10", p.uid === e.lecteur && "ring-2 ring-amber-400")} onClick={() => { lb.confier(p.uid); setConfier(false); }}>
+                {p.photo ? <img src={p.photo} alt="" className="size-6 rounded-full object-cover" /> : <span className="grid size-6 place-items-center rounded-full bg-indigo-500 text-[10px] text-white">{initiales(p.nom)}</span>}
+                {p.nom}
+              </button>
+            </li>
           ))}
         </ul>
       )}
-      <div className="min-h-0 flex-1 overflow-y-auto rounded-lg border border-border p-3">
-        {!position ? <p className="text-sm text-muted">Le lecteur n'a pas encore ouvert de passage.</p> : texte.data ? (
-          <>
-            <h3 className="mb-2 font-serif text-lg font-semibold">{texte.data.nom} {texte.data.chapitre} <span className="text-sm text-subtle">({texte.data.version})</span></h3>
+      <div className="flex flex-wrap items-center gap-2 sm:hidden">
+        <button type="button" aria-expanded={outils} className={cn(puce, "bg-foreground/10")} onClick={() => setOutils(!outils)}><Search /> {outils ? "Masquer la navigation" : "Parcourir"}</button>
+        {!suivre && <button type="button" className={cn(puce, "bg-primary text-primary-fg")} onClick={() => setSuivre(true)}><RefreshCw /> Revenir</button>}
+        {pilote && <span className="text-xs text-subtle">Touchez un verset pour le surligner</span>}
+      </div>
+      <div className={cn("flex-wrap items-center gap-2", outils ? "flex" : "hidden sm:flex")}>
+        <label className={cn(puce, "cursor-pointer bg-foreground/10")}>
+          <input type="checkbox" className="accent-primary" checked={suivre} onChange={(x) => { setSuivre(x.target.checked); if (!x.target.checked) setLibre(e?.position ?? null); }} /> Suivre le lecteur
+        </label>
+        {!suivre && <button type="button" className={cn(puce, "bg-primary text-primary-fg max-sm:hidden")} onClick={() => setSuivre(true)}><RefreshCw /> Revenir au passage commun</button>}
+        <select aria-label="Livre" className={champ} value={choix.livre} onChange={(x) => setChoix({ livre: x.target.value, chapitre: 1 })}>
+          {(livres.data ?? [{ code: "JHN", nom: "Jean", chapitres: 21 }]).map((l) => <option key={l.code} value={l.code}>{l.nom}</option>)}
+        </select>
+        <input aria-label="Chapitre" type="number" min={1} max={150} className={cn(champ, "w-20")} value={choix.chapitre} onChange={(x) => setChoix({ ...choix, chapitre: Number(x.target.value) || 1 })} />
+        <button type="button" className={cn(puce, pilote ? "bg-violet-600 text-white hover:bg-violet-500" : "bg-foreground/10 hover:bg-foreground/15")} onClick={() => aller()}>{pilote ? "Afficher pour tous" : "Lire en privé"}</button>
+        {!e?.moi?.peut_piloter && position && <button type="button" className={cn(puce, "hover:bg-foreground/10")} onClick={() => lb.proposer(position)}><Lightbulb /> Proposer ce passage</button>}
+      </div>
+      {e?.moi?.animateur && !!e.propositions.length && (
+        <ul aria-label="Propositions" className="flex flex-wrap gap-2">
+          {e.propositions.map((p) => (
+            <li key={p.id} className="flex items-center gap-2 rounded-full bg-amber-400/15 py-1 pl-3 pr-1 text-sm">
+              <Lightbulb className="size-3.5 text-amber-500" aria-hidden />{p.position.livre} {p.position.chapitre}:{p.position.verset} · {p.auteur}
+              <button type="button" className="rounded-full bg-amber-400 px-2 py-0.5 text-xs font-semibold text-black" onClick={() => { lb.retenir(p.id); if (e.moi?.peut_piloter) lb.naviguer(p.position); }}>retenir</button>
+              <button type="button" aria-label="Écarter" className="grid size-6 place-items-center rounded-full hover:bg-foreground/10" onClick={() => lb.ecarter(p.id)}><X className="size-3.5" /></button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="min-h-0 flex-1 overflow-y-auto rounded-2xl bg-background/60 px-4 py-3 sm:px-6">
+        {!position ? (
+          <div className="flex h-full flex-col items-center justify-center gap-3 py-8 text-center">
+            <BookOpen className="size-10 text-violet-500" aria-hidden />
+            <p className="text-sm text-muted">Le lecteur n'a pas encore ouvert de passage.</p>
+            {e?.moi?.peut_piloter && <button type="button" className={cn(puce, "bg-violet-600 text-white")} onClick={() => aller()}>Afficher Jean {choix.chapitre} pour tous</button>}
+          </div>
+        ) : texte.data ? (
+          <article className="mx-auto max-w-2xl">
+            <h3 className="mb-3 font-serif text-2xl font-semibold">{texte.data.nom} {texte.data.chapitre} <span className="align-middle text-sm font-normal text-subtle">{texte.data.version}</span></h3>
             {texte.data.versets.map((v) => {
               const surligne = suivre && e?.surlignes.includes(v.numero);
+              const courant = ref && v.numero === ref[1];
               return (
-                <p key={v.numero} className={cn("cursor-default rounded px-1 font-serif leading-relaxed", surligne && "bg-primary/20", ref && v.numero === ref[1] && !surligne && "bg-accent/40", pilote && "cursor-pointer")}
+                <p key={v.numero} className={cn("group relative rounded-lg px-2 py-0.5 font-serif text-[17px] leading-8 transition-colors",
+                  surligne && "bg-amber-300/35 dark:bg-amber-400/25", courant && !surligne && "bg-violet-500/10", pilote && "cursor-pointer hover:bg-foreground/5")}
                   onClick={pilote && e ? () => lb.surligner(surligne ? e.surlignes.filter((x) => x !== v.numero) : [...e.surlignes, v.numero]) : undefined}
                   onDoubleClick={onPartager ? () => onPartager(`« ${v.texte.trim()} » — ${texte.data!.nom} ${texte.data!.chapitre}:${v.numero} (${texte.data!.version})`) : undefined}>
-                  <sup className="mr-1 font-sans text-xs font-bold text-primary">{v.numero}</sup>{v.texte}
+                  <sup className="mr-1.5 font-sans text-xs font-bold text-violet-600 dark:text-violet-400">{v.numero}</sup>{v.texte}
+                  {onPartager && <button type="button" aria-label={`Partager le verset ${v.numero} dans la discussion`} className="ml-1 inline-grid size-6 place-items-center rounded-full align-middle opacity-0 hover:bg-foreground/10 focus:opacity-100 group-hover:opacity-100"
+                    onClick={(x) => { x.stopPropagation(); onPartager(`« ${v.texte.trim()} » — ${texte.data!.nom} ${texte.data!.chapitre}:${v.numero} (${texte.data!.version})`); }}><Share2 className="size-3.5" /></button>}
                 </p>
               );
             })}
-            <p className="mt-2 text-xs text-subtle">Double-clic sur un verset : le partager dans la discussion. Votre lecture libre ne change rien pour les autres.</p>
-          </>
+            <p className="mt-3 text-xs text-subtle">{pilote ? "Touchez un verset pour le surligner pour tous." : "Le surlignage suit le lecteur."} Votre lecture libre ne change rien pour les autres.</p>
+          </article>
         ) : texte.isError ? (
           <p className="text-sm text-muted">Passage indisponible dans cette édition. <button type="button" className="text-primary underline" onClick={() => texte.refetch()}>Réessayer</button></p>
         ) : <p className="text-sm text-muted">Chargement du passage…</p>}
       </div>
-      <details className="text-sm">
-        <summary className="cursor-pointer">Carnet de séance ({e?.carnet?.length ?? 0})</summary>
-        <ul className="mt-2 space-y-1">{(e?.carnet ?? []).slice(-10).map((n) => <li key={n.id}><strong>{n.auteur}</strong> : {n.texte}</li>)}</ul>
+      <details className="rounded-2xl bg-foreground/5 px-3 py-2 text-sm">
+        <summary className="flex cursor-pointer items-center gap-2 font-medium"><NotebookPen className="size-4" aria-hidden /> Carnet de séance ({e?.carnet?.length ?? 0})</summary>
+        <ul className="mt-2 max-h-32 space-y-1 overflow-y-auto">{(e?.carnet ?? []).slice(-10).map((n) => <li key={n.id}><strong>{n.auteur}</strong> : {n.texte}</li>)}</ul>
         <div className="mt-2 flex gap-2">
-          <Input aria-label="Note du carnet" maxLength={2000} value={note} onChange={(x) => setNote(x.target.value)} placeholder="Note partagée avec le salon" />
-          <Button size="sm" disabled={!note.trim()} onClick={() => { lb.noter(note.trim(), position); setNote(""); }}>Ajouter</Button>
+          <input aria-label="Note du carnet" maxLength={2000} value={note} onChange={(x) => setNote(x.target.value)} placeholder="Note partagée avec le salon" className={cn(champ, "min-w-0 flex-1")} />
+          <button type="button" className={cn(puce, "bg-primary text-primary-fg disabled:opacity-40")} disabled={!note.trim()} onClick={() => { lb.noter(note.trim(), position); setNote(""); }}>Ajouter</button>
         </div>
       </details>
     </section>

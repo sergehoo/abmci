@@ -7,7 +7,9 @@
 # par Django (jetons, modération, vérification des webhooks).
 services:
   abmcilivekit:
-    image: livekit/livekit-server:v1.8.4   # version figée, à revalider avant déploiement
+    # version figée, à revalider avant déploiement. v1.8.4 provoque une boucle de reconnexion avec livekit-client
+    # web 2.25 (« negotiation timed out » toutes les 15 s) ; v1.9.1 validée en recette locale (portail 2.25, Flutter 2.14).
+    image: livekit/livekit-server:v1.9.1
     container_name: abmcilivekit
     command: --config /etc/livekit.yaml
     env_file: [ .env ]

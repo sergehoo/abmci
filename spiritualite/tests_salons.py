@@ -128,6 +128,7 @@ class JetonEtModerationTests(SalonsBase):
         claims = jwt.decode(r["jeton"], LK["LIVEKIT_API_SECRET"], algorithms=["HS256"], issuer="cle-test")
         self.assertEqual((claims["sub"], claims["video"]["room"], r["role"], r["enregistrement"]),
                          (f"u{self.awa.pk}", r["salle"], "organisateur", False))
+        self.assertEqual(json.loads(claims["metadata"]), {"role": "organisateur", "photo": ""})  # sans photo : initiales
         self.assertEqual(set(claims["video"]["canPublishSources"]), {"microphone", "camera", "screen_share", "screen_share_audio"})
         self.assertLessEqual(claims["exp"] - time.time(), 600)
         self.assertNotIn("roomAdmin", claims["video"])
@@ -171,12 +172,16 @@ class JetonEtModerationTests(SalonsBase):
             self.assertEqual(self.jwt(bob).post(url, {"action": "couper_micro", "cible": self.awa.pk}, format="json").status_code, 403)
             self.jwt(self.awa).post(url, {"action": "couper_micro", "cible": bob.pk}, format="json")
             self.jwt(self.awa).post(url, {"action": "donner_parole", "cible": bob.pk}, format="json")
+            self.jwt(self.awa).post(url, {"action": "promouvoir", "cible": bob.pk}, format="json")
+            promotion = appels[-1]
             self.jwt(self.awa).post(url, {"action": "exclure", "cible": bob.pk}, format="json")
         self.assertEqual(appels[1], ("MutePublishedTrack", {"room": SalonPriere.objects.get(pk=s["id"]).salle,
                                                             "identity": f"u{bob.pk}", "track_sid": "TR_micro", "muted": True}))
         self.assertFalse(any(c.get("muted") is False for _m, c in appels))  # jamais de réactivation à distance
         self.assertEqual(appels[2][0], "UpdateParticipant")
         self.assertIn("MICROPHONE", appels[2][1]["permission"]["can_publish_sources"])
+        self.assertEqual(promotion[0], "UpdateParticipant")  # co-organisateur : rôle visible immédiatement
+        self.assertEqual(json.loads(promotion[1]["metadata"]), {"role": "moderateur", "photo": ""})
         self.assertEqual(appels[-1][0], "RemoveParticipant")
         self.assertTrue(InscriptionSalon.objects.get(salon_id=s["id"], user=bob).exclu)
         self.assertEqual(self.jwt(bob).post(reverse("spiritualite:salon-jeton", args=[s["id"]])).status_code, 404)

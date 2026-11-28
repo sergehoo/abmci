@@ -29,7 +29,9 @@ describe("INN-12 — supervision des salons (console)", () => {
     expect(await screen.findByText("Heures de prière")).toBeInTheDocument();
     expect(screen.getByText("17.3")).toBeInTheDocument();
     expect(screen.getByText(/8 connecté\(s\)/)).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: /terminer/i }));
+    await user.click(screen.getByRole("button", { name: /terminer pour tous/i }));
+    expect(corps).toHaveLength(0); // confirmation obligatoire avant de couper la séance
+    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Terminer" }));
     await waitFor(() => expect(corps[0]).toEqual({ terminer: true }));
     await user.click(screen.getByRole("button", { name: "Journal de Prière nationale" }));
     expect(await within(await screen.findByRole("dialog")).findByText(/bible confier · Test Staff → Grâce Kouadio/)).toBeInTheDocument();

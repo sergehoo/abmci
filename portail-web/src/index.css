@@ -1,7 +1,7 @@
 @import "@fontsource-variable/inter";
 @import "tailwindcss";
 
-@custom-variant dark (&:where(.dark, .dark *));
+@custom-variant dark (&:where(.dark, .dark *):not(.clair, .clair *));
 
 /* Design system ABMCI — mêmes couleurs de marque que l'application mobile (indigo + or) */
 @theme {
@@ -124,6 +124,73 @@ body {
 .leaflet-container {
   font: inherit;
   z-index: 0;
+}
+
+/* Thème local (salle immersive) : les jetons Tailwind sont résolus à la racine, on les redéclare sur le conteneur
+   pour qu'un bloc .dark (ou .clair) bascule réellement, quel que soit le thème du portail. */
+.clair {
+  color-scheme: light;
+  --bg: #f6f7fb;
+  --surface: #ffffff;
+  --surface-muted: #f1f3f9;
+  --border: #e3e6ef;
+  --fg: #0f172a;
+  --fg-muted: #475569;
+  --fg-subtle: #64748b;
+  --primary: #3730a3;
+  --primary-fg: #ffffff;
+  --accent: #eef2ff;
+  --ring: #6366f1;
+  --chart: #4f46e5;
+  --chart-grid: #e5e7eb;
+  --success: #15803d;
+  --warning: #b45309;
+  --danger: #b91c1c;
+}
+.dark,
+.clair {
+  --color-background: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-muted: var(--surface-muted);
+  --color-border: var(--border);
+  --color-foreground: var(--fg);
+  --color-muted: var(--fg-muted);
+  --color-subtle: var(--fg-subtle);
+  --color-primary: var(--primary);
+  --color-primary-fg: var(--primary-fg);
+  --color-accent: var(--accent);
+  --color-ring: var(--ring);
+  --color-chart: var(--chart);
+  --color-chart-grid: var(--chart-grid);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-danger: var(--danger);
+}
+
+/* Salon de prière : indicateur vocal, halo de l'intervenant, réactions temporaires */
+@keyframes salle-vocal {
+  0%, 100% { transform: scaleY(0.35); }
+  50% { transform: scaleY(1); }
+}
+@keyframes salle-halo {
+  0% { transform: scale(1); opacity: 0.55; }
+  100% { transform: scale(1.35); opacity: 0; }
+}
+@keyframes salle-monter {
+  0% { transform: translateY(12px) scale(0.6); opacity: 0; }
+  12% { transform: translateY(0) scale(1.1); opacity: 1; }
+  80% { opacity: 1; }
+  100% { transform: translateY(-180px) scale(1); opacity: 0; }
+}
+@keyframes salle-direct {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+.salle-fond {
+  background:
+    radial-gradient(1200px 600px at 15% -10%, color-mix(in srgb, var(--primary) 22%, transparent), transparent 60%),
+    radial-gradient(900px 500px at 110% 110%, color-mix(in srgb, #ca8a04 12%, transparent), transparent 60%),
+    var(--bg);
 }
 
 @media (prefers-reduced-motion: reduce) {

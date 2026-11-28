@@ -44,6 +44,15 @@ def nom(u):
     return ((u.get_full_name() or u.username) if u else "Membre").strip()
 
 
+def photo(u):
+    """Chemin relatif de la photo de profil (résolu par chaque client sur son origine), ou chaîne vide."""
+    f = getattr(u, "fidele", None) if u else None
+    try:
+        return f.photo.url if f and f.photo else ""
+    except ValueError:
+        return ""
+
+
 def est_mineur(user):
     f = getattr(user, "fidele", None)
     naissance = getattr(f, "birthdate", None) if f else None
@@ -289,9 +298,9 @@ class SalonView(SalonsBase):
         data = salon(request, s, _mes(request.user, [s]))
         if data["animateur"]:
             data["participants"] = [
-                {"id": i.user_id, "nom": nom(i.user), "statut": i.statut, "exclu": i.exclu,
+                {"id": i.user_id, "nom": nom(i.user), "photo": photo(i.user), "statut": i.statut, "exclu": i.exclu,
                  "connecte": i.connecte_depuis is not None, "moderateur": s.moderateurs.filter(pk=i.user_id).exists()}
-                for i in s.inscriptions.select_related("user").order_by("created_at")[:MAX_INVITATIONS]]
+                for i in s.inscriptions.select_related("user__fidele").order_by("created_at")[:MAX_INVITATIONS]]
         return Response(data)
 
     def patch(self, request, pk):
@@ -424,9 +433,9 @@ class JetonView(SalonsBase):
         role = "organisateur" if s.organisateur_id == request.user.pk else ("moderateur" if animateur else "participant")
         sources = sources_autorisees(s, request.user, animateur)
         jeton = livekit.jeton_acces(user=request.user, nom=nom(request.user), salle=s.salle, sources=sources,
-                                    metadata={"role": role})
+                                    metadata={"role": role, "photo": photo(request.user)})
         tracer(s, "jeton", acteur=request.user, role=role)
-        return Response({"url": settings.LIVEKIT_URL, "jeton": jeton, "salle": s.salle,
+        return Response({"url": settings.LIVEKIT_URL, "jeton": jeton, "salle": s.salle, "photo": photo(request.user),
                          "identite": livekit.identite(request.user), "role": role, "sources": sorted(sources),
                          "discussion": s.discussion, "enregistrement": False})
 
@@ -475,6 +484,9 @@ class ModerationView(SalonsBase):
                 if request.user.pk != s.organisateur_id:
                     raise PermissionDenied("Seul l'organisateur nomme les co-organisateurs.")
                 s.moderateurs.add(cible)
+                # rôle visible tout de suite dans la salle (sans attendre un nouveau jeton)
+                livekit.permissions(s.salle, ident, sources_autorisees(s, cible, True),
+                                    metadata={"role": "moderateur", "photo": photo(cible)})
             elif action == "terminer":
                 livekit.fermer(s.salle)
                 s.statut, s.termine_le = S.Statut.TERMINE, timezone.now()
