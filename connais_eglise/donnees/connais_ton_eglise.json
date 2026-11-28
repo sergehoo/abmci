@@ -1,0 +1,386 @@
+{
+  "_description": "Contenus officiels de l'ABMCI pour « Connais ton Église » (INN-31), relevés le 28/11/2026 sur les pages officielles (URL source de chaque élément). Import idempotent : python manage.py importer_connais_ton_eglise. Les contenus importés sont créés « en attente de validation » : rien n'est publié sans validation éditoriale.",
+  "_corrections": [
+    "Orthographe : « Allinace » → « Alliance », « voccation » → « vocation », « dépuis » → « depuis », « Mathieu » → « Matthieu », « fût » → « fut », « en tant que homme » → « en tant qu'homme ».",
+    "Cultes du dimanche : la page d'accueil indique « 8h00 pour le second culte » puis « 10h 00 pour le second culte » ; lu ici comme premier culte à 8 h et second culte à 10 h — À CONFIRMER.",
+    "Biographie de la Pasteure Laurette AMAZOU : abmci.com indique trois enfants, alexandreamazou.com cinq — les prénoms et le nombre des enfants sont volontairement omis.",
+    "Publicités injectées sur le site officiel (liens vers des sites de montres de luxe sur l'accueil et ABMCI TV) : écartées. Le site semble compromis : prévenir son administrateur.",
+    "Les assemblées (adresses, téléphones) ne sont pas recopiées : la rubrique renvoie au module Assemblées, source unique.",
+    "Ministères : le site officiel ne donne que leur nom et leur accroche ; les descriptions sont volontairement minimales et À COMPLÉTER par la communication avant publication."
+  ],
+  "rubriques": [
+    {
+      "code": "histoire",
+      "titre": "Notre histoire",
+      "sous_titre": "Depuis août 2003, au service de l'Évangile",
+      "icone": "history",
+      "image": "louange-abmci.jpg",
+      "module_lie": "",
+      "source_url": "https://abmci.com/",
+      "introduction": "Depuis sa création en août 2003, l'ABMCI contribue au bien-être des hommes et des femmes à travers l'Évangile vrai de Jésus-Christ, enseigné avec vérité et dans le respect de la droite ligne de la doctrine biblique.",
+      "articles": [
+        {
+          "slug": "nos-origines",
+          "titre": "Nos origines",
+          "resume": "Des Églises pentecôtistes à vocation missionnaire issues du Ministère International Semence de Vie.",
+          "source_url": "https://abmci.com/qui-sommes-nous",
+          "contenu": "Les Églises Alliance Biblique Missionnaire Côte d'Ivoire (A.B.M.CI) sont des Églises pentecôtistes à vocation missionnaire, issues du **Ministère International Semence de Vie** (International Seed of Life Ministries) fondé par le Pasteur Alexandre AMAZOU.\n\nLe Pasteur Alexandre AMAZOU est le président des Églises ABMCI. Le siège de l'Église, la Cathédrale ABMCI, est situé à la Riviera Palmeraie, à Cocody (Abidjan)."
+        },
+        {
+          "slug": "reperes",
+          "titre": "Repères",
+          "resume": "Les grandes étapes du ministère, de la fondation à la Conférence d'Abidjan.",
+          "source_url": "https://alexandreamazou.com/a-propos",
+          "contenu": "## 2003 — Fondation de l'ABMCI\nFondation de l'Alliance Biblique Missionnaire Côte d'Ivoire, Église pentecôtiste à vocation missionnaire, avec pour siège la Cathédrale de la Riviera Palmeraie (Cocody, Abidjan).\n\n## 2005 — Un ministère reconnu au-delà des frontières\nLe Pasteur Alexandre AMAZOU est consacré Bishop chargé des Affaires africaines de People's Church of Christ de Pennsylvanie (États-Unis).\n\n## Une présence sur quatre continents\nLes missions ABMCI s'étendent en Côte d'Ivoire, dans la sous-région, ailleurs en Afrique, au Canada (Montréal, Ottawa, Québec), en France et en Suisse (Genève).\n\n## La formation des leaders\nL'Institut Supérieur de l'Enseignement Biblique et Missionnaire (ISBEM) forme les serviteurs de Dieu, et la Plateforme Leadership rassemble plus de 1 500 serviteurs de Dieu.\n\n## La Conférence d'Abidjan\nLa Conférence Internationale Annuelle des Églises ABMCI-Monde réunit près de 10 000 personnes chaque année à Abidjan et sonne le réveil spirituel dans l'Afrique francophone."
+        }
+      ]
+    },
+    {
+      "code": "identite",
+      "titre": "Qui sommes-nous ?",
+      "sous_titre": "Une église pour des hommes et des femmes de grandeur",
+      "icone": "church",
+      "image": "",
+      "module_lie": "",
+      "source_url": "https://abmci.com/qui-sommes-nous",
+      "introduction": "Les Églises Alliance Biblique Missionnaire Côte d'Ivoire (A.B.M.CI) sont des Églises **pentecôtistes à vocation missionnaire**, issues du Ministère International Semence de Vie (International Seed of Life Ministries) fondé par le Pasteur Alexandre AMAZOU.\n\nRejoignez-nous et soyez transformé par l'Évangile vrai de Jésus-Christ en de véritables leaders.",
+      "articles": [
+        {
+          "slug": "une-eglise-de-grandeur",
+          "titre": "Une église pour des hommes et des femmes de grandeur",
+          "resume": "L'Évangile vrai de Jésus-Christ, enseigné avec vérité.",
+          "source_url": "https://abmci.com/",
+          "contenu": "Une église exceptionnelle pour des hommes de grandeur. Depuis sa création en août 2003, l'ABMCI contribue au bien-être des hommes et des femmes à travers l'Évangile vrai de Jésus-Christ, enseigné avec vérité et dans le respect de la droite ligne de la doctrine biblique.\n\n![Le logo des Églises ABMCI](media:logo)"
+        }
+      ]
+    },
+    {
+      "code": "vision",
+      "titre": "Notre vision",
+      "sous_titre": "La Parole de Dieu enseignée avec exactitude et révélation",
+      "icone": "visibility",
+      "image": "",
+      "module_lie": "",
+      "source_url": "https://abmci.com/qui-sommes-nous#vision",
+      "introduction": "Le Ministère a pour vision :\n\n1. L'enseignement de la Parole de Dieu avec exactitude et révélation, dans la droite ligne de la doctrine biblique ;\n2. La restauration du ministère de la Parole parmi les nations du monde ;\n3. Le recentrage de l'enseignement biblique vrai au cœur des Églises ;\n4. La formation des leaders et l'exercice du ministère pour le bénéfice du corps de Christ, selon Matthieu 28 :18-20 et Jean 21 :17.",
+      "articles": []
+    },
+    {
+      "code": "objectifs",
+      "titre": "Nos objectifs",
+      "sous_titre": "S'intéresser aux hommes et aux femmes",
+      "icone": "flag",
+      "image": "",
+      "module_lie": "",
+      "source_url": "https://abmci.com/qui-sommes-nous",
+      "introduction": "L'Église a pour objectifs de s'intéresser aux hommes et aux femmes afin de :\n\n- participer à leur épanouissement ;\n- leur partager l'amour de Dieu ;\n- leur partager le respect de l'autre et de sa dignité, conformément aux paroles de notre Seigneur Jésus-Christ.",
+      "articles": []
+    },
+    {
+      "code": "doctrine",
+      "titre": "Notre doctrine",
+      "sous_titre": "Ce que nous croyons",
+      "icone": "menu_book",
+      "image": "",
+      "module_lie": "",
+      "source_url": "https://abmci.com/qui-sommes-nous",
+      "introduction": "Notre confession de foi, article par article. Touchez une référence pour lire le passage dans la Bible.",
+      "articles": [
+        {
+          "slug": "saintes-ecritures",
+          "titre": "Les Saintes Écritures",
+          "resume": "La Bible, Parole de Dieu inspirée, seule règle de foi et de pratique.",
+          "source_url": "https://abmci.com/qui-sommes-nous",
+          "contenu": "Nous croyons aux **Saintes Écritures**. Nous acceptons pleinement les écrits de l'Ancien et du Nouveau Testament comme Parole inhérente de Dieu, verbalement inspirée et par conséquent entièrement complète ; comme notre seule, infaillible et autoritaire ordonnance de foi et de pratique.\n\nPsaumes 119 :160 – Proverbes 30:5a – 2 Timothée 3 :16-17 – 2 Pierre 1:19-21."
+        },
+        {
+          "slug": "un-seul-vrai-dieu",
+          "titre": "Un seul vrai Dieu",
+          "resume": "Un Dieu souverain, révélé comme Père, Fils et Saint-Esprit.",
+          "source_url": "https://abmci.com/qui-sommes-nous",
+          "contenu": "Nous croyons en **un seul vrai Dieu**, qui est un être souverain, intelligent, spirituel et particulier, parfait, infini et éternel en son Être, sa Sainteté et son Amour, sa Sagesse et son Pouvoir, complètement séparé du monde au-dessus duquel il se trouve, omniprésent et détenteur de toutes choses.\n\nIl s'est révélé à nous comme Père, Fils et Saint-Esprit, trois personnes distinctes mais sans division de nature, d'essence ou d'être, chacune ayant un ministère distinct dans la relation de Dieu avec sa création et son peuple.\n\nGenèse 1 :1 ; Exode 15 :11 ; Psaumes 83 :18 ; 139 :7-9 ; Matthieu 28 :19 ; Jean 10 :30 ; 15 :26."
+        },
+        {
+          "slug": "seigneur-jesus-christ",
+          "titre": "Le Seigneur Jésus-Christ",
+          "resume": "Vrai Dieu et vrai homme, mort pour nos péchés, ressuscité, notre Avocat.",
+          "source_url": "https://abmci.com/qui-sommes-nous",
+          "contenu": "Nous croyons au **Seigneur Jésus-Christ**, qui est la seconde personne de la Trinité, la Parole éternelle et Fils de Dieu qui, sans changement aucun de sa Personne divine, est devenu homme par le miracle de la naissance virginale, demeurant à la fois véritable Dieu et véritable homme, une personne avec deux natures.\n\nEn tant qu'homme, il fut tenté en tous points comme nous, sans pour autant pécher. Agneau parfait de Dieu, il s'est donné en sacrifice sur la croix, portant ainsi les péchés du monde, et endura entièrement la sanction de la colère divine à notre place. Il sortit du tombeau dans un corps glorieux. En tant que Grand sacrificateur, il monta aux cieux pour paraître devant la face de Dieu comme notre Avocat et Intercesseur.\n\nJean 1 :1-14 ; Jean 3 :16 ; Matthieu 1 :18-25 ; Galates 4 :4-5 ; Philippiens 2 :6-10 ; 1 Corinthiens 15 :3-7 ; Hébreux 2 :9, 14-16 ; 1 Jean 2 :1-2."
+        },
+        {
+          "slug": "saint-esprit",
+          "titre": "Le Saint-Esprit",
+          "resume": "La troisième personne de la Trinité, qui régénère, guide et remplit les croyants.",
+          "source_url": "https://abmci.com/qui-sommes-nous",
+          "contenu": "Nous croyons au **Saint-Esprit**, qui est la troisième personne de la Trinité, l'Agent divin de par sa nature. Il convainc le monde de péché, de justice et de jugement.\n\nIl régénère, restaure, baptise, scelle et oint tous ceux qui deviennent enfants de Dieu par Christ ; plus encore, il donne la puissance, guide, enseigne, sanctifie et remplit les croyants qui se remettent à lui.\n\nJean 3 :5 ; 14 :16-17, 26 ; 16 :7-14 ; Romains 8 :9 ; 1 Corinthiens 12 :13 ; 2 Corinthiens 3 :18 ; Éphésiens 1 :13 ; 5 :18."
+        },
+        {
+          "slug": "homme-pecheur-et-perdu",
+          "titre": "L'homme, pécheur et perdu",
+          "resume": "Créé par Dieu, l'homme est devenu pécheur et ne peut se sauver lui-même.",
+          "source_url": "https://abmci.com/qui-sommes-nous",
+          "contenu": "Nous croyons que **tous les hommes sont par nature pécheurs et perdus**. L'homme est la création directe de Dieu. L'homme devint une créature pécheresse, le père d'une race déchue qui est universellement pécheresse à la fois dans sa nature et dans ses pratiques, ainsi séparée de la vie et de la famille de Dieu, étant sous le juste jugement et la colère de Dieu et n'ayant aucun moyen possible de salut par elle-même.\n\nGenèse 1 :27 ; 3 :6 ; Psaumes 51 :5 ; Romains 3 :23 ; 5 :12, 19 ; Galates 3 :11."
+        },
+        {
+          "slug": "vie-sainte-et-bonnes-oeuvres",
+          "titre": "Une vie sainte et les bonnes œuvres",
+          "resume": "Non comme moyens de salut, mais comme preuves et fruits véritables.",
+          "source_url": "https://abmci.com/qui-sommes-nous",
+          "contenu": "Nous croyons en **une vie sainte et aux bonnes œuvres**, non comme moyens de salut mais comme preuves et fruits véritables.\n\nAinsi, en tant que chrétiens, nous devons obéir à la parole de notre Seigneur, rechercher les choses d'en haut, marcher comme lui, accepter comme notre responsabilité solennelle le devoir et le privilège d'apporter l'Évangile à un monde perdu, nous remémorant qu'une vie chrétienne victorieuse et fructueuse n'est possible que pour ceux qui, par reconnaissance pour la miséricorde infinie et gracieuse de Dieu, se sont donnés entièrement à Christ.\n\nÉphésiens 2 :10 ; Romains 12 :1-2 ; Philippiens 2 :16."
+        },
+        {
+          "slug": "existence-de-satan",
+          "titre": "L'existence de Satan",
+          "resume": "Un adversaire réel, vaincu à la croix, auquel le croyant résiste par le Saint-Esprit.",
+          "source_url": "https://abmci.com/qui-sommes-nous",
+          "contenu": "Nous croyons en **l'existence de Satan**, qui originellement fut créé comme un être sain et parfait mais qui, à cause de l'orgueil et d'une mauvaise intention, se rebella contre Dieu, devenant ainsi complètement dépravé en caractère, grand adversaire de Dieu et de son peuple, chef de tous les mauvais anges et esprits méchants, le trompeur et dieu de ce monde.\n\nSes pouvoirs sont vastes mais très limités par la volonté de Dieu, qui domine tous ses mauvais plans pour le bien. Il fut vaincu et jugé à la croix et, par conséquent, son jugement final est certain ; nous sommes capables de lui résister et de dominer seulement avec les armes de Dieu, par le sang de l'Agneau et à travers la puissance du Saint-Esprit.\n\nÉsaïe 14 :12-15 ; Éphésiens 6 :12 ; 1 Pierre 5 :8 ; 1 Jean 3 :8 ; Apocalypse 12 :9-11 ; Apocalypse 20 :10."
+        },
+        {
+          "slug": "seconde-venue-de-christ",
+          "titre": "La seconde venue de Christ",
+          "resume": "Notre espérance bénie : le retour imminent du Seigneur pour son Église.",
+          "source_url": "https://abmci.com/qui-sommes-nous",
+          "contenu": "Nous croyons à **la seconde venue de Christ**, à sa venue toujours imminente pour enlever son Église dans les airs ; ce qui est notre espérance bénie.\n\nIl ressuscitera d'abord les morts, transformera les vivants et enlèvera son Église. Il exercera alors le juste jugement de Dieu sur les incrédules et descendra par la suite avec son Église, et établira enfin son royaume glorieux et littéral sur les nations pendant mille ans.\n\n1 Thessaloniciens 4 :13-18 ; Jacques 5 :8 ; Hébreux 10 :37 ; Jude 14 :15 ; Apocalypse 19 :11-16 ; 20 :4-7."
+        }
+      ]
+    },
+    {
+      "code": "dirigeants",
+      "titre": "L'équipe dirigeante",
+      "sous_titre": "Le couple pastoral et la présidence des Églises ABMCI",
+      "icone": "groups",
+      "image": "",
+      "module_lie": "",
+      "source_url": "https://abmci.com/qui-sommes-nous",
+      "introduction": "Les Églises ABMCI sont conduites par le Bishop Alexandre AMAZOU, président, et la Pasteure Laurette AMAZOU, vice-présidente.\n\n![Le couple pastoral, Alexandre et Laurette AMAZOU](media:couple-pastoral)",
+      "articles": []
+    },
+    {
+      "code": "organisation",
+      "titre": "Notre organisation",
+      "sous_titre": "Des directions et des départements au service de l'Église",
+      "icone": "account_tree",
+      "image": "siege-abmci.jpg",
+      "module_lie": "",
+      "source_url": "https://abmci.com/",
+      "introduction": "Les Églises ABMCI Monde sont organisées autour de plusieurs **directions et départements**, contribuant chacun au bon fonctionnement de l'Église.\n\n- **La présidence** : le Bishop Alexandre AMAZOU, président, et la Pasteure Laurette AMAZOU, vice-présidente.\n- **Le siège** : la Cathédrale ABMCI, à la Riviera Palmeraie (Cocody, Abidjan), église mère.\n- **Les ministères d'Alliance** : un cadre de référence pour chacun selon son statut — jeunes, femmes, hommes, enfants, adolescents, familles.\n- **Les missions** : les assemblées ABMCI en Côte d'Ivoire et à l'étranger.\n- **La formation** : l'Institut Biblique des Églises ABMCI et l'ISBEM.",
+      "articles": []
+    },
+    {
+      "code": "ministeres",
+      "titre": "Nos ministères",
+      "sous_titre": "Les ministères d'Alliance",
+      "icone": "diversity_3",
+      "image": "chorale-alliance-benediction.jpg",
+      "module_lie": "",
+      "source_url": "https://abmci.com/nos-ministeres",
+      "introduction": "Les ministères d'Alliance ont pour vocation de fournir à chacun et à chacune un cadre de référence en fonction de son statut : pour les jeunes, les femmes, les hommes, les enfants, les adolescents, les familles…",
+      "articles": []
+    },
+    {
+      "code": "assemblees",
+      "titre": "Nos assemblées",
+      "sous_titre": "Une Église, plusieurs missions",
+      "icone": "map",
+      "image": "mission-marcory.jpg",
+      "module_lie": "assemblees",
+      "source_url": "https://abmci.com/qui-sommes-nous#nos_eglises",
+      "introduction": "Une Église, plusieurs missions : la Cathédrale ABMCI à Abidjan et des missions à Abidjan, à l'intérieur de la Côte d'Ivoire, en Afrique et en Amérique du Nord.\n\nTrouvez l'assemblée la plus proche de chez vous, ses horaires et ses contacts sur la carte des assemblées.",
+      "articles": []
+    },
+    {
+      "code": "rendez-vous",
+      "titre": "Nos rendez-vous",
+      "sous_titre": "Nos rendez-vous hebdomadaires",
+      "icone": "event",
+      "image": "",
+      "module_lie": "evenements",
+      "source_url": "https://abmci.com/",
+      "introduction": "## Mercredi Extraordinaire\nTous les mercredis, à partir de 18 h 30.\n\n## Le dimanche : deux cultes\n- **8 h** : premier culte\n- **10 h** : second culte\n\nLes cultes sont diffusés en direct sur nos pages [YouTube](https://youtube.com/c/EGLISEABMCI) et [Facebook](https://www.facebook.com/EgliseABMCI/).\n\nConsultez l'agenda pour les conférences, séminaires et événements à venir.",
+      "articles": []
+    },
+    {
+      "code": "abmci-tv",
+      "titre": "ABMCI TV",
+      "sous_titre": "Des messages qui vous édifieront",
+      "icone": "live_tv",
+      "image": "",
+      "module_lie": "mediatheque",
+      "lien_externe": "https://www.youtube.com/channel/UCi2WIBsPCQycQK2NYwKA61Q?sub_confirmation=1",
+      "libelle_lien": "S'abonner à la chaîne",
+      "source_url": "https://abmci.com/abmci-tv",
+      "introduction": "Retrouvez dans cet espace des messages édifiants : les enseignements du Pasteur Alexandre AMAZOU et les cultes en direct.\n\n![Quand l'échec fait partie du succès — partie 1](media:video-echec-1)\n\n![Quand l'échec fait partie du succès — partie 2](media:video-echec-2)",
+      "articles": []
+    },
+    {
+      "code": "evangelisation",
+      "titre": "Évangélisation",
+      "sous_titre": "Nos traités d'évangélisation",
+      "icone": "campaign",
+      "image": "",
+      "module_lie": "",
+      "source_url": "https://abmci.com/traites-evangelisation",
+      "introduction": "L'ABMCI publie des traités d'évangélisation pour annoncer l'Évangile et accompagner ceux qui découvrent la foi.\n\n## Nos traités\n- **Je ne comprends pas ce qui m'arrive**\n- **Garde ton cœur pur**\n- **Le combat contre le péché**\n\nPartagez l'Évangile autour de vous : invitez vos proches à découvrir l'Église.",
+      "articles": []
+    },
+    {
+      "code": "librairie",
+      "titre": "Librairie",
+      "sous_titre": "Les ouvrages du Pasteur Alexandre AMAZOU",
+      "icone": "local_library",
+      "image": "",
+      "module_lie": "",
+      "lien_externe": "https://librairie.abmci.com/",
+      "libelle_lien": "Visiter la librairie ABMCI",
+      "source_url": "https://alexandreamazou.com/mes-livres",
+      "introduction": "La librairie ABMCI propose les ouvrages du Pasteur Alexandre AMAZOU sur le leadership chrétien, la foi, la prière, la famille et le monde spirituel, notamment :\n\n- La Réalité du Monde des Esprits\n- 40 Jours de Combat Spirituel\n- Le transfert de l'iniquité par les liens du sang\n- Comment préparer et réussir une nouvelle année ?\n- Mon Journal de Victoire\n- La Faveur des Pères\n- Les Hommes de la Race de Dieu\n- Le secret des prières non exaucées\n- Le Protocole d'accès à la Gloire de Dieu\n- Réussir sa vie\n- Devenir riche pour Dieu\n- Commencer et bien finir sa vie\n- Devenir la meilleure version de soi",
+      "articles": []
+    },
+    {
+      "code": "contacts",
+      "titre": "Nous contacter",
+      "sous_titre": "Cathédrale ABMCI — secrétariat",
+      "icone": "contact_phone",
+      "image": "",
+      "module_lie": "",
+      "source_url": "https://abmci.com/nous-contacter",
+      "introduction": "## Cathédrale ABMCI\nSituée dans la commune de Cocody, à la Riviera, vers le carrefour Saint-Viateur et non loin de l'école La Pérouse.\n\n## Écrire au secrétariat\n- [secretariat@abmci.com](mailto:secretariat@abmci.com)\n- [secretariatabmci@gmail.com](mailto:secretariatabmci@gmail.com)\n\n## Appeler ou écrire sur WhatsApp\n[+225 07 68 22 12 72](tel:+2250768221272)\n\n## Nous suivre\n- [Facebook](https://www.facebook.com/EgliseABMCI/)\n- [Instagram](https://instagram.com/egliseabmci)\n- [YouTube](https://youtube.com/c/EGLISEABMCI)",
+      "articles": []
+    },
+    {
+      "code": "nous-rejoindre",
+      "titre": "Nous rejoindre",
+      "sous_titre": "Vous êtes nouveau ?",
+      "icone": "waving_hand",
+      "image": "",
+      "module_lie": "inscription",
+      "source_url": "https://abmci.com/nouveaux",
+      "introduction": "Si vous cherchez une maison où grandir, une famille pour connaître Christ en profondeur, vous êtes la bonne personne au bon endroit !\n\nVous venez d'accepter Jésus-Christ ou de suivre l'un de nos cultes en ligne et souhaitez rejoindre une Église dynamique ? Créez votre compte, trouvez l'assemblée la plus proche et rencontrez un pasteur.\n\nVous souhaitez parler directement à un conseiller ou à un pasteur ? Composez le [+225 07 68 22 12 72](tel:+2250768221272).\n\n> Que chacun donne comme il l'a résolu en son cœur, sans tristesse ni contrainte ; car Dieu aime celui qui donne avec joie. — 2 Corinthiens 9 :7",
+      "articles": []
+    }
+  ],
+  "dirigeants": [
+    {
+      "cle": "alexandre-amazou",
+      "nom": "Bishop Alexandre AMAZOU",
+      "fonction": "Président des Églises ABMCI",
+      "photo": "bishop-alexandre-amazou.png",
+      "source_url": "https://alexandreamazou.com/a-propos",
+      "resume": "Pasteur principal de l'ABMCI Cathédrale, Docteur en divinité, fondateur de l'ISBEM et initiateur de la Plateforme Leadership et de la Conférence d'Abidjan.",
+      "biographie": "Le Pasteur Alexandre AMAZOU a eu sa vie transformée suite à un appel au ministère d'enseignement et de miracle par le Seigneur Jésus, un ministère confirmé par des signes et des miracles lors d'enseignements et de séminaires, tant au plan national qu'international. Il est président du Ministère International Semence de Vie (International Seed of Life Ministries) et des Églises de l'Alliance Biblique Missionnaire.\n\n## Formation\nDiplômé de l'Institut Supérieur d'Informatique Appliquée (ISIA) en qualité d'ingénieur Marketing Management, il est également titulaire du diplôme international IATA-FBA et d'un Doctorat en divinité obtenu à l'Université Biblique d'Atlanta (États-Unis).\n\n## Ministère\nDepuis 2005, il est Bishop chargé des Affaires africaines de People's Church of Christ de Pennsylvanie. Il est le Pasteur principal de l'ABMCI, dont le siège est situé à la Riviera Palmeraie (Cocody, Abidjan).\n\n- Fondateur et formateur de l'Institut Supérieur de l'Enseignement Biblique et Missionnaire (ISBEM)\n- Initiateur de la Plateforme Leadership, qui rassemble plus de 1 500 serviteurs de Dieu\n- Porteur de la vision de la Conférence Internationale Annuelle des Églises ABMCI-Monde, qui réunit près de 10 000 personnes chaque année à Abidjan\n- Auteur de nombreux ouvrages sur le leadership chrétien, la foi, la prière, la famille et le monde spirituel\n- Ambassadeur de Bonne Volonté pour la lutte contre la tuberculose en Côte d'Ivoire\n\n> L'enseignement de la Parole de Dieu avec exactitude et révélation, dans la droite ligne de la doctrine biblique. — Vision du Ministère International Seed of Life\n\nIl est marié à la Pasteure Laurette AMAZOU.\n\n[Site officiel du Pasteur Alexandre AMAZOU](https://alexandreamazou.com/a-propos)"
+    },
+    {
+      "cle": "laurette-amazou",
+      "nom": "Pasteure Laurette AMAZOU",
+      "fonction": "Vice-présidente des Églises ABMCI",
+      "photo": "pasteure-laurette-amazou.png",
+      "source_url": "https://abmci.com/qui-sommes-nous",
+      "resume": "Pasteure associée à l'église mère des Deux-Plateaux, coach et formatrice à l'Institut biblique, initiatrice du programme international Femme d'Alliance.",
+      "biographie": "La Pasteure Laurette AMAZOU est vice-présidente des Églises ABMCI. Entrepreneure et femme dynamique, elle est coach et formatrice à l'Institut biblique des Églises ABMCI.\n\nInitiatrice du programme international **Femme d'Alliance**, elle reste active auprès de son époux, le Pasteur Alexandre AMAZOU. Titulaire d'un diplôme supérieur en management international, elle exerce en tant que pasteure associée à l'église mère des Deux-Plateaux."
+    }
+  ],
+  "ministeres": [
+    {
+      "slug": "soins-pastoraux",
+      "nom": "Soins pastoraux",
+      "accroche": "Ministère des soins pastoraux",
+      "image": "",
+      "source_url": "https://abmci.com/nos-ministeres",
+      "description": "Le ministère des soins pastoraux accompagne les fidèles dans leur vie spirituelle et dans les moments importants de leur vie. Pour être reçu par un pasteur, prenez rendez-vous depuis l'application."
+    },
+    {
+      "slug": "yalduph",
+      "nom": "Yalduph",
+      "accroche": "Jeunesse d'Alliance",
+      "image": "jeunesse-alliance.jpg",
+      "source_url": "https://abmci.com/nos-ministeres",
+      "description": "**Yalduph** est le ministère de la Jeunesse d'Alliance : un cadre de référence pour les jeunes des Églises ABMCI."
+    },
+    {
+      "slug": "beriyth",
+      "nom": "Beriyth",
+      "accroche": "Femmes d'Alliance",
+      "image": "",
+      "source_url": "https://abmci.com/nos-ministeres",
+      "description": "**Beriyth** est le ministère des Femmes d'Alliance, porté par le programme international Femme d'Alliance initié par la Pasteure Laurette AMAZOU."
+    },
+    {
+      "slug": "yakhol",
+      "nom": "Yakhol",
+      "accroche": "Hommes d'Alliance",
+      "image": "",
+      "source_url": "https://abmci.com/nos-ministeres",
+      "description": "**Yakhol** est le ministère des Hommes d'Alliance : un cadre de référence pour les hommes des Églises ABMCI."
+    },
+    {
+      "slug": "alliance-de-benediction",
+      "nom": "Alliance de Bénédiction",
+      "accroche": "Gospel music",
+      "image": "chorale-alliance-benediction.jpg",
+      "source_url": "https://abmci.com/nos-ministeres",
+      "description": "**Alliance de Bénédiction** est le ministère de la musique gospel des Églises ABMCI : louange et adoration au service de l'Église."
+    }
+  ],
+  "medias": [
+    {
+      "cle": "logo",
+      "rubrique": "identite",
+      "type": "image",
+      "image": "logo-abmci.png",
+      "titre": "Logo des Églises ABMCI",
+      "legende": "Le logo des Églises ABMCI",
+      "credit": "ABMCI",
+      "source_url": "https://abmci.com/"
+    },
+    {
+      "cle": "couple-pastoral",
+      "rubrique": "dirigeants",
+      "type": "image",
+      "image": "couple-pastoral.jpg",
+      "titre": "Le couple pastoral",
+      "legende": "Le Pasteur Alexandre AMAZOU et la Pasteure Laurette AMAZOU",
+      "credit": "Pasteur Alexandre AMAZOU — site officiel",
+      "source_url": "https://alexandreamazou.com/a-propos"
+    },
+    {
+      "cle": "louange",
+      "rubrique": "histoire",
+      "type": "image",
+      "image": "louange-abmci.jpg",
+      "titre": "Louange à l'ABMCI",
+      "legende": "Un temps de louange à l'ABMCI",
+      "credit": "ABMCI",
+      "source_url": "https://abmci.com/qui-sommes-nous"
+    },
+    {
+      "cle": "mission-marcory",
+      "rubrique": "assemblees",
+      "type": "image",
+      "image": "mission-marcory.jpg",
+      "titre": "ABMCI Mission Marcory",
+      "legende": "L'ABMCI Mission Marcory",
+      "credit": "ABMCI",
+      "source_url": "https://abmci.com/qui-sommes-nous"
+    },
+    {
+      "cle": "video-echec-1",
+      "rubrique": "abmci-tv",
+      "type": "video",
+      "video_url": "https://www.youtube.com/watch?v=UcBDOBt47Mc",
+      "titre": "Quand l'échec fait partie du succès — partie 1",
+      "legende": "Pasteur Alexandre AMAZOU",
+      "credit": "ABMCI TV",
+      "source_url": "https://abmci.com/abmci-tv"
+    },
+    {
+      "cle": "video-echec-2",
+      "rubrique": "abmci-tv",
+      "type": "video",
+      "video_url": "https://www.youtube.com/watch?v=AsvVp4y5BZc",
+      "titre": "Quand l'échec fait partie du succès — partie 2",
+      "legende": "Pasteur Alexandre AMAZOU",
+      "credit": "ABMCI TV",
+      "source_url": "https://abmci.com/abmci-tv"
+    }
+  ]
+}

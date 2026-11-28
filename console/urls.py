@@ -21,6 +21,7 @@ from . import mentorat as mentorat_console
 from . import dons as dons_console
 from . import ia as ia_console
 from . import predications as predications_console
+from . import connais_eglise
 
 app_name = "console"
 
@@ -138,6 +139,17 @@ urlpatterns = [
     path("console/portail/pages/", portail.PagesView.as_view(), name="portail-pages"),
     path("console/portail/pages/<int:pk>/", portail.PageView.as_view(), name="portail-page"),
     path("console/portail/parametres/", portail.ParametresPortailView.as_view(), name="portail-parametres"),
+    # Communication : « Connais ton Église » (INN-31)
+    path("console/eglise/", connais_eglise.AccueilView.as_view(), name="eglise"),
+    path("console/eglise/apercu/", connais_eglise.ApercuView.as_view(), name="eglise-apercu"),
+    path("console/eglise/public/", connais_eglise.ApercuPublicView.as_view(), name="eglise-public"),
+    path("console/eglise/<str:type_>/", connais_eglise.ListeView.as_view(), name="eglise-liste"),
+    path("console/eglise/<str:type_>/ordre/", connais_eglise.OrdreView.as_view(), name="eglise-ordre"),
+    path("console/eglise/<str:type_>/<int:pk>/", connais_eglise.DetailView.as_view(), name="eglise-detail"),
+    path("console/eglise/<str:type_>/<int:pk>/historique/", connais_eglise.HistoriqueView.as_view(),
+         name="eglise-historique"),
+    path("console/eglise/<str:type_>/<int:pk>/<str:action>/", connais_eglise.ActionView.as_view(),
+         name="eglise-action"),
     # Lot 06 : rendez-vous pastoral et médiathèque
     path("console/pastorale/creneaux/", rendez_vous.CreneauxView.as_view(), name="creneaux"),
     path("console/pastorale/creneaux/<int:pk>/", rendez_vous.CreneauView.as_view(), name="creneau"),

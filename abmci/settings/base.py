@@ -107,6 +107,7 @@ INSTALLED_APPS = [
     'academy',
     'quiz',
     'kids',
+    'connais_eglise',
     'mentorat',
     'ia',
 ]
@@ -453,3 +454,7 @@ FIREBASE_SERVICE_ACCOUNT_PATH = os.getenv("FIREBASE_SERVICE_ACCOUNT_PATH")  # op
 FIREBASE_SERVICE_ACCOUNT_JSON = os.getenv("FIREBASE_SERVICE_ACCOUNT_JSON")  # base64 OU JSON brut
 FIREBASE_SERVICE_ACCOUNT_DICT = None
 
+
+# « Connais ton Église » (INN-31) : domaines autorisés dans les liens des contenus institutionnels
+CONNAIS_EGLISE_DOMAINES = ("abmci.com", "alexandreamazou.com", "youtube.com", "youtu.be", "facebook.com",
+                           "instagram.com", "wa.me", "whatsapp.com")

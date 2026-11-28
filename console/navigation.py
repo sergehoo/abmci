@@ -64,6 +64,7 @@ MODULES = [
         ("Ancienne interface", "legacy", "formations_index", None),
     ]),
     ("communication", "Communication", "megaphone", "communication.view", None, [
+        ("Connais ton Église", "spa", "/communication/eglise", None),
         ("Pages du portail", "spa", "/communication/pages", None),
         ("Paramètres du portail", "spa", "/communication/parametres", None),
     ]),

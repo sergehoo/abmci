@@ -86,6 +86,7 @@ urlpatterns = [
                   path('admin/', admin.site.urls),
                   path('api/v2/', include('console.urls')),
                   path('api/v2/', include('portail.urls')),
+                  path('api/v2/', include('connais_eglise.urls')),
                   path('api/v2/', include('pastorale.urls')),
                   path('api/v2/', include('mediatheque.urls')),
                   path('api/v2/', include('spiritualite.urls')),
