@@ -68,15 +68,25 @@ class BibleLivresView(Base):
         return Response({"versions": versions, "version": version, "livres": livres_bible(version) if version else []})
 
 
+PASTORAL = ("meditation", "priere", "question", "application")
+
+
 def _plan(request, p, detail=False):
     g = request.grants
     data = {"id": p.pk, "slug": p.slug, "titre": p.titre, "description": p.description, "version": p.version,
             "publie": p.publie, "eglise": {"id": p.eglise_id, "name": p.eglise.name} if p.eglise_id else None,
             "jours": getattr(p, "nb_jours", None), "inscrits": getattr(p, "nb_inscrits", None),
-            "droits": {a: _peut(g, "mediatheque", a, p.eglise_id) for a in ("update", "delete")}}
+            "categorie": p.categorie, "theme": p.theme, "public": p.public, "modele": p.modele,
+            "publication_le": p.publication_le, "campagne": p.campagne, "campagne_debut": p.campagne_debut,
+            "statut_pastoral": p.statut_pastoral, "statut_pastoral_label": p.get_statut_pastoral_display(),
+            "soumis_par": (p.soumis_par.get_full_name() or p.soumis_par.username) if p.soumis_par_id else None,
+            "valide_par": (p.valide_par.get_full_name() or p.valide_par.username) if p.valide_par_id else None,
+            "valide_le": p.valide_le,
+            "droits": {**{a: _peut(g, "mediatheque", a, p.eglise_id) for a in ("update", "delete")},
+                       "valider": _peut(g, "pastorale", "manage", p.eglise_id)}}
     if detail:
-        data["programme"] = [{"numero": j.numero, "libelle": j.libelle, "lectures": j.lectures,
-                              "meditation": j.meditation} for j in p.jours.all()]
+        data["programme"] = [{"numero": j.numero, "titre": j.titre, "libelle": j.libelle, "lectures": j.lectures,
+                              **{k: getattr(j, k) for k in PASTORAL}} for j in p.jours.all()]
     return data
 
 
@@ -116,6 +126,16 @@ class PlansView(Base):
         return Response(_plan(request, p, detail=True), status=status.HTTP_201_CREATED)
 
 
+class CiblageSerializer(serializers.Serializer):
+    categorie = serializers.ChoiceField(choices=PlanLecture.Categorie.choices)
+    theme = serializers.CharField(max_length=60, allow_blank=True)
+    public = serializers.ChoiceField(choices=PlanLecture.Public.choices)
+    publication_le = serializers.DateTimeField(allow_null=True)
+    campagne = serializers.BooleanField()
+    campagne_debut = serializers.DateField(allow_null=True)
+    version = serializers.CharField(max_length=16)
+
+
 class PlanView(Base):
     def objet(self, pk):
         return get_object_or_404(self.plans().annotate(nb_jours=Count("jours", distinct=True), nb_inscrits=Count(
@@ -135,8 +155,16 @@ class PlanView(Base):
                 setattr(p, champ, valeur)
         if "publie" in request.data:
             p.publie = bool(request.data["publie"])
+        ser = CiblageSerializer(data=request.data, partial=True)
+        ser.is_valid(raise_exception=True)
+        for champ, valeur in ser.validated_data.items():
+            setattr(p, champ, valeur)
+        if p.campagne and not p.campagne_debut:
+            return Response({"campagne_debut": ["Date de début de la campagne requise."]}, status=400)
+        if p.campagne and p.eglise_id is None and not request.grants.is_national("mediatheque.update"):
+            raise PermissionDenied("Une campagne nationale requiert une portée nationale.")
         p.save()
-        tracer(request, "modification_plan_lecture", p)
+        tracer(request, "modification_plan_lecture", p, champs=sorted(request.data.keys()))
         return Response(_plan(request, self.objet(pk), detail=True))
 
     def delete(self, request, pk):
@@ -152,9 +180,128 @@ class JourView(Base):
         p = get_object_or_404(self.plans(), pk=pk)
         self.exiger("update", p.eglise_id)
         j = get_object_or_404(JourPlan, plan=p, numero=numero)
-        j.meditation = str(request.data.get("meditation") or "")[:10000]
-        j.save(update_fields=["meditation"])
-        return Response({"numero": j.numero, "libelle": j.libelle, "lectures": j.lectures, "meditation": j.meditation})
+        modifies = []
+        if "titre" in request.data:
+            j.titre = str(request.data.get("titre") or "").strip()[:160]
+            modifies.append("titre")
+        for champ in PASTORAL:
+            if champ in request.data:
+                setattr(j, champ, str(request.data.get(champ) or "").strip()[:10000])
+                modifies.append(champ)
+        j.save(update_fields=modifies or None)
+        if any(c in PASTORAL for c in modifies):
+            # tout enseignement modifié repasse par la validation pastorale avant d'être de nouveau exposé
+            if p.statut_pastoral in (PlanLecture.StatutPastoral.AUCUN, PlanLecture.StatutPastoral.VALIDE,
+                                     PlanLecture.StatutPastoral.EN_VALIDATION):
+                p.statut_pastoral = PlanLecture.StatutPastoral.BROUILLON
+                p.valide_par, p.valide_le = None, None
+                p.save(update_fields=["statut_pastoral", "valide_par", "valide_le", "updated_at"])
+            tracer(request, "redaction_enseignement_plan", p, jour=j.numero)
+        return Response({"numero": j.numero, "titre": j.titre, "libelle": j.libelle, "lectures": j.lectures,
+                         **{k: getattr(j, k) for k in PASTORAL}, "statut_pastoral": p.statut_pastoral})
+
+
+class PastoralView(Base):
+    """Validation pastorale des enseignements (méditations, prières, questions, applications) :
+    soumission par l'équipe éditoriale, validation ou renvoi par une autre personne habilitée
+    (`pastorale.manage` sur la portée du plan). Rien n'est exposé aux membres avant la validation."""
+    required_permission = None  # éditeurs (médiathèque) ou responsables pastoraux : contrôle par action
+
+    def visibles(self):
+        """Plans de la portée médiathèque ou de la portée pastorale (le valideur relit sans droit médiathèque)."""
+        g = self.request.grants
+        qs = PlanLecture.objects.select_related("eglise", "soumis_par", "valide_par")
+        perms = ("mediatheque.view", "pastorale.manage")
+        if any(g.is_national(x) for x in perms):
+            return qs
+        ids = set().union(*[set(g.eglises_for(x)) for x in perms])
+        if not ids:
+            raise PermissionDenied("Accès réservé à l'équipe éditoriale et aux responsables pastoraux.")
+        return qs.filter(Q(eglise__isnull=True) | Q(eglise_id__in=ids))
+
+    def get(self, request, pk):
+        p = get_object_or_404(self.visibles().annotate(nb_jours=Count("jours")), pk=pk)
+        return Response(_plan(request, p, detail=True))
+
+    def post(self, request, pk):
+        p = get_object_or_404(self.visibles(), pk=pk)
+        action = request.data.get("action")
+        S = PlanLecture.StatutPastoral
+        if action == "soumettre":
+            self.exiger("update", p.eglise_id)
+            if not any(p.jours.exclude(**{k: ""}).exists() for k in PASTORAL):
+                return Response({"detail": "Aucun enseignement rédigé à valider."}, status=400)
+            p.statut_pastoral, p.soumis_par = S.EN_VALIDATION, request.user
+            p.save(update_fields=["statut_pastoral", "soumis_par", "updated_at"])
+        elif action in ("valider", "renvoyer"):
+            if not _peut(request.grants, "pastorale", "manage", p.eglise_id):
+                raise PermissionDenied("Validation pastorale réservée aux responsables pastoraux habilités.")
+            if p.statut_pastoral != S.EN_VALIDATION:
+                return Response({"detail": "Le plan n'est pas en validation."}, status=400)
+            if p.soumis_par_id == request.user.pk:
+                raise PermissionDenied("La validation doit être faite par une autre personne que l'auteur.")
+            if action == "valider":
+                p.statut_pastoral, p.valide_par, p.valide_le = S.VALIDE, request.user, timezone.now()
+            else:
+                p.statut_pastoral = S.BROUILLON
+            p.save(update_fields=["statut_pastoral", "valide_par", "valide_le", "updated_at"])
+        else:
+            return Response({"action": ["soumettre, valider ou renvoyer."]}, status=400)
+        tracer(request, f"pastoral_{action}_plan_lecture", p, motif=str(request.data.get("motif") or "")[:300])
+        return Response(_plan(request, self.visibles().annotate(nb_jours=Count("jours")).get(pk=p.pk), detail=True))
+
+
+class ValidationPastoraleView(Base):
+    """File des plans dont les enseignements attendent une validation pastorale (portée du valideur)."""
+    required_permission = "pastorale.manage"
+
+    def get(self, request):
+        g = request.grants
+        qs = PlanLecture.objects.filter(statut_pastoral=PlanLecture.StatutPastoral.EN_VALIDATION).select_related(
+            "eglise", "soumis_par", "valide_par").annotate(nb_jours=Count("jours"))
+        if not g.is_national("pastorale.manage"):
+            qs = qs.filter(eglise_id__in=g.eglises_for("pastorale.manage") or [])
+        return Response([_plan(request, p) for p in qs.order_by("updated_at")])
+
+
+class CatalogueView(Base):
+    """Import (idempotent, non publié) du catalogue officiel des plans de lecture biblique."""
+
+    def get(self, request):
+        from spiritualite.catalogue import PLANS
+        presents = dict(PlanLecture.objects.filter(modele__in=list(PLANS)).values_list("modele", "pk"))
+        return Response([{"code": c, "titre": d["titre"], "categorie": d["categorie"], "importe": c in presents,
+                          "id": presents.get(c)} for c, d in PLANS.items()])
+
+    def post(self, request):
+        import io
+        from django.core.management import call_command
+        if not request.grants.is_national("mediatheque.create"):
+            raise PermissionDenied("Import du catalogue national : portée nationale requise.")
+        sortie = io.StringIO()
+        call_command("importer_plans_lecture", stdout=sortie)
+        tracer(request, "import_catalogue_plans_lecture", None)
+        return Response({"rapport": sortie.getvalue().strip().splitlines()[-1:]})
+
+
+class StatistiquesPlanView(Base):
+    """Indicateurs agrégés : aucune progression ni note individuelle n'est exposée."""
+
+    def get(self, request, pk):
+        from spiritualite.models import GroupeLecture, InscriptionPlan, JourLu, MessageGroupeLecture
+        p = get_object_or_404(self.plans(), pk=pk)
+        total = p.jours.count()
+        inscriptions = InscriptionPlan.objects.filter(plan=p, active=True)
+        lus = (JourLu.objects.filter(inscription__in=inscriptions).values("inscription")
+               .annotate(n=Count("id")))
+        termines = sum(1 for x in lus if total and x["n"] >= total)
+        actifs_7j = JourLu.objects.filter(inscription__in=inscriptions,
+                                          lu_le__gte=timezone.now() - timedelta(days=7)).values("inscription").distinct().count()
+        par_jour = dict(JourLu.objects.filter(inscription__in=inscriptions).values_list("numero").annotate(n=Count("id")))
+        return Response({"inscrits": inscriptions.count(), "actifs_7_jours": actifs_7j, "termines": termines,
+                         "groupes": GroupeLecture.objects.filter(plan=p, archive=False).count(),
+                         "messages": MessageGroupeLecture.objects.filter(groupe__plan=p).count(),
+                         "lectures_par_jour": [{"numero": n, "lectures": par_jour.get(n, 0)} for n in range(1, total + 1)]})
 
 
 # ---- Salons de prière -------------------------------------------------------------------------------------

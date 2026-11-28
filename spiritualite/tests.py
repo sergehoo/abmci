@@ -61,7 +61,7 @@ class Base(TestCase):
         return c
 
     def bible(self):
-        v = BibleVersion.objects.create(code="LSG", name="Louis Segond", total_verses=7)
+        v, _ = BibleVersion.objects.update_or_create(code="LSG", defaults={"name": "Louis Segond", "total_verses": 7})
         for livre, chapitres in (("Matthieu", 3), ("Marc", 2)):
             for ch in range(1, chapitres + 1):
                 BibleVerse.objects.create(version=v, book=livre, chapter=ch, verse=1, text=f"{livre} {ch}:1")

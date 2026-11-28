@@ -204,6 +204,8 @@ REST_FRAMEWORK = {
         "emploi-ecriture": os.getenv("THROTTLE_EMPLOI_RATE", "30/hour"),
         "bible": os.getenv("THROTTLE_BIBLE_RATE", "300/min"),
         "bible-sync": os.getenv("THROTTLE_BIBLE_SYNC_RATE", "60/min"),
+        "parcours-groupe": os.getenv("THROTTLE_PARCOURS_GROUPE_RATE", "30/hour"),
+        "parcours-messages": os.getenv("THROTTLE_PARCOURS_MESSAGES_RATE", "60/hour"),
     },
 }
 

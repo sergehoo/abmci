@@ -479,7 +479,17 @@ export type MediasPage = {
 
 // ---- Lot 06, vague 2 ----------------------------------------------------------------------------------
 export type ProgrammeItem = { id: number; debut: string; fin: string | null; titre: string; intervenant: string; fonction: string; description: string; lieu: string };
-export type JourPlan = { numero: number; libelle: string; lectures: { livre: string; debut: number; fin: number }[]; meditation: string };
+export type JourPlan = {
+  numero: number;
+  titre: string;
+  libelle: string;
+  lectures: { livre: string; code?: string; debut: number; fin: number; verset_debut?: number; verset_fin?: number }[];
+  meditation: string;
+  priere: string;
+  question: string;
+  application: string;
+};
+export type StatutPastoral = "aucun" | "brouillon" | "en_validation" | "valide";
 export type PlanLecture = {
   id: number;
   slug: string;
@@ -490,7 +500,19 @@ export type PlanLecture = {
   eglise: Ref | null;
   jours: number | null;
   inscrits: number | null;
-  droits: { update: boolean; delete: boolean };
+  categorie: string;
+  theme: string;
+  public: string;
+  modele: string | null;
+  publication_le: string | null;
+  campagne: boolean;
+  campagne_debut: string | null;
+  statut_pastoral: StatutPastoral;
+  statut_pastoral_label: string;
+  soumis_par: string | null;
+  valide_par: string | null;
+  valide_le: string | null;
+  droits: { update: boolean; delete: boolean; valider: boolean };
   programme?: JourPlan[];
 };
 export type SalonPriere = {

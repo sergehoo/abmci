@@ -98,6 +98,7 @@ export const routes: RouteObject[] = [
               { path: "formations/quiz", lazy: () => import("@/features/formations/QuizPage").then((m) => ({ Component: m.QuizPage })) },
               { path: "formations/kids", lazy: () => import("@/features/formations/KidsPage").then((m) => ({ Component: m.KidsPage })) },
               { path: "pastorale/mentorat", lazy: () => import("@/features/pastorale/MentoratPage").then((m) => ({ Component: m.MentoratPage })) },
+              { path: "pastorale/plans-lecture", lazy: () => import("@/features/pastorale/PlansValidationPage").then((m) => ({ Component: m.PlansValidationPage })) },
               { path: "ia/copilote", lazy: () => import("@/features/ia/IaPages").then((m) => ({ Component: m.CopilotePage })) },
               { path: "ia/consommation", lazy: () => import("@/features/ia/IaPages").then((m) => ({ Component: m.ConsommationPage })) },
               { path: "formations/:id", lazy: () => import("@/features/formations/FormationPage").then((m) => ({ Component: m.FormationPage })) },

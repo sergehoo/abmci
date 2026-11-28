@@ -5,6 +5,7 @@ from datetime import timedelta
 
 from celery import shared_task
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 
 from .models import InscriptionPlan, InscriptionSalon
@@ -29,6 +30,7 @@ def envoyer_rappels():
     envoyes = 0
     for insc in (InscriptionPlan.objects.filter(active=True, plan__publie=True, heure_rappel__isnull=False,
                                                 heure_rappel__lte=maintenant.time(), debut__lte=aujourd_hui)
+                 .filter(Q(plan__publication_le__isnull=True) | Q(plan__publication_le__lte=timezone.now()))
                  .exclude(dernier_rappel=aujourd_hui).select_related("plan")):
         InscriptionPlan.objects.filter(pk=insc.pk).update(dernier_rappel=aujourd_hui)
         numero = (aujourd_hui - insc.debut).days + 1

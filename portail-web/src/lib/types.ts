@@ -301,8 +301,18 @@ export type EntraideData = {
 };
 
 // ---- Lot 06, vague 2 ----------------------------------------------------------------------------------
-export type Lecture = { livre: string; debut: number; fin: number };
-export type JourLecture = { numero: number; libelle: string; lectures: Lecture[]; meditation: string; lu?: boolean };
+export type Lecture = { livre: string; code?: string; debut: number; fin: number; verset_debut?: number; verset_fin?: number };
+export type JourLecture = {
+  numero: number;
+  titre?: string;
+  libelle: string;
+  lectures: Lecture[];
+  meditation: string;
+  priere?: string;
+  question?: string;
+  application?: string;
+  lu?: boolean;
+};
 export type Suivi = {
   debut: string;
   heure_rappel: string | null;
@@ -314,8 +324,41 @@ export type Suivi = {
   retard: number;
   du_jour: JourLecture | null;
   jours_lus: number[];
+  version?: string;
+  groupe?: { id: number; nom: string } | null;
+  campagne?: boolean;
+  notes?: number[];
 };
-export type PlanResume = { slug: string; titre: string; description: string; version: string; jours: number | null; eglise: string | null; inscrit: boolean };
+export type PlanResume = {
+  slug: string;
+  titre: string;
+  description: string;
+  version: string;
+  jours: number | null;
+  eglise: string | null;
+  inscrit: boolean;
+  categorie?: string;
+  categorie_label?: string;
+  theme?: string;
+  public_label?: string;
+  campagne?: boolean;
+  campagne_debut?: string | null;
+  enseignements?: boolean;
+};
+export type GroupeLecture = {
+  id: number;
+  nom: string;
+  debut: string;
+  plan: { slug: string; titre: string };
+  statut: "invite" | "membre" | "refuse";
+  animateur: boolean;
+  membres: number;
+  code?: string;
+  progression?: { numero: number; lecteurs: number }[];
+  jour_calendrier?: number;
+  total?: number;
+  messages?: { id: number; auteur: string; moi: boolean; numero: number | null; texte: string; masque: boolean; date: string }[];
+};
 export type PlanDetail = PlanResume & { programme: JourLecture[]; suivi: Suivi | null };
 export type MonPlan = Suivi & { plan: { slug: string; titre: string; version: string } };
 export type NoteJournal = { id: number; titre: string; texte: string; references: string; favori: boolean; created_at: string; updated_at: string };

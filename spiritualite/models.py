@@ -14,6 +14,27 @@ from django.utils.text import slugify
 
 
 class PlanLecture(models.Model):
+    class Categorie(models.TextChoices):
+        BIBLE = "bible", "Toute la Bible"
+        CHRONOLOGIQUE = "chronologique", "Chronologique"
+        NOUVEAU_TESTAMENT = "nouveau_testament", "Nouveau Testament"
+        LIVRE = "livre", "Livre biblique"
+        THEMATIQUE = "thematique", "Thématique"
+        AUTRE = "autre", "Autre"
+
+    class Public(models.TextChoices):
+        TOUS = "tous", "Tous"
+        NOUVEAUX_CONVERTIS = "nouveaux_convertis", "Nouveaux convertis"
+        JEUNES = "jeunes", "Jeunes"
+        FAMILLES = "familles", "Familles"
+        RESPONSABLES = "responsables", "Responsables et leaders"
+
+    class StatutPastoral(models.TextChoices):
+        AUCUN = "aucun", "Lectures seules (aucun enseignement)"
+        BROUILLON = "brouillon", "Enseignements en rédaction"
+        EN_VALIDATION = "en_validation", "En validation pastorale"
+        VALIDE = "valide", "Validé pastoralement"
+
     titre = models.CharField(max_length=160)
     slug = models.SlugField(max_length=80, unique=True, blank=True)
     description = models.TextField(blank=True, default="")
@@ -21,6 +42,22 @@ class PlanLecture(models.Model):
                                related_name="plans_lecture", help_text="Vide : plan national")
     version = models.CharField("version biblique", max_length=16, default="LSG")
     publie = models.BooleanField("publié", default=False)
+    # Complément INN-32 (plans de lecture biblique)
+    categorie = models.CharField(max_length=20, choices=Categorie.choices, default=Categorie.AUTRE, db_index=True)
+    theme = models.CharField("thème", max_length=60, blank=True, default="")
+    public = models.CharField("public visé", max_length=20, choices=Public.choices, default=Public.TOUS)
+    modele = models.SlugField("modèle importé", max_length=60, null=True, blank=True, unique=True,
+                              help_text="Code du plan du catalogue officiel (import idempotent)")
+    publication_le = models.DateTimeField("publication programmée", null=True, blank=True,
+                                          help_text="Vide : visible dès la publication")
+    campagne = models.BooleanField("campagne (lecture commune)", default=False)
+    campagne_debut = models.DateField("début de la campagne", null=True, blank=True)
+    statut_pastoral = models.CharField(max_length=14, choices=StatutPastoral.choices, default=StatutPastoral.AUCUN)
+    soumis_par = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+                                   related_name="+")
+    valide_par = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+                                   related_name="+")
+    valide_le = models.DateTimeField(null=True, blank=True)
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="+")
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -28,6 +65,11 @@ class PlanLecture(models.Model):
     class Meta:
         ordering = ["titre"]
         verbose_name = "plan de lecture"
+
+    @property
+    def enseignements_visibles(self):
+        """Méditations, prières, questions et applications : exposées seulement après validation pastorale."""
+        return self.statut_pastoral == self.StatutPastoral.VALIDE
 
     def save(self, *args, **kwargs):
         if not self.slug:
@@ -43,19 +85,32 @@ class PlanLecture(models.Model):
 
 
 def libelle_lectures(lectures):
-    """[{livre: Genèse, debut: 1, fin: 2}] → « Genèse 1-2 »."""
+    """[{livre: Genèse, debut: 1, fin: 2}] → « Genèse 1-2 » ; avec versets : « Matthieu 6:5-15 », « Jean 3:1-4:2 »."""
     parties = []
     for l in lectures or []:
         debut, fin = l.get("debut"), l.get("fin") or l.get("debut")
-        parties.append(f"{l.get('livre')} {debut}" + (f"-{fin}" if fin and fin != debut else ""))
+        vd, vf = l.get("verset_debut"), l.get("verset_fin")
+        if vd:
+            texte = f"{l.get('livre')} {debut}:{vd}"
+            if fin != debut:
+                texte += f"-{fin}:{vf}" if vf else f"-{fin}"
+            elif vf and vf != vd:
+                texte += f"-{vf}"
+        else:
+            texte = f"{l.get('livre')} {debut}" + (f"-{fin}" if fin and fin != debut else "")
+        parties.append(texte)
     return " ; ".join(parties)
 
 
 class JourPlan(models.Model):
     plan = models.ForeignKey(PlanLecture, on_delete=models.CASCADE, related_name="jours")
     numero = models.PositiveSmallIntegerField()
-    lectures = models.JSONField(default=list, help_text="[{livre, debut, fin}] — chapitres")
+    lectures = models.JSONField(default=list, help_text="[{livre, code, debut, fin, verset_debut?, verset_fin?}]")
+    titre = models.CharField(max_length=160, blank=True, default="")
     meditation = models.TextField("méditation", blank=True, default="")
+    priere = models.TextField("prière", blank=True, default="")
+    question = models.TextField("question de réflexion", blank=True, default="")
+    application = models.TextField("application pratique", blank=True, default="")
 
     class Meta:
         ordering = ["numero"]
@@ -70,6 +125,9 @@ class InscriptionPlan(models.Model):
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="plans_lecture")
     plan = models.ForeignKey(PlanLecture, on_delete=models.CASCADE, related_name="inscriptions")
     debut = models.DateField()
+    version = models.CharField("édition choisie", max_length=16, blank=True, default="")
+    groupe = models.ForeignKey("GroupeLecture", on_delete=models.SET_NULL, null=True, blank=True,
+                               related_name="inscriptions")
     heure_rappel = models.TimeField(null=True, blank=True)
     dernier_rappel = models.DateField(null=True, blank=True)
     active = models.BooleanField(default=True)
@@ -86,6 +144,66 @@ class JourLu(models.Model):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["inscription", "numero"], name="jour_lu_unique")]
+
+
+class NoteJourPlan(models.Model):
+    """Note personnelle sur une journée de plan : strictement privée (comme le journal)."""
+    inscription = models.ForeignKey(InscriptionPlan, on_delete=models.CASCADE, related_name="notes")
+    numero = models.PositiveSmallIntegerField()
+    texte = models.TextField(max_length=5000)
+    modifie_le = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["inscription", "numero"], name="note_jour_unique")]
+
+
+class GroupeLecture(models.Model):
+    """Lecture collective d'un plan : même date de début, progression agrégée, discussions entre membres."""
+    plan = models.ForeignKey(PlanLecture, on_delete=models.CASCADE, related_name="groupes")
+    nom = models.CharField(max_length=120)
+    debut = models.DateField()
+    code = models.CharField("code d'invitation", max_length=12, unique=True)
+    createur = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="+")
+    archive = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        verbose_name = "groupe de lecture"
+
+    def __str__(self):
+        return self.nom
+
+
+class MembreGroupeLecture(models.Model):
+    class Statut(models.TextChoices):
+        INVITE = "invite", "Invité"
+        MEMBRE = "membre", "Membre"
+        REFUSE = "refuse", "A décliné"
+
+    groupe = models.ForeignKey(GroupeLecture, on_delete=models.CASCADE, related_name="membres")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="groupes_lecture")
+    statut = models.CharField(max_length=8, choices=Statut.choices, default=Statut.INVITE)
+    animateur = models.BooleanField(default=False)
+    invite_par = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+                                   related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["groupe", "user"], name="membre_groupe_lecture_unique")]
+
+
+class MessageGroupeLecture(models.Model):
+    groupe = models.ForeignKey(GroupeLecture, on_delete=models.CASCADE, related_name="messages")
+    auteur = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="+")
+    numero = models.PositiveSmallIntegerField("jour du plan", null=True, blank=True)
+    texte = models.TextField(max_length=2000)
+    masque = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at"]
+        indexes = [models.Index(fields=["groupe", "created_at"])]
 
 
 class NoteJournal(models.Model):

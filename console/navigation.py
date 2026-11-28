@@ -38,6 +38,7 @@ MODULES = [
         ("Prières (modération)", "spa", "/pastorale/prieres", None),
         ("Eden — fiançailles et mariages", "spa", "/pastorale/eden", None),
         ("Mentorat et discipulat", "spa", "/pastorale/mentorat", None),
+        ("Validation des plans de lecture", "spa", "/pastorale/plans-lecture", "pastorale.manage"),
         ("Accompagnement (ancienne interface)", "legacy", "pastorale_index", None),
         ("Rendez-vous (ancienne interface)", "legacy", "pastorale_rdv", None),
         ("Visites (ancienne interface)", "legacy", "pastorale_visites", None),
