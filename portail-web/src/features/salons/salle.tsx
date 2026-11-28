@@ -30,7 +30,7 @@ export const photoDe = (p: Participant) => meta(p).photo || undefined;
 type Valeur = {
   room: Room | null; salon: Salon | null; acces: AccesSalle | null; etat: EtatSalle; erreur: string | null;
   debut: number | null; mode: ModeAffichage; bibleOuverte: boolean; economie: boolean; sombre: boolean; mainLevee: boolean;
-  messages: Message[]; nonLus: number; reactions: Reaction[]; version: number;
+  messages: Message[]; nonLus: number; reactions: Reaction[]; version: number; bloquees: number;
   participants: Participant[]; intervenant: Participant | null; qualite: Qualite; lb: ReturnType<typeof useLiveBible>;
   rejoindre: (salon: Salon, acces: AccesSalle) => Promise<void>;
   quitter: (terminer?: boolean) => Promise<void>;
@@ -71,6 +71,10 @@ export function SalleProvider({ children }: { children: ReactNode }) {
   const [reactions, setReactions] = useState<Reaction[]>([]);
   const [version, setVersion] = useState(0);
   const idReaction = useRef(0);
+  // Confidentialité : micro et caméra coupés à chaque entrée ; seule une bascule volontaire change l'intention,
+  // et toute publication locale non voulue (reconnexion, effet de bord) est coupée aussitôt.
+  const voulu = useRef({ microphone: false, camera: false });
+  const [bloquees, setBloquees] = useState(0);
   const economieRef = useRef(false);
   const majs = useCallback(() => setVersion((v) => v + 1), []);
   // Live Bible du salon : reste connectée pendant toute la séance (mini-lecteur compris)
@@ -99,12 +103,21 @@ export function SalleProvider({ children }: { children: ReactNode }) {
     setDebut(null);
   }, [room, salon]);
 
+  const verifier = useCallback((r: Room, source?: string) => {
+    if ((source === "microphone" && !voulu.current.microphone) || (source === "camera" && !voulu.current.camera)) {
+      setBloquees((n) => n + 1);
+      console.warn(`Salle : activation non volontaire (${source}) bloquée`);
+      (source === "microphone" ? r.localParticipant.setMicrophoneEnabled(false) : r.localParticipant.setCameraEnabled(false)).catch(() => undefined);
+    }
+  }, []);
+
   const rejoindre = useCallback(async (s: Salon, a: AccesSalle) => {
     if (room && salon?.id === s.id && etat !== "deconnecte") return;
     room?.disconnect();
     // SDK chargé à la demande : il ne pèse pas sur les autres pages du portail
     const { Room, RoomEvent, Track } = await import("livekit-client");
     const r = new Room({ adaptiveStream: true, dynacast: true });
+    voulu.current = { microphone: false, camera: false };
     setSalon(s); setAcces(a); setEtat("connexion"); setErreur(null); setMessages([]); setNonLus(0); setMain(false); setBible(false);
     const audio = document.getElementById("salle-audio") ?? Object.assign(document.body.appendChild(document.createElement("div")), { id: "salle-audio", hidden: true });
     r.on(RoomEvent.TrackSubscribed, (track: RemoteTrack, pub: RemoteTrackPublication) => {
@@ -122,6 +135,8 @@ export function SalleProvider({ children }: { children: ReactNode }) {
           setNonLus((n) => n + 1);
         }
       })
+      .on(RoomEvent.LocalTrackPublished, (pub: { source?: string }) => verifier(r, pub.source))
+      .on(RoomEvent.TrackUnmuted, (pub: { source?: string }, p?: Participant) => { if (p === r.localParticipant) verifier(r, pub.source); })
       .on(RoomEvent.Reconnecting, () => setEtat("reconnexion"))
       .on(RoomEvent.SignalReconnecting, () => setEtat("reconnexion"))
       .on(RoomEvent.Reconnected, () => setEtat("connecte"))
@@ -136,13 +151,15 @@ export function SalleProvider({ children }: { children: ReactNode }) {
     try {
       await r.connect(a.url, a.jeton, { autoSubscribe: true });
       await r.startAudio().catch(() => undefined); // geste utilisateur : le bouton « Rejoindre »
+      if (r.localParticipant.isMicrophoneEnabled) verifier(r, "microphone");
+      if (r.localParticipant.isCameraEnabled) verifier(r, "camera");
       setDebut(Date.now());
       setEtat("connecte");
     } catch (e) {
       setErreur(`Connexion impossible : ${(e as Error).message}`);
       setEtat("deconnecte");
     }
-  }, [room, salon, etat, majs, bulle]);
+  }, [room, salon, etat, majs, bulle, verifier]);
 
   const lp = room?.localParticipant;
   const basculer = useCallback(async (f: () => Promise<unknown>) => {
@@ -158,13 +175,13 @@ export function SalleProvider({ children }: { children: ReactNode }) {
   }, [room, version]);
 
   const valeur: Valeur = {
-    room, salon, acces, etat, erreur, debut, mode, bibleOuverte, economie, sombre, mainLevee, messages, nonLus, reactions, version,
+    room, salon, acces, etat, erreur, debut, mode, bibleOuverte, economie, sombre, mainLevee, messages, nonLus, reactions, version, bloquees,
     participants,
     intervenant: room ? (room.activeSpeakers?.find((p) => p.isSpeaking) ?? participants[0] ?? null) : null,
     qualite: ((lp?.connectionQuality as string | undefined) ?? "unknown") as Qualite, lb,
     rejoindre, quitter,
-    basculerMicro: () => basculer(() => lp!.setMicrophoneEnabled(!lp!.isMicrophoneEnabled)),
-    basculerCamera: () => basculer(() => lp!.setCameraEnabled(!lp!.isCameraEnabled)),
+    basculerMicro: () => { const v = !lp!.isMicrophoneEnabled; voulu.current.microphone = v; return basculer(() => lp!.setMicrophoneEnabled(v)); },
+    basculerCamera: () => { const v = !lp!.isCameraEnabled; voulu.current.camera = v; return basculer(() => lp!.setCameraEnabled(v)); },
     basculerEcran: () => basculer(() => lp!.setScreenShareEnabled(!lp!.isScreenShareEnabled)),
     leverMain: async () => { const v = !mainLevee; setMain(v); await lp?.setAttributes({ main: v ? "1" : "0" }); },
     reagir: async (t) => { bulle(t, "Vous"); await lp?.publishData(new TextEncoder().encode(t), { reliable: true, topic: "reaction" }); },

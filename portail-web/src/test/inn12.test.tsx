@@ -6,7 +6,8 @@ import type { Membre } from "@/lib/types";
 import { mockApi, renderRoutes } from "./utils";
 
 // SDK LiveKit simulé : aucune connexion réseau, on vérifie les appels (micro jamais activé sans geste)
-const lk = vi.hoisted(() => ({ connect: vi.fn(), micro: vi.fn(), attributs: vi.fn(), donnees: vi.fn(), deconnexion: vi.fn() }));
+const lk = vi.hoisted(() => ({ connect: vi.fn(), micro: vi.fn(), attributs: vi.fn(), donnees: vi.fn(), deconnexion: vi.fn(),
+  room: null as null | { emettre: (ev: string, ...a: unknown[]) => void } }));
 vi.mock("livekit-client", () => {
   class Room {
     localParticipant = {
@@ -19,7 +20,10 @@ vi.mock("livekit-client", () => {
       publishData: async (d: Uint8Array, o: { topic: string }) => lk.donnees(new TextDecoder().decode(d), o.topic),
     };
     remoteParticipants = new Map([["u8", { identity: "u8", name: "Bintou", metadata: "{}", attributes: { main: "1" }, isSpeaking: true, isMicrophoneEnabled: true, videoTrackPublications: new Map() }]]);
-    on() { return this; }
+    gestionnaires: Record<string, ((...a: unknown[]) => void)[]> = {};
+    constructor() { lk.room = this; }
+    on(ev: string, f: (...a: unknown[]) => void) { (this.gestionnaires[ev] ??= []).push(f); return this; }
+    emettre(ev: string, ...a: unknown[]) { (this.gestionnaires[ev] ?? []).forEach((f) => f(...a)); }
     async connect(url: string, jeton: string) { lk.connect(url, jeton); }
     async startAudio() { return undefined; }
     disconnect() { lk.deconnexion(); }
@@ -67,7 +71,7 @@ function connecte(reponses: Record<string, unknown>, appels: Appel[] = []) {
 }
 
 describe("INN-12 — Salon de prière 2.0 (portail)", () => {
-  beforeEach(() => { FauxWebSocket.instances = []; vi.stubGlobal("WebSocket", FauxWebSocket); Object.values(lk).forEach((f) => f.mockClear()); });
+  beforeEach(() => { FauxWebSocket.instances = []; vi.stubGlobal("WebSocket", FauxWebSocket); Object.values(lk).forEach((f) => typeof f === "function" && f.mockClear()); });
   afterEach(() => vi.unstubAllGlobals());
 
   it("organiser un salon immédiat sur invitation", async () => {
@@ -102,8 +106,14 @@ describe("INN-12 — Salon de prière 2.0 (portail)", () => {
     await user.click(await screen.findByRole("button", { name: /rejoindre la salle/i }));
     await waitFor(() => expect(lk.connect).toHaveBeenCalledWith("wss://salons.test", "jeton-court"));
     expect(lk.micro).not.toHaveBeenCalled(); // micro coupé à l'entrée
+    // confidentialité : une publication du micro sans geste volontaire est coupée aussitôt
+    act(() => lk.room!.emettre("LocalTrackPublished", { source: "microphone" }));
+    expect(lk.micro).toHaveBeenLastCalledWith(false);
+    lk.micro.mockClear();
     await user.click(await screen.findByRole("button", { name: /activer mon micro/i }));
     expect(lk.micro).toHaveBeenCalledWith(true);
+    act(() => lk.room!.emettre("LocalTrackPublished", { source: "microphone" })); // publication voulue : conservée
+    expect(lk.micro).not.toHaveBeenCalledWith(false);
     // interface immersive : grille avec photo/initiales, intervenant actif signalé par LiveKit, panneau de modération
     expect(screen.getByRole("region", { name: /salle : intercession du soir/i })).toBeInTheDocument();
     expect(screen.getByRole("group", { name: "Bintou, parle, main levée" })).toBeInTheDocument();
