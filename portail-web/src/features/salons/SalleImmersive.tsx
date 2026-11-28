@@ -72,7 +72,7 @@ export function IndicateurVocal({ p }: { p: Participant }) {
   );
 }
 
-function VideoPiste({ piste, miroir }: { piste: Track; miroir?: boolean }) {
+function VideoPiste({ piste, miroir, contenir }: { piste: Track; miroir?: boolean; contenir?: boolean }) {
   const ref = useRef<HTMLVideoElement>(null);
   useEffect(() => {
     const el = ref.current;
@@ -80,7 +80,7 @@ function VideoPiste({ piste, miroir }: { piste: Track; miroir?: boolean }) {
     piste.attach(el);
     return () => { piste.detach(el); };
   }, [piste]);
-  return <video ref={ref} autoPlay playsInline muted className={cn("absolute inset-0 size-full object-cover", miroir && "-scale-x-100")} />;
+  return <video ref={ref} autoPlay playsInline muted className={cn("absolute inset-0 size-full bg-black", contenir ? "object-contain" : "object-cover", miroir && "-scale-x-100")} />;
 }
 
 const ROLES: Record<string, { libelle: string; classe: string }> = {
@@ -97,8 +97,9 @@ export function CarteParticipant({ p, local, hauteur, compact = false, lecteur =
   const parle = p.isSpeaking && p.isMicrophoneEnabled;
   const cam = [...p.videoTrackPublications.values()].find((t) => t.source === "camera" && t.track && !t.isMuted);
   const ecran = [...p.videoTrackPublications.values()].find((t) => t.source === "screen_share" && t.track && !t.isMuted);
-  const piste = (ecran ?? cam)?.track;
-  const video = piste && (local || !economie);
+  // écran partagé prioritaire et toujours reçu ; caméra masquée en économie de données (sauf la sienne)
+  const piste = ecran?.track ?? (cam && (local || !economie) ? cam.track : undefined);
+  const video = !!piste;
   const role = ROLES[roleDe(p)];
   const main = p.attributes?.main === "1";
   const faible = p.connectionQuality === "poor" || p.connectionQuality === "lost";
@@ -113,7 +114,7 @@ export function CarteParticipant({ p, local, hauteur, compact = false, lecteur =
       )}
       style={{ boxShadow: parle ? `0 0 0 ${2 + niveau * 3}px rgb(52 211 153 / .95), 0 0 ${14 + niveau * 32}px rgb(52 211 153 / .35)` : undefined }}
     >
-      {video ? <VideoPiste piste={piste} miroir={local && !ecran} /> : (
+      {video && piste ? <VideoPiste piste={piste} miroir={local && !ecran} contenir={!!ecran} /> : (
         <div className="absolute inset-0 grid place-items-center">
           <AvatarSalle nom={p.name || "?"} photo={photoDe(p)} taille={avatar} parle={parle} niveau={niveau} />
         </div>

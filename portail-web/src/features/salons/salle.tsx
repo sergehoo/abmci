@@ -128,7 +128,7 @@ export function SalleProvider({ children }: { children: ReactNode }) {
     const audio = document.getElementById("salle-audio") ?? Object.assign(document.body.appendChild(document.createElement("div")), { id: "salle-audio", hidden: true });
     r.on(RoomEvent.TrackSubscribed, (track: RemoteTrack, pub: RemoteTrackPublication) => {
       if (track.kind === Track.Kind.Audio) audio.appendChild(track.attach());
-      if (track.kind === Track.Kind.Video && economieRef.current) pub.setEnabled(false);
+      if (track.kind === Track.Kind.Video && economieRef.current && pub.source === "camera") pub.setEnabled(false); // l'écran partagé reste reçu
       majs();
     })
       .on(RoomEvent.TrackUnsubscribed, (track: RemoteTrack) => { track.detach().forEach((el) => el.remove()); majs(); })
@@ -202,7 +202,7 @@ export function SalleProvider({ children }: { children: ReactNode }) {
       const v = !economieRef.current;
       economieRef.current = v;
       setEconomie(v);
-      room?.remoteParticipants.forEach((p) => p.videoTrackPublications.forEach((pub) => pub.setEnabled(!v)));
+      room?.remoteParticipants.forEach((p) => p.videoTrackPublications.forEach((pub) => { if (pub.source === "camera") pub.setEnabled(!v); }));
     },
     basculerAmbiance: () => setSombre((s) => !s),
     peut: (source) => peutPublier(lp?.permissions, source, acces?.sources ?? []),
