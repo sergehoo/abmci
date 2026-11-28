@@ -9,11 +9,13 @@ GET  /api/v2/bible/recherche/?q=…&version=LSG        recherche plein texte (sa
 GET  /api/v2/bible/references/?version=…&livre=…&chapitre=…&verset=…  références croisées (OpenBible.info, CC BY)
 GET  /api/v2/bible/<ed>/telecharger/                 base SQLite hors ligne (éditions téléchargeables)
 GET  /api/v2/bible/moi/  POST /api/v2/bible/moi/synchroniser/   données personnelles (compte requis)"""
+import unicodedata
+
 from django.core.cache import cache
 from django.contrib.postgres.search import SearchHeadline, SearchQuery, SearchRank
 from abmci.services.stockage_prive import stockage_prive as stockage
 from django.db import transaction
-from django.db.models import F, Max
+from django.db.models import Case, F, Func, IntegerField, Max, Q, TextField, Value, When
 from django.http import FileResponse, Http404
 from django.utils import timezone
 from django.utils.cache import patch_cache_control
@@ -173,10 +175,20 @@ class RechercheView(Publique):
         except ValueError:
             page = 1
         total = qs.count()
-        lignes = (qs.annotate(rang=SearchRank(F("recherche"), requete, cover_density=True, normalization=2),
+        # Les versets contenant l'expression exacte (mots dans l'ordre) passent devant, puis rang de pertinence
+        # (texte littéral, insensible aux accents et à la forme de l'apostrophe ; puis expression racinisée)
+        expression = SearchQuery(normaliser_requete(q), config=config, search_type="phrase")
+        sans_accents = "".join(c for c in unicodedata.normalize("NFKD", q) if not unicodedata.combining(c))
+        litteral = Q()
+        for x in {sans_accents, sans_accents.replace("'", "’"), sans_accents.replace("’", "'")}:
+            litteral |= Q(texte_sans_accents__icontains=x)
+        lignes = (qs.alias(texte_sans_accents=Func(F("text"), function="unaccent", output_field=TextField()))
+                  .annotate(exact=Case(When(litteral, then=Value(2)), When(recherche=expression, then=Value(1)),
+                                         default=Value(0), output_field=IntegerField()),
+                              rang=SearchRank(F("recherche"), requete, cover_density=True, normalization=2),
                               extrait=SearchHeadline("text", requete, config=config, start_sel="[[", stop_sel="]]",
                                                      max_words=40, min_words=20, highlight_all=True))
-                  .order_by("-rang", "id")[(page - 1) * self.PAR_PAGE: page * self.PAR_PAGE])
+                  .order_by("-exact", "-rang", "id")[(page - 1) * self.PAR_PAGE: page * self.PAR_PAGE])
         compter(v.code, StatistiqueBible.Metrique.RECHERCHE)
         return Response({"q": q, "version": v.code, "total": total, "page": page, "resultats": [
             {"livre": x.book_code, "nom": nom_livre(x.book_code, v.language), "chapitre": x.chapter,

@@ -140,7 +140,9 @@ class ApiPubliqueTests(TestCase):
         importer(self.lsg, lire_usfm(USFM) + lire_usx(USX))
         self.kjv = edition("KJV", "en", telechargeable=False)
         importer(self.kjv, [("JHN", 1, 1, "In the beginning was the Word"), ("JHN", 3, 16, "For God so loved the world"),
-                            ("PSA", 23, 1, "The LORD is my shepherd; I shall not want.")])
+                            ("PSA", 23, 1, "The LORD is my shepherd; I shall not want."),
+                            ("1JN", 4, 8, "He that loveth not knoweth not God; for God is love."),
+                            ("1JN", 4, 19, "We love him, because he first loved us.")])
         edition("NIV", "en", licence="licence_requise", publiee=False)
         self.c = APIClient()
 
@@ -150,7 +152,7 @@ class ApiPubliqueTests(TestCase):
         self.assertFalse(editions["NIV"]["disponible"])
         self.assertIn("licence", editions["NIV"]["mention"])
         livres = self.c.get("/api/v2/bible/KJV/livres/").json()
-        self.assertEqual([(l["code"], l["nom"]) for l in livres], [("PSA", "Psalms"), ("JHN", "John")])
+        self.assertEqual([(l["code"], l["nom"]) for l in livres], [("PSA", "Psalms"), ("JHN", "John"), ("1JN", "1 John")])
         ch = self.c.get("/api/v2/bible/LSG/Jean/3/").json()
         self.assertEqual((ch["livre"], ch["versets"][0]["numero"]), ("JHN", 16))
         self.assertEqual(ch["precedent"], {"livre": "JHN", "nom": "Jean", "nom_fr": "Jean", "chapitre": 1})
@@ -168,6 +170,9 @@ class ApiPubliqueTests(TestCase):
         self.assertEqual((r["total"], r["resultats"][0]["chapitre"]), (1, 23))
         self.assertIn("[[berger]]", r["resultats"][0]["extrait"])
         self.assertEqual(self.c.get("/api/v2/bible/recherche/", {"q": "shepherd", "version": "KJV"}).json()["total"], 1)
+        # Classement : texte littéral d'abord, puis expression, puis pertinence
+        r = self.c.get("/api/v2/bible/recherche/", {"q": "God so loved", "version": "KJV"}).json()
+        self.assertEqual([(x["livre"], x["verset"]) for x in r["resultats"]][:2], [("JHN", 16), ("1JN", 8)])
         ReferenceCroisee.objects.create(livre="JHN", chapitre=3, verset=16, vers_livre="JHN", vers_chapitre=1,
                                         vers_verset=1, votes=50)
         refs = self.c.get("/api/v2/bible/references/", {"version": "LSG", "livre": "JHN", "chapitre": 3, "verset": 16}).json()
