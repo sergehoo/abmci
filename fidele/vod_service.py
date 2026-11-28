@@ -93,7 +93,12 @@ def get_or_create_vod_cache(
     if obj:
         return obj
 
-    data = pick_daily_verse_from_db(version_code, language, on_date=on_date, eglise=eglise)
+    # Verset programmé par la console pour cette date (INN-32) : prioritaire sur la sélection automatique
+    from bible.services import verset_programme
+    programme = verset_programme(on_date)
+    data = ({"date": on_date, "version": programme["version"], "language": programme["langue"],
+             "context_key": "PROGRAMME", "text": programme["texte"], "reference": programme["reference"]}
+            if programme else pick_daily_verse_from_db(version_code, language, on_date=on_date, eglise=eglise))
     with transaction.atomic():
         obj, _ = VerseOfDay.objects.get_or_create(
             date=data["date"],

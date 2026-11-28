@@ -89,6 +89,10 @@ def page_publique(request, p, detail=False):
 
 def verset_du_jour(eglise_id=None):
     aujourd_hui = timezone.localdate()
+    from bible.services import verset_programme
+    programme = verset_programme(aujourd_hui)
+    if programme:
+        return {"texte": programme["texte"], "reference": programme["reference"], "date": aujourd_hui}
     qs = VerseOfDay.objects.filter(date=aujourd_hui)
     if eglise_id:
         qs = qs.filter(eglise_id=eglise_id)
@@ -338,10 +342,8 @@ class BibleVersionsView(PublicView):
     duree_cache = 86400
 
     def get(self, request):
-        return Response([{"code": v.code, "nom": v.name, "langue": v.language}
-                         for v in BibleVersion.objects.filter(total_verses__gt=0).order_by("code")]
-                        or [{"code": v.code, "nom": v.name, "langue": v.language}
-                            for v in BibleVersion.objects.order_by("code")])
+        from bible.services import editions_disponibles
+        return Response([{"code": v.code, "nom": v.name, "langue": v.language} for v in editions_disponibles()])
 
 
 class BibleLivresView(PublicView):
@@ -352,10 +354,13 @@ class BibleLivresView(PublicView):
         cle = f"portail:bible:livres:{v.code}:{v.etag or v.updated_at.timestamp()}"
         livres = cache.get(cle)
         if livres is None:
-            # Ordre canonique = ordre d'import des versets
-            livres = [{"livre": r["book"], "chapitres": r["chapitres"]} for r in
-                      BibleVerse.objects.filter(version=v).values("book")
-                      .annotate(premier=Min("id"), chapitres=Max("chapter")).order_by("premier")]
+            # Ordre canonique (code USFM), noms Louis Segond pour toutes les éditions (adresses stables du portail)
+            from bible.livres import CODES
+            rang = {c: i for i, c in enumerate(CODES)}
+            livres = [{"livre": r["book"], "chapitres": r["chapitres"]} for r in sorted(
+                BibleVerse.objects.filter(version=v).values("book", "book_code").annotate(
+                    premier=Min("id"), chapitres=Max("chapter")),
+                key=lambda r: (rang.get(r["book_code"], 999), r["premier"]))]
             cache.set(cle, livres, 86400)
         return Response(livres)
 

@@ -241,7 +241,7 @@ class VersetDuJourTests(TestCase):
     def test_verset_genere_meme_avec_un_evenement_recent(self, _push):
         from abmci.tasks import update_daily_verses_for_all_eglisess
         from fidele.models import BibleVerse, BibleVersion, VerseOfDay
-        version = BibleVersion.objects.create(code="LSG", name="Louis Segond 1910")
+        version = BibleVersion.objects.update_or_create(code="LSG", defaults={"name": "Louis Segond 1910"})[0]
         for v in range(1, 6):
             BibleVerse.objects.create(version=version, book="Jean", chapter=3, verse=v,  # 40 à 240 caractères requis
                                       text=f"Car Dieu a tant aimé le monde qu’il a donné son Fils unique ({v}).")

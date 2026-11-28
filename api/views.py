@@ -730,7 +730,9 @@ class BibleVersionViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
         return self.get_paginated_response(ser.data)
 
     def get_queryset(self):
-        return BibleVersion.objects.all().order_by('code')
+        # Liste historique synchronisée en entier par l'application publiée : seules les éditions marquées
+        # api_historique (Louis Segond) y figurent ; les autres passent par /api/v2/bible/ (téléchargement à la demande)
+        return BibleVersion.objects.filter(api_historique=True).order_by('code')
 
 
 class BibleVerseViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):

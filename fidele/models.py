@@ -6,6 +6,8 @@ from datetime import date
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import User
+from django.contrib.postgres.indexes import GinIndex
+from django.contrib.postgres.search import SearchVectorField
 from django.db import models, transaction
 from django.urls import reverse
 from django.utils import timezone
@@ -895,6 +897,17 @@ class PrayerLike(models.Model):
 
 
 class BibleVersion(models.Model):
+    """Édition biblique (INN-32 : référentiel multiversion). Seules les éditions du domaine public ou sous licence
+    accordée peuvent recevoir un texte ; les autres figurent au catalogue (« licence requise ») sans aucun verset."""
+    class Licence(models.TextChoices):
+        DOMAINE_PUBLIC = "domaine_public", "Domaine public"
+        LICENCE_ACCORDEE = "licence_accordee", "Sous licence accordée"
+        LICENCE_REQUISE = "licence_requise", "Licence requise (aucun texte importé)"
+
+    class Versification(models.TextChoices):
+        FRANCAISE = "fr", "Française (Louis Segond)"
+        ANGLAISE = "en", "Anglaise (King James)"
+
     code = models.CharField(max_length=16, unique=True)  # ex: "LSG"
     name = models.CharField(max_length=128)  # ex: "Louis Segond 1910"
     language = models.CharField(max_length=16, default="fr")
@@ -902,26 +915,51 @@ class BibleVersion(models.Model):
     # permet au client de savoir s'il doit resynchroniser
     etag = models.CharField(max_length=64, blank=True, default="")
     updated_at = models.DateTimeField(auto_now=True)
+    edition = models.CharField("édition", max_length=80, blank=True, default="")
+    licence = models.CharField(max_length=20, choices=Licence.choices, default=Licence.DOMAINE_PUBLIC)
+    licence_detail = models.TextField("conditions de licence", blank=True, default="",
+                                      help_text="Référence du contrat, conditions d'usage, mention obligatoire")
+    source_url = models.URLField("source", max_length=300, blank=True, default="")
+    versification = models.CharField(max_length=2, choices=Versification.choices, default=Versification.FRANCAISE)
+    publiee = models.BooleanField("publiée", default=False)
+    telechargeable = models.BooleanField("téléchargeable hors ligne", default=False)
+    ordre = models.PositiveSmallIntegerField(default=100)
+    api_historique = models.BooleanField(
+        default=False, help_text="Listée par /api/versions/ : l'application publiée synchronise toutes les versions "
+                                 "de cette liste (laisser Louis Segond seule pour ne pas lui imposer des Mo de données)")
+    integrite = models.JSONField(default=dict, blank=True)
+    integrite_ok = models.BooleanField(default=False)
+    fichier_sqlite = models.CharField(max_length=300, blank=True, default="", editable=False)
+    fichier_sqlite_taille = models.PositiveIntegerField(default=0, editable=False)
+    fichier_sqlite_empreinte = models.CharField(max_length=64, blank=True, default="", editable=False)
 
     class Meta:
         ordering = ['code']
+
+    @property
+    def texte_autorise(self):
+        return self.licence in (self.Licence.DOMAINE_PUBLIC, self.Licence.LICENCE_ACCORDEE)
 
     def __str__(self): return self.code
 
 
 class BibleVerse(models.Model):
     version = models.ForeignKey(BibleVersion, on_delete=models.CASCADE, related_name="verses")
-    book = models.CharField(max_length=64)  # "Genèse"
+    book = models.CharField(max_length=64)  # "Genèse" (nom Louis Segond, quelle que soit l'édition : API historiques)
     chapter = models.PositiveIntegerField()
     verse = models.PositiveIntegerField()
     text = models.TextField()
     updated_at = models.DateTimeField(auto_now=True)
+    book_code = models.CharField(max_length=3, blank=True, default="", db_index=True)  # USFM : aligne les éditions
+    recherche = SearchVectorField(null=True, editable=False)
 
     class Meta:
         unique_together = ("version", "book", "chapter", "verse")
         indexes = [
             models.Index(fields=["version", "book"]),
             models.Index(fields=["version", "book", "chapter"]),
+            models.Index(fields=["version", "book_code", "chapter", "verse"], name="verset_par_code"),
+            GinIndex(fields=["recherche"], name="verset_recherche"),
         ]
 
     def __str__(self): return f"{self.version.code} {self.book} {self.chapter}:{self.verse}"

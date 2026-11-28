@@ -53,6 +53,7 @@ MODULES = [
     ]),
     ("mediatheque", "Médiathèque", "library", "mediatheque.view", None, [
         ("Contenus", "spa", "/mediatheque", None),
+        ("Bible : éditions et versets du jour", "spa", "/mediatheque/bible", None),
         ("Plans de lecture", "spa", "/mediatheque/plans", None),
         ("Prédications intelligentes", "spa", "/mediatheque/predications", None),
     ]),

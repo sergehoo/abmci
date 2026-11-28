@@ -110,7 +110,9 @@ class ApiPubliqueTests(Base):
         self.assertEqual(self.anonyme.get(reverse("portail:formation", args=["ancienne"])).status_code, 404)
 
     def test_bible_livres_et_chapitre(self):
-        v = BibleVersion.objects.create(code="LSG", name="Louis Segond", total_verses=3)
+        # Fiche LSG du catalogue de référence (migration bible 0003), complétée pour le test
+        v = BibleVersion.objects.update_or_create(code="LSG", defaults={"name": "Louis Segond", "total_verses": 3,
+                                                                         "publiee": True})[0]
         for n, livre, ch in [(1, "Genèse", 1), (2, "Genèse", 2), (1, "Exode", 1)]:
             BibleVerse.objects.create(version=v, book=livre, chapter=ch, verse=n, text=f"{livre} {ch}:{n}")
         livres = self.anonyme.get(reverse("portail:bible-livres", args=["LSG"])).json()

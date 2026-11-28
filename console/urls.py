@@ -22,6 +22,7 @@ from . import dons as dons_console
 from . import ia as ia_console
 from . import predications as predications_console
 from . import connais_eglise
+from . import bible as bible_console
 
 app_name = "console"
 
@@ -139,6 +140,16 @@ urlpatterns = [
     path("console/portail/pages/", portail.PagesView.as_view(), name="portail-pages"),
     path("console/portail/pages/<int:pk>/", portail.PageView.as_view(), name="portail-page"),
     path("console/portail/parametres/", portail.ParametresPortailView.as_view(), name="portail-parametres"),
+    # Médiathèque : Bible 2.0 (INN-32)
+    path("console/bible/editions/", bible_console.EditionsView.as_view(), name="bible-editions"),
+    path("console/bible/editions/<int:pk>/", bible_console.EditionView.as_view(), name="bible-edition"),
+    path("console/bible/editions/<int:pk>/<str:action>/", bible_console.EditionActionView.as_view(),
+         name="bible-edition-action"),
+    path("console/bible/imports/", bible_console.ImportsView.as_view(), name="bible-imports"),
+    path("console/bible/imports/<int:pk>/", bible_console.ImportView.as_view(), name="bible-import"),
+    path("console/bible/versets-du-jour/", bible_console.VersetsDuJourView.as_view(), name="bible-vdj"),
+    path("console/bible/versets-du-jour/<int:pk>/", bible_console.VersetDuJourView.as_view(), name="bible-vdj-detail"),
+    path("console/bible/statistiques/", bible_console.StatistiquesView.as_view(), name="bible-stats"),
     # Communication : « Connais ton Église » (INN-31)
     path("console/eglise/", connais_eglise.AccueilView.as_view(), name="eglise"),
     path("console/eglise/apercu/", connais_eglise.ApercuView.as_view(), name="eglise-apercu"),
