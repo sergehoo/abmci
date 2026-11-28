@@ -585,7 +585,12 @@ Décision : **NO-GO production, GO staging** — détail et conditions dans `doc
   - *Mobile (Samsung)* : les 28 fonctionnalités du catalogue s'ouvrent sans erreur ni réponse HTTP ≥ 400 ; réaction,
     commentaire, story et prière privée créés depuis l'appareil ; hors ligne : cache conservé, reprise au retour du
     réseau ; expiration de session → retour propre à la connexion. Corrigé : options Anonyme / Privée de la demande de
-    prière masquées par le bouton fixe (une prière « privée » partait publique) ; « Mes dons » + reçu PDF ajoutés.
+    prière masquées par le bouton fixe (une prière « privée » partait publique) ; « Mes dons » + reçu PDF ajoutés et
+    vérifiés sur l'appareil (téléchargement, partage, contenu du reçu) ; **centre de notifications** : seuls 5 types
+    étaient reconnus (« Notification » générique, appui sans effet pour dons, emploi, solidarité, billets,
+    rendez-vous, mentorat…) — règles uniques pour la liste et les push, libellé et icône par famille, ouverture de
+    l'écran précis (offre, « Mes candidatures », fiche pro, cours, signalement, verset) ; 28 fonctionnalités
+    reparcourues sans erreur sur la build finale.
   - *Backend* : 263 → 231 tests expliqué (40 tests `api` plus découverts faute de `api/__init__.py`) et corrigé ;
     test WebSocket stabilisé (drapeaux effacés par un `TransactionTestCase`) ; WebSockets réellement servis par
     Uvicorn (`websockets` ajouté aux dépendances, la messagerie temps réel renvoyait 404 sous WSGI).
@@ -611,7 +616,7 @@ Décision : **NO-GO production, GO staging** — détail et conditions dans `doc
     inexistante) et la permission `FOREGROUND_SERVICE_DATA_SYNC` (aucun service de premier plan), 6 images et une
     base SQLite sans référence, 3 utilitaires du portail ; avertissements d'analyse Flutter ramenés à zéro.
 - **Tests** : backend 278/278 ; console 35 (12 fichiers) + build ; portail 42 (9 fichiers) + build ; Flutter
-  60/60, `flutter analyze` sans erreur ni avertissement ; APK profil compilé (AAB reporté, à la demande).
+  64/64 (dont chaque type de notification émis par le backend), `flutter analyze` sans erreur ni avertissement ; APK profil compilé (AAB reporté, à la demande).
 
 ## 6. Déploiement de la console (quand validé)
 

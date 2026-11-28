@@ -16,7 +16,7 @@ manquent.
 |---|---|---|
 | Tests backend | ✅ 278/278 | Suite complète séquentielle ; baisse 263 → 231 expliquée (40 tests `api` non découverts faute de `api/__init__.py`) et corrigée ; test WebSocket stabilisé |
 | Tests console / portail | ✅ | Console : 12 fichiers, 35 tests ; portail : 9 fichiers, 42 tests ; builds Vite OK (délais de test adaptés à l'exécution parallèle) |
-| Tests Flutter | ✅ 60/60 | `flutter analyze` sans erreur ni avertissement, `flutter test` vert (dont couverture des 28 innovations accessibles + routes) |
+| Tests Flutter | ✅ 64/64 | `flutter analyze` sans erreur ni avertissement, `flutter test` vert (dont couverture des 28 innovations accessibles + routes) |
 | Recette E2E finale | ✅ | Mobile, backend, console (37 pages SPA + IA + transitoires), portail (13 pages publiques, 20 pages membre, inscription, mot de passe oublié) ; **8 chaînes / 43 étapes** par HTTP réel (`scripts/recette/chaines_e2e.py`, rejouable sur le staging) ; paiement **simulé** par webhook signé |
 | Balayage des routes GET | ✅ | 7 profils (anonyme → national), > 250 routes, aucune erreur 500 (`api/test_lot10.py`) |
 | Migrations | ✅ | Base vierge (`migrate --check`) et base à l'état de production (`origin/main`, formation en 0001) migrées sans perte |
@@ -29,7 +29,7 @@ manquent.
 | Staging HTTPS isolé | ❌ **Bloquant** | Fichiers prêts (`docker-compose.staging.yml`, `.env.staging.example`) ; serveur, DNS et certificat à fournir |
 | Paystack sandbox | ❌ **Bloquant** | Webhooks, remboursements et concurrence à rejouer sur le staging avec clés `sk_test_` (checklist dans `DEPLOIEMENT_V2.md`) |
 | Firebase de test | ❌ **Bloquant** | Projet de test et fichier `firebase-staging.json` à créer ; push app fermée / arrière-plan à valider sur appareil |
-| Recette appareil | ✅ Samsung | 28 fonctionnalités ouvertes sans erreur ; réaction, commentaire, story, prière privée créés depuis l'appareil ; hors ligne et reprise ; « Mes dons » + reçu de la dernière build non réinstallés (câble USB débranché) — couverts par les tests et la chaîne H |
+| Recette appareil | ✅ Samsung | 28 fonctionnalités ouvertes sans erreur sur la build finale ; réaction, commentaire, story, prière privée créés depuis l'appareil ; hors ligne et reprise ; « Mes dons » + reçu PDF (téléchargement, partage, contenu) ; centre de notifications : chaque type présenté et ouvert au bon écran. Appui sur une **push** réelle non testable sans Firebase de test (même code, couvert par les tests) |
 | WebSockets (messagerie temps réel) | ✅ | Servis par Uvicorn : `websockets` ajouté à `requirements.txt` (sous WSGI la connexion renvoyait 404) — reconstruire l'image (`up -d --build`, déjà prévu) |
 | Liens des e-mails (domaine) | ⚠️ À vérifier | Confirmation et réinitialisation utilisent l'enregistrement `Site` (`example.com` en local) : vérifier qu'il vaut `administration.abmci.com` en production (lecture seule, **[VALIDATION]**) : `docker compose exec abmciweb python manage.py shell -c "from django.contrib.sites.models import Site; print(Site.objects.get_current().domain)"` ; les liens codés en dur vers la production ont été supprimés (staging isolé) |
 | Build Android | ⏳ | APK profil 1.12.0 compilé et installé sur le Samsung ; AAB de publication reporté à la fin des corrections (à la demande) |
