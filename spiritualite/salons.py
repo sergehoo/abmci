@@ -538,7 +538,11 @@ def traiter_webhook(e):
     if type_ == "room_started":
         S.objects.filter(pk=s.pk).update(statut=S.Statut.EN_DIRECT, demarre_le=s.demarre_le or maintenant)
     elif type_ == "room_finished":
-        S.objects.filter(pk=s.pk).update(statut=S.Statut.TERMINE, termine_le=maintenant)
+        # Salle vidée : séance terminée seulement après l'heure de fin (sinon on peut revenir dans le créneau)
+        if maintenant >= s.fin:
+            S.objects.filter(pk=s.pk).update(statut=S.Statut.TERMINE, termine_le=maintenant)
+        elif s.statut != S.Statut.TERMINE:
+            S.objects.filter(pk=s.pk).update(statut=S.Statut.PROGRAMME)
         for i in s.inscriptions.filter(connecte_depuis__isnull=False):
             i.duree_presence += int((maintenant - i.connecte_depuis).total_seconds())
             i.connecte_depuis = None

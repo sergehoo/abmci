@@ -34,8 +34,9 @@ def csp(request):
             "style-src 'self' 'unsafe-inline'; font-src 'self' data:; "
             f"connect-src 'self' {ws}; manifest-src 'self'; worker-src 'self'; "
             "frame-src https://www.youtube-nocookie.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'")
-PRIVEES = re.compile(r"^(espace|connexion|inscription|mot-de-passe-oublie)(/|$)")
-TITRES_PRIVES = {"connexion": "Connexion", "inscription": "Créer un compte", "mot-de-passe-oublie": "Mot de passe oublié"}
+PRIVEES = re.compile(r"^(espace|connexion|inscription|mot-de-passe-oublie|projection)(/|$)")
+TITRES_PRIVES = {"connexion": "Connexion", "inscription": "Créer un compte", "mot-de-passe-oublie": "Mot de passe oublié",
+                 "projection": "Projection — Live Bible"}
 DEBUT_TETE, FIN_TETE = "<!--portail:head-->", "<!--/portail:head-->"
 PRERENDU = "<!--portail:ssr-->"
 
@@ -442,7 +443,7 @@ def robots_txt(request):
     lignes = ["User-agent: *", "Disallow: /"]
     if portail_ouvert():
         lignes = ["User-agent: *", "Allow: /portail/", "Allow: /media/event/banner/", "Allow: /media/portail/",
-                  "Disallow: /portail/espace", "Disallow: /portail/connexion", "Disallow: /portail/inscription",
+                  "Disallow: /portail/espace", "Disallow: /portail/connexion", "Disallow: /portail/inscription", "Disallow: /portail/projection",
                   "Disallow: /portail/mot-de-passe-oublie", "Disallow: /portail/i/",
                   "Disallow: /", "", f"Sitemap: {request.build_absolute_uri('/portail/sitemap.xml')}"]
     resp = HttpResponse("\n".join(lignes) + "\n", content_type="text/plain; charset=utf-8")

@@ -376,6 +376,39 @@ export type Salon = {
   en_cours: boolean;
   lien: string | null;
   ouverture: string;
+  // Salon de prière 2.0 (INN-12)
+  mode?: "externe" | "integre";
+  statut?: "programme" | "en_direct" | "termine" | "annule";
+  organisateur?: string | null;
+  animateur?: boolean;
+  groupe?: { id: number; nom: string } | null;
+  video?: boolean;
+  partage_ecran?: boolean;
+  discussion?: boolean;
+  parole_libre?: boolean;
+  capacite?: number;
+  recurrence?: string;
+  mon_statut?: "inscrit" | "invite" | "accepte" | "decline" | null;
+  salle_ouverte?: boolean;
+  participants?: { id: number; nom: string; statut: string; exclu: boolean; connecte: boolean; moderateur: boolean }[];
+};
+export type AccesSalle = { url: string; jeton: string; salle: string; identite: string; role: "organisateur" | "moderateur" | "participant"; sources: string[]; discussion: boolean; enregistrement: false };
+export type PositionBible = { version: string; livre: string; chapitre: number; verset: number; fin?: number | null; reference?: number[]; references?: Record<string, number[] | null> };
+export type EtatLiveBible = {
+  type: "etat";
+  v: number;
+  organisateur: number | null;
+  lecteur: number | null;
+  lecteur_nom?: string | null;
+  demande: { cible: number; nom: string } | null;
+  position: PositionBible | null;
+  surlignes: number[];
+  comparer: string[];
+  defilement: number | null;
+  propositions: { id: string; uid: number; auteur: string; position: PositionBible; note: string }[];
+  preparation?: (PositionBible & { note?: string })[];
+  carnet?: { id: number; auteur: string; texte: string; reference: PositionBible | Record<string, never>; date: string }[];
+  moi?: { uid: number | null; lecture_seule: boolean; animateur: boolean; peut_piloter: boolean };
 };
 export type Attestation = { code: string; titre: string; debut: string; eglise: string | null };
 

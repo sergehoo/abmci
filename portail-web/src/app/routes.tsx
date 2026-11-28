@@ -7,6 +7,8 @@ const page = (charger: () => Promise<{ default: React.ComponentType }>) => ({
 });
 
 export const routes: RouteObject[] = [
+  // Projection de la Live Bible (écran de salle) : plein écran, sans menu, lien signé temporaire
+  { path: "/projection/:jeton", ...page(() => import("@/features/salons/ProjectionPage")), HydrateFallback: () => null },
   {
     path: "/",
     Component: Layout,
@@ -58,6 +60,7 @@ export const routes: RouteObject[] = [
           { path: "parcours", ...page(() => import("@/features/espace/ParcoursPage")) },
           { path: "journal", ...page(() => import("@/features/espace/JournalPage")) },
           { path: "salons", ...page(() => import("@/features/espace/SalonsPage")) },
+          { path: "salons/:id", ...page(() => import("@/features/salons/SalonPage")) },
           { path: "solidarite", ...page(() => import("@/features/espace/SolidaritePage")) },
           { path: "benevolat", ...page(() => import("@/features/espace/BenevolatPage")) },
           { path: "emploi", ...page(() => import("@/features/espace/EmploiEspacePage")) },

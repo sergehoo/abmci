@@ -206,7 +206,12 @@ class JetonEtModerationTests(SalonsBase):
         envoyer({"event": "room_finished", "id": "EV4", "room": {"name": s.salle}})
         i.refresh_from_db()
         s.refresh_from_db()
-        self.assertEqual((s.statut, i.connecte_depuis), ("termine", None))
+        # salle vidée pendant le créneau : on peut revenir (pas « terminé »)
+        self.assertEqual((s.statut, i.connecte_depuis), ("programme", None))
+        SalonPriere.objects.filter(pk=s.pk).update(debut=timezone.now() - timedelta(hours=2))
+        envoyer({"event": "room_finished", "id": "EV5", "room": {"name": s.salle}})
+        s.refresh_from_db()
+        self.assertEqual(s.statut, "termine")
         self.assertGreaterEqual(i.duree_presence, 1799)
         self.assertEqual(EvenementSalon.objects.filter(salon=s, type="livekit_participant_joined").count(), 1)
 

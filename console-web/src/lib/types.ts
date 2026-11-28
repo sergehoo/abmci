@@ -523,13 +523,21 @@ export type SalonPriere = {
   debut: string;
   duree_minutes: number;
   lien_audio: string;
-  visibilite: "tous" | "assemblee";
+  visibilite: "tous" | "assemblee" | "groupe" | "prive";
   eglise: Ref | null;
   annule: boolean;
   moderateurs: { id: number; nom: string }[];
   inscrits: number | null;
+  mode?: "externe" | "integre";
+  statut?: "programme" | "en_direct" | "termine";
+  annonce?: boolean;
+  video?: boolean;
+  capacite?: number;
+  organisateur?: string | null;
+  connectes?: number | null;
   droits: { update: boolean; delete: boolean };
 };
+export type StatsSalons = { salons: number; integres: number; en_direct: number; annules: number; participants_uniques: number; presence_moyenne_minutes: number; heures_de_priere: number; salle_integree_configuree: boolean };
 
 // ---- Lot 07 -------------------------------------------------------------------------------------------
 export type DemandeAideLigne = {
