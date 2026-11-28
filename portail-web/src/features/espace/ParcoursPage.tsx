@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { BookOpen, Check, Clock, MessageCircle, NotebookPen, Share2, Users } from "lucide-react";
-import { useState } from "react";
+import { BookOpen, Check, Clock, MessageCircle, NotebookPen, Share2, Sparkles, Sun, Users } from "lucide-react";
+import { useId, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { Etat } from "@/components/Etat";
 import { Button } from "@/components/ui/button";
@@ -13,9 +13,10 @@ import { useTitre } from "@/lib/queries";
 import type { GroupeLecture, JourLecture, Lecture, MonPlan, PlanDetail, PlanResume } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { EspaceFerme, useEspaceOuvert } from "./EspaceLayout";
+import { degrade, ETAPES, PRIERE_PAR_DEFAUT, TempsGuide } from "./TempsGuide";
 
 const BASE = "/portail/parcours";
-const PASTORAL = [["meditation", "Méditation"], ["priere", "Prière"], ["question", "Question"], ["application", "Application"]] as const;
+const PASTORAL = ["meditation", "priere", "question", "application"] as const;
 
 async function ecrire<T>(chemin: string, method: "POST" | "DELETE" | "PUT", body?: unknown) {
   await ensureCsrf();
@@ -45,53 +46,78 @@ function NoteJour({ slug, numero }: { slug: string; numero: number }) {
   const chemin = `${BASE}/plans/${slug}/jours/${numero}/note/`;
   const note = useQuery({ queryKey: ["parcours-note", slug, numero], queryFn: () => api<{ texte: string }>(chemin) });
   const [texte, setTexte] = useState<string | null>(null);
+  const id = useId(); // unique : la note peut être ouverte dans la carte et dans le temps guidé
   const enregistrer = useMutation({
     mutationFn: () => ecrire(chemin, "PUT", { texte: texte ?? "" }),
     onSuccess: () => { notifier("Note enregistrée (visible par vous seul)."); setTexte(null); note.refetch(); },
   });
   return (
     <div className="space-y-2">
-      <Label htmlFor={`note-${slug}-${numero}`}>Ma note privée</Label>
-      <textarea id={`note-${slug}-${numero}`} rows={3} maxLength={5000} className="w-full rounded-lg border border-border bg-background p-2 text-sm"
+      <Label htmlFor={id}>Ma note privée</Label>
+      <textarea id={id} rows={3} maxLength={5000} className="w-full rounded-lg border border-border bg-background p-2 text-sm"
         value={texte ?? note.data?.texte ?? ""} onChange={(e) => setTexte(e.target.value)} placeholder="Ce que Dieu m'a dit aujourd'hui…" />
       {texte !== null && <Button size="sm" onClick={() => enregistrer.mutate()} disabled={enregistrer.isPending}>Enregistrer la note</Button>}
     </div>
   );
 }
 
-function Jour({ slug, version, j, aujourd, inscrit, aNote }: { slug: string; version: string; j: JourLecture; aujourd?: boolean; inscrit?: boolean; aNote?: boolean }) {
+function Jour({ slug, version, j, aujourd, inscrit, aNote, compact = false, titrePlan = "", categorie, lus, total }: {
+  slug: string; version: string; j: JourLecture; aujourd?: boolean; inscrit?: boolean; aNote?: boolean; compact?: boolean;
+  titrePlan?: string; categorie?: string | null; lus?: number; total?: number;
+}) {
   const qc = useQueryClient();
   const [note, setNote] = useState(false);
+  const [guide, setGuide] = useState(false);
   const basculer = useMutation({
-    mutationFn: () => ecrire(`${BASE}/plans/${slug}/jours/${j.numero}/lu/`, j.lu ? "DELETE" : "POST"),
+    mutationFn: (lu?: boolean) => ecrire(`${BASE}/plans/${slug}/jours/${j.numero}/lu/`, (lu ?? !j.lu) ? "POST" : "DELETE"),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["parcours"] });
       qc.invalidateQueries({ queryKey: ["plan", slug] });
     },
   });
   return (
-    <div className={cn("space-y-2 rounded-lg border p-3", aujourd ? "border-primary bg-accent/40" : "border-border")}>
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="text-sm font-semibold text-foreground">Jour {j.numero}{j.titre ? ` — ${j.titre}` : ""}</span>
-        <span className="flex flex-wrap gap-2 text-sm">{j.lectures.map((l, i) => <LienLecture key={i} version={version} l={l} />)}</span>
-        {inscrit && (
-          <span className="ml-auto flex gap-1">
-            <Button size="sm" variant="ghost" aria-expanded={note} onClick={() => setNote(!note)}><NotebookPen /> {aNote ? "Ma note" : "Noter"}</Button>
-            <Button size="sm" variant={j.lu ? "subtle" : "outline"} aria-pressed={j.lu} onClick={() => basculer.mutate()} disabled={basculer.isPending}>
+    <div className={cn("space-y-3 rounded-2xl border p-4", aujourd ? "border-primary/50 bg-accent/30" : "border-border", compact && "p-3")}>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <span className={cn("grid size-8 shrink-0 place-items-center rounded-full text-xs font-bold", j.lu ? "bg-green-600 text-white" : aujourd ? "bg-primary text-primary-fg" : "bg-surface-muted text-muted")}>
+          {j.lu ? <Check className="size-4" aria-label="lu" /> : j.numero}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-semibold text-foreground">Jour {j.numero}{j.titre ? ` — ${j.titre}` : ""}{aujourd && <span className="ml-2 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-bold text-primary">Aujourd'hui</span>}</span>
+          <span className="flex flex-wrap gap-2 text-sm">{j.lectures.map((l, i) => <LienLecture key={i} version={version} l={l} />)}</span>
+        </span>
+        <span className="flex flex-wrap gap-1">
+          <Button size="sm" variant={compact ? "outline" : "primary"} onClick={() => setGuide(true)}><Sparkles /> Temps guidé</Button>
+          {inscrit && <Button size="sm" variant="ghost" aria-expanded={note} onClick={() => setNote(!note)}><NotebookPen /> {aNote ? "Ma note" : "Noter"}</Button>}
+          {inscrit && (
+            <Button size="sm" variant={j.lu ? "subtle" : "outline"} aria-pressed={j.lu} onClick={() => basculer.mutate(undefined)} disabled={basculer.isPending}>
               <Check /> {j.lu ? "Lu" : "Marquer comme lu"}
             </Button>
-          </span>
-        )}
+          )}
+        </span>
       </div>
-      {PASTORAL.filter(([k]) => j[k]).map(([k, label]) => (
-        <div key={k} className="text-sm"><p className="text-xs font-semibold uppercase tracking-wide text-subtle">{label}</p><p className="whitespace-pre-line text-muted">{j[k]}</p></div>
-      ))}
+      {!compact && (
+        <div className="grid gap-2 sm:grid-cols-2">
+          {PASTORAL.filter((k) => j[k] || k === "priere").map((k) => {
+            const e = ETAPES[k];
+            return (
+              <div key={k} className={cn("rounded-xl border-l-4 px-3 py-2 text-sm", e.fond)}>
+                <p className="mb-0.5 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-subtle"><e.icone className="size-3.5" aria-hidden />{e.titre}</p>
+                <p className="whitespace-pre-line text-foreground">{j[k] || PRIERE_PAR_DEFAUT}</p>
+              </div>
+            );
+          })}
+        </div>
+      )}
       {note && <NoteJour slug={slug} numero={j.numero} />}
+      {guide && (
+        <TempsGuide j={j} version={version} titrePlan={titrePlan} categorie={categorie} inscrit={!!inscrit} lus={lus} total={total}
+          note={<NoteJour slug={slug} numero={j.numero} />} onLu={() => basculer.mutateAsync(true)} onFermer={() => setGuide(false)} />
+      )}
     </div>
   );
 }
 
-function MesPlans({ plans }: { plans: MonPlan[] }) {
+function MesPlans({ plans, categorieDe }: { plans: MonPlan[]; categorieDe: (slug: string) => string | undefined }) {
   const qc = useQueryClient();
   const notifier = useToast();
   const rattraper = useMutation({
@@ -100,21 +126,27 @@ function MesPlans({ plans }: { plans: MonPlan[] }) {
   });
   if (!plans.length) return <EmptyState title="Aucun parcours en cours">Choisissez un plan de lecture ci-dessous.</EmptyState>;
   return (
-    <div className="space-y-4 px-5 pb-5">
+    <div className="space-y-5 px-5 pb-5">
       {plans.map((p) => (
-        <div key={p.plan.slug} className="space-y-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <h3 className="font-semibold text-foreground">{p.plan.titre}</h3>
-            {p.termine ? <Badge className="bg-success/15 text-success">Terminé 🎉</Badge> : p.retard > 0 && <Badge className="bg-warning/15 text-warning">{p.retard} jour(s) de retard</Badge>}
-            {p.groupe && <Badge><Users className="size-3" aria-hidden /> {p.groupe.nom}</Badge>}
-            {p.heure_rappel && <span className="flex items-center gap-1 text-xs text-subtle"><Clock className="size-3.5" aria-hidden /> rappel à {p.heure_rappel}</span>}
-            <span className="text-xs text-subtle">{p.version ?? p.plan.version}</span>
+        <div key={p.plan.slug} className="space-y-3">
+          <div className={cn("relative overflow-hidden rounded-2xl bg-gradient-to-br p-4 text-white", degrade(categorieDe(p.plan.slug)))}>
+            <Sun aria-hidden className="pointer-events-none absolute -right-4 -top-4 size-28 text-white/10" />
+            <div className="relative flex flex-wrap items-center gap-2">
+              <h3 className="text-lg font-bold">{p.plan.titre}</h3>
+              {p.termine ? <Badge className="bg-white text-green-700">Terminé 🎉</Badge> : p.retard > 0 && <Badge className="bg-amber-400 text-black">{p.retard} jour(s) de retard</Badge>}
+              {p.groupe && <Badge className="bg-white/20 text-white"><Users className="size-3" aria-hidden /> {p.groupe.nom}</Badge>}
+            </div>
+            <p className="relative mt-1 flex flex-wrap items-center gap-x-3 text-xs text-white/85">
+              {p.heure_rappel && <span className="flex items-center gap-1"><Clock className="size-3.5" aria-hidden /> rappel à {p.heure_rappel}</span>}
+              <span>{p.version ?? p.plan.version}</span>
+              <span>{p.lus} / {p.total} jours lus</span>
+            </p>
+            <div className="relative mt-3 h-2 overflow-hidden rounded-full bg-white/25" role="progressbar" aria-label={`Progression de ${p.plan.titre}`} aria-valuemin={0} aria-valuemax={p.total} aria-valuenow={p.lus}>
+              <div className="h-full rounded-full bg-white transition-[width]" style={{ width: `${p.total ? (p.lus / p.total) * 100 : 0}%` }} />
+            </div>
           </div>
-          <div className="h-2 overflow-hidden rounded-full bg-surface-muted" role="progressbar" aria-label={`Progression de ${p.plan.titre}`} aria-valuemin={0} aria-valuemax={p.total} aria-valuenow={p.lus}>
-            <div className="h-full bg-primary" style={{ width: `${p.total ? (p.lus / p.total) * 100 : 0}%` }} />
-          </div>
-          <p className="text-xs text-subtle">{p.lus} / {p.total} jours lus</p>
-          {p.du_jour && <Jour slug={p.plan.slug} version={p.version ?? p.plan.version} j={p.du_jour} aujourd inscrit aNote={p.notes?.includes(p.du_jour.numero)} />}
+          {p.du_jour && <Jour slug={p.plan.slug} version={p.version ?? p.plan.version} j={p.du_jour} aujourd inscrit aNote={p.notes?.includes(p.du_jour.numero)}
+            titrePlan={p.plan.titre} categorie={categorieDe(p.plan.slug)} lus={p.lus} total={p.total} />}
           <div className="flex flex-wrap gap-3">
             <Link to={`/espace/parcours?plan=${p.plan.slug}`} className="text-sm text-primary hover:underline">Voir tout le plan</Link>
             {p.retard > 1 && !p.groupe && !p.campagne && (
@@ -187,7 +219,8 @@ function DetailPlan({ slug }: { slug: string }) {
             )}
             <ol className="space-y-2">
               {p.programme.slice(page * PAR_PAGE, (page + 1) * PAR_PAGE).map((j) => (
-                <li key={j.numero}><Jour slug={p.slug} version={lecture} j={j} inscrit={p.inscrit} aNote={p.suivi?.notes?.includes(j.numero)} aujourd={p.suivi?.jour_calendrier === j.numero} /></li>
+                <li key={j.numero}><Jour slug={p.slug} version={lecture} j={j} inscrit={p.inscrit} aNote={p.suivi?.notes?.includes(j.numero)} aujourd={p.suivi?.jour_calendrier === j.numero}
+                  compact titrePlan={p.titre} categorie={p.categorie} lus={p.suivi?.lus} total={p.suivi?.total} /></li>
               ))}
             </ol>
             {pages > 1 && (
@@ -323,7 +356,7 @@ export default function ParcoursPage() {
     <div className="mx-auto max-w-3xl space-y-6">
       <Card>
         <CardHeader><CardTitle>Ma lecture du jour</CardTitle></CardHeader>
-        <Etat requete={mes} lignes={2}>{(liste) => <MesPlans plans={liste} />}</Etat>
+        <Etat requete={mes} lignes={2}>{(liste) => <MesPlans plans={liste} categorieDe={(slug) => plans.data?.find((x) => x.slug === slug)?.categorie} />}</Etat>
       </Card>
       <Groupes />
       <Card>
@@ -337,22 +370,32 @@ export default function ParcoursPage() {
         )}
         <Etat requete={plans} lignes={2}>
           {(liste) => liste.length ? (
-            <ul className="divide-y divide-border">
-              {liste.filter((p) => !categorie || p.categorie === categorie).map((p) => (
-                <li key={p.slug}>
-                  <button type="button" aria-expanded={ouvertPlan === p.slug} onClick={() => setOuvertPlan(ouvertPlan === p.slug ? null : p.slug)}
-                    className="flex w-full items-center gap-3 px-5 py-3 text-left hover:bg-surface-muted">
-                    <span className="min-w-0 flex-1">
-                      <span className="block font-medium text-foreground">{p.titre}</span>
-                      <span className="block text-xs text-subtle">{p.jours} jours{p.theme ? ` · ${p.theme}` : ""}{p.eglise ? ` · ${p.eglise}` : ""}</span>
-                    </span>
-                    {p.campagne && <Badge className="bg-warning/15 text-warning">Campagne</Badge>}
-                    {p.inscrit && <Badge>En cours</Badge>}
-                  </button>
-                  {ouvertPlan === p.slug && <DetailPlan slug={p.slug} />}
-                </li>
-              ))}
-            </ul>
+            <div className="space-y-4 px-5 pb-5">
+              <ul className="grid gap-3 sm:grid-cols-2">
+                {liste.filter((p) => !categorie || p.categorie === categorie).map((p) => (
+                  <li key={p.slug}>
+                    <button type="button" aria-expanded={ouvertPlan === p.slug} onClick={() => setOuvertPlan(ouvertPlan === p.slug ? null : p.slug)}
+                      className={cn("relative flex h-36 w-full flex-col overflow-hidden rounded-2xl bg-gradient-to-br p-4 text-left text-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-lg",
+                        degrade(p.categorie), ouvertPlan === p.slug && "ring-4 ring-primary/40")}>
+                      <BookOpen aria-hidden className="pointer-events-none absolute -bottom-5 -right-3 size-28 text-white/15" />
+                      <span className="relative flex items-center gap-2">
+                        {p.categorie_label && <span className="rounded-full bg-white/20 px-2 py-0.5 text-[11px] font-semibold">{p.categorie_label}</span>}
+                        {p.campagne && <span className="rounded-full bg-amber-400 px-2 py-0.5 text-[11px] font-semibold text-black">Campagne</span>}
+                        {p.inscrit && <span className="ml-auto rounded-full bg-white px-2 py-0.5 text-[11px] font-bold text-indigo-700">En cours</span>}
+                      </span>
+                      <span className="relative mt-auto block text-lg font-bold leading-tight">{p.titre}</span>
+                      <span className="relative block text-xs text-white/85">{p.jours} jours{p.theme ? ` · ${p.theme}` : ""}{p.eglise ? ` · ${p.eglise}` : ""}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              {ouvertPlan && liste.some((p) => p.slug === ouvertPlan) && (
+                <section aria-label="Détail du plan" className="rounded-2xl border border-border pt-4">
+                  <h3 className="px-5 pb-2 text-lg font-bold">{liste.find((p) => p.slug === ouvertPlan)!.titre}</h3>
+                  <DetailPlan slug={ouvertPlan} />
+                </section>
+              )}
+            </div>
           ) : <EmptyState title="Aucun plan publié pour le moment" />}
         </Etat>
       </Card>

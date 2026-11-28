@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { routes } from "@/app/routes";
@@ -38,6 +38,7 @@ describe("INN-32 — plans de lecture (portail)", () => {
       "PUT /portail/parcours/plans/priere/jours/1/note/": { numero: 1, texte: "Prier en secret" },
       "/portail/parcours/plans/priere/jours/1/note/": { numero: 1, texte: "" },
       "POST /portail/parcours/plans/priere/rattraper/": suivi,
+      "POST /portail/parcours/plans/priere/jours/1/lu/": {},
       "/portail/parcours/groupes/": [],
       "/portail/parcours/plans/": [{ slug: "priere", titre: "Apprendre à prier", description: "", version: "LSG", jours: 21, eglise: null, inscrit: true, categorie: "thematique", categorie_label: "Thématique", theme: "Prière", campagne: false }],
       "/portail/parcours/": [{ plan: { slug: "priere", titre: "Apprendre à prier", version: "LSG" }, ...suivi }],
@@ -53,6 +54,20 @@ describe("INN-32 — plans de lecture (portail)", () => {
     await waitFor(() => expect(appels.some((a) => a.init?.method === "PUT" && JSON.parse(a.init.body as string).texte === "Prier en secret")).toBe(true));
     await user.click(screen.getByRole("button", { name: /rattraper mon retard/i }));
     await waitFor(() => expect(appels.some((a) => a.url.endsWith("/rattraper/") && a.init?.method === "POST")).toBe(true));
+    // temps guidé : Lire → Méditer → Prier (minuteur) → Appliquer → Noter, puis marquer comme lu (question vide : omise)
+    await user.click(screen.getByRole("button", { name: /temps guidé/i }));
+    const dialogue = await screen.findByRole("dialog", { name: "Temps guidé — jour 1" });
+    expect(within(dialogue).queryByRole("button", { name: /réfléchir/i })).not.toBeInTheDocument();
+    await user.click(within(dialogue).getByRole("button", { name: "Suivant : Méditer" }));
+    expect(within(dialogue).getByText("Jésus nous apprend à prier.")).toBeInTheDocument();
+    await user.click(within(dialogue).getByRole("button", { name: "Suivant : Prier" }));
+    expect(within(dialogue).getByRole("region", { name: "Temps de prière" })).toBeInTheDocument();
+    await user.click(within(dialogue).getByRole("button", { name: "Suivant : Appliquer" }));
+    await user.click(within(dialogue).getByRole("button", { name: "Suivant : Noter" }));
+    expect(within(dialogue).getByLabelText(/ma note privée/i)).toBeInTheDocument();
+    await user.click(within(dialogue).getByRole("button", { name: /terminer et marquer comme lu/i }));
+    await waitFor(() => expect(appels.some((a) => a.init?.method === "POST" && a.url.endsWith("/plans/priere/jours/1/lu/"))).toBe(true));
+    expect(await within(dialogue).findByText("Jour 1 accompli")).toBeInTheDocument();
   });
 
   it("groupe : invitation acceptée, discussion", async () => {
