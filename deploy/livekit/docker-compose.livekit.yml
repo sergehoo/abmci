@@ -7,9 +7,10 @@
 # par Django (jetons, modération, vérification des webhooks).
 services:
   abmcilivekit:
-    # version figée, à revalider avant déploiement. v1.8.4 provoque une boucle de reconnexion avec livekit-client
-    # web 2.25 (« negotiation timed out » toutes les 15 s) ; v1.9.1 validée en recette locale (portail 2.25, Flutter 2.14).
-    image: livekit/livekit-server:v1.9.1
+    # version figée, à revalider avant déploiement. v1.8.4 boucle avec livekit-client web 2.25 ; v1.9.1 ancienne
+    # (la branche 1.9 a reçu jusqu'à 1.9.12 des correctifs de plantages). v1.13.1 (dernière publiée) validée en recette
+    # locale le 28/11/2026 : portail 2.25, Flutter 2.14, lk load-test (66 participants audio, 0 % de perte).
+    image: livekit/livekit-server:v1.13.1
     container_name: abmcilivekit
     command: --config /etc/livekit.yaml
     env_file: [ .env ]
@@ -20,7 +21,8 @@ services:
       - ./deploy/livekit/livekit.yaml:/etc/livekit.yaml:ro
     ports:
       - "7881:7881/tcp"              # ICE/TCP (repli quand l'UDP est filtré)
-      - "50000-50200:50000-50200/udp"  # médias WebRTC (plage à dimensionner : ~2 ports par participant actif)
+      - "7882:7882/udp"              # médias WebRTC multiplexés sur un seul port UDP (rtc.udp_port) : pas de plafond
+                                     # ~1 port par participant (l'ancienne plage 50000-50200 limitait à ~200 personnes)
       - "3478:3478/udp"              # TURN/UDP
     networks: [ proxy, abmci-network ]
     restart: unless-stopped

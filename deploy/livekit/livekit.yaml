@@ -4,8 +4,8 @@ bind_addresses: [ "0.0.0.0" ]
 log_level: info
 rtc:
   tcp_port: 7881
-  port_range_start: 50000
-  port_range_end: 50200
+  udp_port: 7882                 # UDP multiplexé : tous les participants sur un port (recette : la plage de
+                                 # ports plafonnait le nombre de connectés ; voir GO_NO_GO_PRODUCTION.md)
   use_external_ip: true          # IP publique découverte par STUN (serveur derrière NAT)
   congestion_control:
     enabled: true

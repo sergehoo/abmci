@@ -24,7 +24,8 @@ LIVEKIT_API_SECRET=<secret de 32 caractères ou plus>
 ## Mise en service (à faire valider avant exécution)
 
 1. DNS : `salons.abmci.com` et `turn.abmci.com` → IP publique du serveur.
-2. Pare-feu : ouvrir 7881/tcp, 3478/udp, 50000-50200/udp (à élargir selon la capacité visée).
+2. Pare-feu : ouvrir 7881/tcp, 3478/udp, 7882/udp (médias multiplexés sur un seul port ; tampons UDP du noyau à
+   relever : `net.core.rmem_max=5000000`, avertissement « UDP receive buffer is too small » sinon).
 3. Générer clé et secret, les placer dans `.env` (Django et LiveKit lisent les mêmes valeurs).
 4. `docker compose -f docker-compose.yml -f deploy/livekit/docker-compose.livekit.yml up -d abmcilivekit`
 5. Ajouter la cible Prometheus (le fichier `monitoring/prometheus.yml` du dépôt est vide aujourd'hui) :
