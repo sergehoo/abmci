@@ -127,7 +127,7 @@ Design chaleureux, moderne, inclusif, Material 3. Navigation : Accueil, Découvr
 | MOB-19 | Accessibilité, taille du texte |
 | MOB-20 | Suivi des crashs et erreurs |
 
-## 7. Les 30 innovations
+## 7. Les innovations (30 initiales + INN-31 et suivantes)
 ### 7.1 Réseau social
 | ID | Module | Exigences |
 |---|---|---|
@@ -187,12 +187,15 @@ Exclure les messages privés non supervisés dans l’espace enfants.
 | INN-26 | Découverte | Accès public, présentation de la foi, questions, enseignements, assemblées |
 | INN-27 | Invitation digitale | Cartes personnalisées, partage externe, liens publics, invitations |
 | INN-28 | Radio et médiathèque | Radio chrétienne, gospel autorisé, Bible audio, podcasts, playlists, téléchargement autorisé |
+| INN-31 | Connais ton Église | Présentation officielle de l'ABMCI accessible sans compte (visiteurs, non-fidèles, fidèles) : histoire, identité, vision, objectifs, doctrine complète à références bibliques cliquables, dirigeants (biographies et photos officielles), organisation, ministères, assemblées, rendez-vous, ABMCI TV, évangélisation, librairie, contacts, nous rejoindre ; recherche, partage, lecture hors ligne ; CMS éditorial avec validation avant publication |
 ### 7.8 Pilotage intelligent
 | ID | Module | Exigences |
 |---|---|---|
 | INN-29 | Observatoire | Statistiques nationales, régionales, locales, effectifs, engagement, rapports |
 | INN-30 | Copilote administratif IA | Interrogation des données autorisées, rapports, synthèses, communications |
 Le copilote respecte strictement les permissions et périmètres.
+
+*Mise en œuvre INN-31 (« Connais ton Église », 28/11/2026)* : app `connais_eglise` — rubriques, articles, dirigeants, ministères, médias ; ordre ; flux brouillon → soumission → validation par une autre personne (`communication.manage`) → publication d'une **version figée** (seule exposée), archivage, historique et audit ; texte enrichi restreint analysé côté serveur en blocs JSON (aucun HTML rendu, liens en liste blanche des sites officiels, nettoyage des scripts et publicités injectées), références bibliques détectées et cliquables. API publique `/api/v2/eglise/` (ETag, recherche) limitée aux versions publiées ; import initial idempotent des contenus officiels d'abmci.com avec URL source (fichier local versionné, aucun aspirateur continu, rien de publié sans validation). Réutilise les modules assemblées, agenda, médiathèque, rendez-vous pastoral, dons et inscription ; console (éditeur riche, aperçu, réorganisation, validation), portail `/portail/eglise`, application (Découvrir, raccourci d'accueil, accès sans compte, hors ligne). Flag `connais_eglise`.
 
 *Mise en œuvre (lot 08)* : Academy sur le catalogue `formation` existant (cours en ligne, évaluations, certificats vérifiables, espace formateur) ; quiz bibliques à banque validée (`formation.manage`) ; Kids sans interaction entre utilisateurs, profils enfants dans le compte parent, code et contrôle parental ; mentorat validé par la pastorale, rencontres sur les rendez-vous pastoraux. Contenus bibliques et pédagogiques importés « à valider » ; flags `academy`, `quiz`, `kids`, `mentorat`.
 
