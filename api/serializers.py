@@ -96,6 +96,10 @@ def get_point_from_request(request):
 
 
 class CustomRegisterSerializer(RegisterSerializer):
+    # Inscription par e-mail : le nom d'utilisateur est généré par allauth. Déclaré ici pour ne pas dépendre de la
+    # façon dont dj-rest-auth lit les réglages d'allauth (7.2 le rend obligatoire s'il est absent de SIGNUP_FIELDS).
+    username = serializers.CharField(required=False, allow_blank=True, max_length=150)
+
     # Identité
     first_name = serializers.CharField(required=True, max_length=50)
     last_name = serializers.CharField(required=True, max_length=150)

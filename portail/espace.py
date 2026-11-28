@@ -62,6 +62,21 @@ class ConnexionView(EspaceView):
         return Response({"membre": membre(user)})
 
 
+def envoyer_verification(request, user):
+    """E-mail de vérification après inscription. allauth ≥ 65.14 a retiré `send_email_confirmation` de son API
+    publique : on passe alors par le flux de vérification sur l'adresse principale créée à l'inscription."""
+    try:
+        from allauth.account.utils import send_email_confirmation
+    except ImportError:
+        from allauth.account.internal.flows.email_verification import send_verification_email_to_address
+        from allauth.account.models import EmailAddress
+
+        adresse = (EmailAddress.objects.filter(user=user, primary=True).first()
+                   or EmailAddress.objects.filter(user=user, email__iexact=user.email).first())
+        return bool(adresse) and send_verification_email_to_address(request, adresse, signup=True)
+    return send_email_confirmation(request, user, signup=True)
+
+
 @method_decorator(csrf_protect, name="dispatch")
 class InscriptionView(EspaceView):
     """Création d'un compte depuis le portail (mêmes règles que l'application) puis e-mail de vérification.
@@ -73,7 +88,6 @@ class InscriptionView(EspaceView):
         APIView.initial(self, request, *args, **kwargs)
 
     def post(self, request):
-        from allauth.account.utils import send_email_confirmation
         from dj_rest_auth.app_settings import api_settings
 
         if not portail_ouvert():
@@ -81,7 +95,7 @@ class InscriptionView(EspaceView):
         ser = api_settings.REGISTER_SERIALIZER(data=request.data, context={"request": request})
         ser.is_valid(raise_exception=True)
         user = ser.save(request)
-        send_email_confirmation(request._request, user, signup=True)
+        envoyer_verification(request._request, user)
         return Response({"detail": "Compte créé. Un e-mail de confirmation vient d'être envoyé à "
                                    f"{user.email} : cliquez sur le lien pour activer votre compte."},
                         status=status.HTTP_201_CREATED)

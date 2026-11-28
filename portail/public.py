@@ -4,6 +4,7 @@ Seules des données destinées au public sont exposées : événements explicite
 (nom, ville, pasteur, position), formations actives, pages publiées, Bible et verset du jour.
 Aucune donnée de fidèle n'est renvoyée (l'invitation n'affiche que le prénom de l'invitant)."""
 from datetime import timedelta
+from datetime import timezone as dt_timezone
 
 from django.contrib.gis.db.models.functions import Distance
 from django.contrib.gis.geos import Point
@@ -276,7 +277,7 @@ def _ics_texte(v):
 
 
 def _ics_date(dt):
-    return dt.astimezone(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    return dt.astimezone(dt_timezone.utc).strftime("%Y%m%dT%H%M%SZ")  # django.utils.timezone.utc : retiré en Django 5
 
 
 class EvenementIcsView(PublicView):
