@@ -1,8 +1,6 @@
 # Décision GO / NO-GO — mise en production d'Alliance Connect 2.0
 
-Date de l'évaluation : 27 novembre 2026 (fin du lot 10, après la recette E2E finale). Périmètre : lots 00 à 10 (backend Django, console React,
-portail web, application Flutter 1.12.0+30). Rien n'a été déployé ni publié ; aucune donnée de production n'a été lue
-ni modifiée.
+Date de l'évaluation : 28 novembre 2026 (contrôle final GO / NO-GO, détail et scores par composant dans [`PRODUCTION_READINESS.md`](PRODUCTION_READINESS.md)). Périmètre : lots 00 à 10 (backend Django, console React, portail web, application Flutter 1.12.0+30). Rien n'a été déployé ni publié ; aucune donnée de production n'a été lue ni modifiée.
 
 ## Décision
 
@@ -14,20 +12,20 @@ manquent.
 
 | Critère | État | Preuve / commentaire |
 |---|---|---|
-| Tests backend | ✅ 278/278 | Suite complète séquentielle ; baisse 263 → 231 expliquée (40 tests `api` non découverts faute de `api/__init__.py`) et corrigée ; test WebSocket stabilisé |
+| Tests backend | ✅ 286/286 | Suite complète séquentielle sous **Django 5.2.19 LTS** (Django 4.2 en fin de support depuis avril 2026) ; 8 tests de non-régression des correctifs du contrôle final (`api/test_go_no_go.py`) |
 | Tests console / portail | ✅ | Console : 12 fichiers, 35 tests ; portail : 9 fichiers, 42 tests ; builds Vite OK (délais de test adaptés à l'exécution parallèle) |
-| Tests Flutter | ✅ 64/64 | `flutter analyze` sans erreur ni avertissement, `flutter test` vert (dont couverture des 28 innovations accessibles + routes) |
+| Tests Flutter | ✅ 64/64 | `flutter analyze` sans erreur ni avertissement, `flutter test` vert ; mot de passe plus mémorisé, sauvegarde cloud désactivée |
 | Recette E2E finale | ✅ | Mobile, backend, console (37 pages SPA + IA + transitoires), portail (13 pages publiques, 20 pages membre, inscription, mot de passe oublié) ; **8 chaînes / 43 étapes** par HTTP réel (`scripts/recette/chaines_e2e.py`, rejouable sur le staging) ; paiement **simulé** par webhook signé |
 | Balayage des routes GET | ✅ | 7 profils (anonyme → national), > 250 routes, aucune erreur 500 (`api/test_lot10.py`) |
 | Migrations | ✅ | Base vierge (`migrate --check`) et base à l'état de production (`origin/main`, formation en 0001) migrées sans perte |
 | Anonymisation staging | ✅ | `anonymiser_base` testée sur copie ; refus hors `DJANGO_ENV=dev/staging` et sur la base de production |
 | Sauvegarde / restauration | ✅ | `scripts/sauvegarde.sh` + `restauration.sh` testés en local (comptes identiques, refus de la base de production) |
-| `check --deploy` (réglages prod) | ✅ | Aucun avertissement |
-| Secrets dans le dépôt | ✅ | Aucun secret serveur suivi ; `static/google-services.json` (clé client Firebase publique) à restreindre côté Google |
+| `check --deploy` (réglages prod) | ✅ | Aucun avertissement (nouvelle pile) ; anti brute-force en cache Redis partagé, `NUM_PROXIES=1` |
+| Secrets dans le dépôt | ✅ / ⚠️ | Gitleaks (historique + arbre) : aucun secret serveur suivi, clés client Google à restreindre. `collectstatic` ignore désormais les clés de service ; **[VALIDATION]** vérifier qu'aucune clé n'est déjà dans `staticfiles` en production et que les anciennes clés Firebase sont révoquées (`PRODUCTION_READINESS.md` § 3) |
 | IA : garde-fous | ✅ | Plus de repli vers un autre modèle ; refus traités ; urgences configurables ; citations vérifiées ; plafond mensuel |
 | IA : essai réel | ❌ **Bloquant** | Aucune clé de test disponible (environnement, `.env`, CLI) : aucune requête réelle n'a pu être faite |
 | Staging HTTPS isolé | ❌ **Bloquant** | Fichiers prêts (`docker-compose.staging.yml`, `.env.staging.example`) ; serveur, DNS et certificat à fournir |
-| Paystack sandbox | ❌ **Bloquant** | Webhooks, remboursements et concurrence à rejouer sur le staging avec clés `sk_test_` (checklist dans `DEPLOIEMENT_V2.md`) |
+| Paystack sandbox | ⚠️ Partiel | Mode test **réel** : initialisation et vérification OK (domaine test, XOF, montants) ; paiement complet, webhook et remboursement à rejouer sur le staging une fois l'URL de webhook du mode test pointée vers lui |
 | Firebase de test | ❌ **Bloquant** | Projet de test et fichier `firebase-staging.json` à créer ; push app fermée / arrière-plan à valider sur appareil |
 | Recette appareil | ✅ Samsung | 28 fonctionnalités ouvertes sans erreur sur la build finale ; réaction, commentaire, story, prière privée créés depuis l'appareil ; hors ligne et reprise ; « Mes dons » + reçu PDF (téléchargement, partage, contenu) ; centre de notifications : chaque type présenté et ouvert au bon écran. Appui sur une **push** réelle non testable sans Firebase de test (même code, couvert par les tests) |
 | WebSockets (messagerie temps réel) | ✅ | Servis par Uvicorn : `websockets` ajouté à `requirements.txt` (sous WSGI la connexion renvoyait 404) — reconstruire l'image (`up -d --build`, déjà prévu) |
@@ -35,6 +33,8 @@ manquent.
 | Build Android | ⏳ | APK profil 1.12.0 compilé et installé sur le Samsung ; AAB de publication reporté à la fin des corrections (à la demande) |
 | Build iOS | ❌ **Bloquant iOS** | Identifiant de bundle = `com.example.allianceConnect` (valeur par défaut) : fournir l'identifiant App Store réel avant toute build iOS |
 | Fiches stores | ⏳ | Captures 1.12.0, textes et déclarations de confidentialité (micro / reconnaissance vocale) à mettre à jour ; déclaration de service de premier plan « synchronisation » à retirer (permission supprimée, aucun service de premier plan) |
+| Sécurité (contrôle final) | ✅ | 6 failles P1 et 4 P2 corrigées et testées : WebSocket anonyme, suppression de compte, dépendances vulnérables (pip-audit 201 → 0), limitation de débit, révocation JWT, fichiers privés devinables… (`PRODUCTION_READINESS.md` § 2) |
+| Reconnexion à la mise en production | ⚠️ À annoncer | Les jetons émis avant le contrôle de révocation sont refusés : chaque utilisateur se reconnecte une fois (vérifié sur appareil : retour propre à la connexion) |
 | Production | ⏳ Validation | Toute action sur le serveur passe par `DEPLOIEMENT_V2.md` étape par étape, après accord écrit |
 
 ## Conditions pour passer à GO
@@ -47,3 +47,6 @@ manquent.
    analyse et traduction d'une prédication ; vérification du journal de consommation.
 4. Identifiant iOS confirmé, build iOS signée et testée sur appareil ; AAB testé en piste interne Play.
 5. Domaine `Site` de production vérifié ; sauvegarde de production vérifiée la veille ; plan de retour arrière relu.
+6. Vérifications **[VALIDATION]** du contrôle final faites (aucune clé dans `staticfiles`, anciennes clés Firebase révoquées,
+   rotation des secrets confirmée), rôles RBAC attribués puis `RBAC_LEGACY_STAFF_FALLBACK=False`, utilisateurs prévenus de la
+   reconnexion unique.

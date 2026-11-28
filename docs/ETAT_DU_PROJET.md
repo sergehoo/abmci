@@ -660,6 +660,21 @@ Lot 09 : reconstruire l'image (dépendance `anthropic`), `python manage.py migra
 `IA_URGENCES` ; redémarrer Celery (analyses et traductions de fond) et Celery beat (purge des conversations à
 03:10) ; attribuer `ia.view` / `ia.manage` ; tester sur quelques prédications ; puis activer le flag `ia`.
 
+
+## Contrôle final GO / NO-GO (28/11/2026)
+
+Rapport complet : [`PRODUCTION_READINESS.md`](PRODUCTION_READINESS.md) (scores par composant, vulnérabilités restantes,
+matrice validé / simulé / bloqué, checklist stores et déploiement). Décision : **NO-GO production, GO staging**.
+
+- Dépendances : Django 4.2 (fin de support) → **5.2.19 LTS**, DRF 3.18, allauth 65.14, dj-rest-auth 7.2, PyJWT 2.15,
+  Pillow 13, cryptography 50… ; pip-audit 201 → 0 vulnérabilité connue.
+- Corrigé : WebSocket générique anonyme retiré (+ contrôle d'origine), suppression de compte complète (acheteurs de
+  billets, fichiers, historique), limitation de débit partagée (Redis) et non contournable (`NUM_PROXIES`), révocation
+  des JWT au changement de mot de passe, noms imprévisibles pour les fichiers privés, clés de service exclues de
+  `collectstatic`, `assetlinks.json` ; mobile : mot de passe plus mémorisé, sauvegarde cloud désactivée.
+- Paystack en mode test réel (initialisation, vérification) ; paiement complet et webhook à rejouer sur le staging.
+- Tests : backend 286/286, console 35, portail 42, Flutter 64/64 ; test de charge local sans erreur 5xx.
+
 ## 7. Matrice des 30 innovations
 
 Légende : **Existant** (en production) · **Partiel** (base présente, à compléter) · **À développer** · colonne « Testé » = tests automatisés ou recette appareil existants · colonne « Recette finale » : **Recetté** (parcours réel : appareil, navigateur ou HTTP de bout en bout), **Simulé** (service externe remplacé : paiement par webhook signé, IA simulée), **Bloqué** (dépend d'un accès externe absent).
