@@ -76,6 +76,7 @@ export const routes: RouteObject[] = [
               { path: "finances/campagnes", lazy: () => import("@/features/finances/CampagnesPage").then((m) => ({ Component: m.CampagnesPage })) },
               { path: "finances/dons", lazy: () => import("@/features/finances/DonsPage").then((m) => ({ Component: m.DonsPage })) },
               { path: "mediatheque/plans", lazy: () => import("@/features/mediatheque/PlansPage").then((m) => ({ Component: m.PlansPage })) },
+              { path: "mediatheque/bible", lazy: () => import("@/features/mediatheque/BiblePage").then((m) => ({ Component: m.BiblePage })) },
               { path: "mediatheque/predications", lazy: () => import("@/features/ia/PredicationsPage").then((m) => ({ Component: m.PredicationsPage })) },
               { path: "evenements/salons", lazy: () => import("@/features/evenements/SalonsPage").then((m) => ({ Component: m.SalonsPage })) },
               { path: "evenements/billetterie", lazy: () => import("@/features/evenements/BilletteriePage").then((m) => ({ Component: m.BilletteriePage })) },

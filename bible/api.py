@@ -18,7 +18,9 @@ from django.http import FileResponse, Http404
 from django.utils import timezone
 from django.utils.cache import patch_cache_control
 from django.utils.dateparse import parse_datetime
+from dj_rest_auth.jwt_auth import JWTCookieAuthentication
 from rest_framework import serializers
+from rest_framework.authentication import SessionAuthentication
 from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
@@ -88,7 +90,8 @@ def _voisins(v, livre, chapitre):
                       key=lambda x: (CODES.index(x[0]) if x[0] in CODES else 999, x[1]))
         cache.set(cle, tous, 86400)
     i = tous.index((livre, chapitre))
-    fmt = lambda p: {"livre": p[0], "nom": nom_livre(p[0], v.language), "chapitre": p[1]}  # noqa: E731
+    fmt = lambda p: {"livre": p[0], "nom": nom_livre(p[0], v.language), "nom_fr": PAR_CODE[p[0]]["nom_fr"],  # noqa: E731
+                     "chapitre": p[1]}
     return (fmt(tous[i - 1]) if i > 0 else None), (fmt(tous[i + 1]) if i + 1 < len(tous) else None)
 
 
@@ -275,6 +278,8 @@ def etat_personnel(user, depuis=None):
 
 
 class MoiView(APIView):
+    # Application (jeton) et portail (session ; CSRF vérifié par DRF sur les écritures)
+    authentication_classes = [JWTCookieAuthentication, SessionAuthentication]
     permission_classes = [IsAuthenticated]
     throttle_scope = "bible-sync"
 
@@ -286,6 +291,7 @@ class SynchroniserView(APIView):
     """Synchronisation idempotente : chaque élément porte un identifiant choisi par l'appareil ; le plus récent gagne
     (modifie_le) ; une suppression est propagée (supprime=true). Un identifiant appartenant à un autre compte est
     ignoré (aucune écriture sur les données d'autrui)."""
+    authentication_classes = [JWTCookieAuthentication, SessionAuthentication]
     permission_classes = [IsAuthenticated]
     throttle_scope = "bible-sync"
     MAX_ELEMENTS = 500

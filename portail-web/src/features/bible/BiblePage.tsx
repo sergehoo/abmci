@@ -1,4 +1,4 @@
-import { BookOpen } from "lucide-react";
+import { BookOpen, Search } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
 import { Etat } from "@/components/Etat";
@@ -21,7 +21,10 @@ export default function BiblePage() {
 
   return (
     <div className="space-y-6">
-      <PageTitre titre="La Bible en ligne" sousTitre="Choisissez un livre puis un chapitre.">
+      <PageTitre titre="La Bible en ligne" sousTitre="Plusieurs éditions, comparaison, recherche et références croisées.">
+        <Link to={`/bible/recherche${version ? `?version=${version}` : ""}`} className="mr-4 inline-flex items-center gap-2 text-sm font-medium text-primary hover:underline">
+          <Search className="size-4" aria-hidden /> Rechercher dans la Bible
+        </Link>
         {reprise && (
           <Link to={cheminChapitre(reprise)} className="inline-flex items-center gap-2 text-sm font-medium text-primary hover:underline">
             <BookOpen className="size-4" aria-hidden /> Reprendre : {reprise.livre} {reprise.chapitre} ({reprise.version})

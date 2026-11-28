@@ -112,10 +112,15 @@ describe("Portail public", () => {
 describe("Bible et espace membre", () => {
   it("lit un chapitre et propose le suivant, d'un livre à l'autre", async () => {
     mockApi((url) => {
-      if (url.endsWith("/public/bible/versions/")) return { body: [{ code: "LSG", nom: "Louis Segond", langue: "fr" }] };
+      if (url.endsWith("/bible/versions/")) return { body: [{ code: "LSG", nom: "Louis Segond", langue: "fr", disponible: true }] };
       if (url.endsWith("/public/bible/LSG/livres/")) return { body: [{ livre: "Genèse", chapitres: 2 }, { livre: "Exode", chapitres: 1 }] };
-      if (url.includes("/public/bible/LSG/Gen%C3%A8se/2/"))
-        return { body: { version: "LSG", livre: "Genèse", chapitre: 2, versets: [{ numero: 1, texte: "Ainsi furent achevés les cieux" }] } };
+      if (url.includes("/bible/LSG/Gen%C3%A8se/2/"))
+        return {
+          body: {
+            version: "LSG", langue: "fr", livre: "GEN", nom: "Genèse", chapitre: 2, versets: [{ numero: 1, texte: "Ainsi furent achevés les cieux" }],
+            precedent: { livre: "GEN", nom: "Genèse", nom_fr: "Genèse", chapitre: 1 }, suivant: { livre: "EXO", nom: "Exode", nom_fr: "Exode", chapitre: 1 },
+          },
+        };
       return undefined;
     });
     renderRoutes(routes, "/bible/LSG/Gen%C3%A8se/2");

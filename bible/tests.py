@@ -153,7 +153,7 @@ class ApiPubliqueTests(TestCase):
         self.assertEqual([(l["code"], l["nom"]) for l in livres], [("PSA", "Psalms"), ("JHN", "John")])
         ch = self.c.get("/api/v2/bible/LSG/Jean/3/").json()
         self.assertEqual((ch["livre"], ch["versets"][0]["numero"]), ("JHN", 16))
-        self.assertEqual(ch["precedent"], {"livre": "JHN", "nom": "Jean", "chapitre": 1})
+        self.assertEqual(ch["precedent"], {"livre": "JHN", "nom": "Jean", "nom_fr": "Jean", "chapitre": 1})
         self.assertEqual(self.c.get("/api/v2/bible/NIV/JHN/3/").status_code, 404)
         cmp = self.c.get("/api/v2/bible/comparer/", {"versions": "LSG,KJV", "livre": "JHN", "chapitre": 3}).json()
         self.assertEqual(cmp["lignes"][0]["textes"]["KJV"]["texte"], "For God so loved the world")

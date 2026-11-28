@@ -20,6 +20,7 @@ export const routes: RouteObject[] = [
       { path: "formations", ...page(() => import("@/features/formations/FormationsPage")) },
       { path: "formations/:slug", ...page(() => import("@/features/formations/FormationPage")) },
       { path: "bible", ...page(() => import("@/features/bible/BiblePage")) },
+      { path: "bible/recherche", ...page(() => import("@/features/bible/RecherchePage")) },
       { path: "bible/:version/:livre/:chapitre", ...page(() => import("@/features/bible/ChapitrePage")) },
       { path: "decouvrir", ...page(() => import("@/features/decouvrir/DecouvrirPage")) },
       { path: "decouvrir/:slug", ...page(() => import("@/features/decouvrir/PageDetail")) },
