@@ -14,6 +14,10 @@ DATABASES = {
         "PASSWORD": os.environ.get("DB_PASSWORD", ""),
         "HOST": os.environ.get("DB_HOST", "localhost"),
         "PORT": os.environ.get("DB_PORT", "5433"),
+        # ASGI : un thread par requête concurrente, donc pas de connexion persistante par défaut (elles s'accumulaient
+        # jusqu'à « too many clients ») ; mutualiser plutôt avec PgBouncer. Réglable, vérifiée avant usage.
+        "CONN_MAX_AGE": int(os.environ.get("DB_CONN_MAX_AGE", "0")),
+        "CONN_HEALTH_CHECKS": True,
     }
 }
 

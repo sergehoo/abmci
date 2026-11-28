@@ -16,8 +16,10 @@ export default defineConfig({
     react(),
     tailwindcss(),
     VitePWA({
-      registerType: "autoUpdate",
-      injectRegister: "script",
+      // Mise à jour différée : la nouvelle version attend (l'ancienne continue de servir ses fragments en cache) et
+      // ne s'applique qu'hors séance de prière, onglet masqué (src/main.tsx) — une séance active n'est jamais coupée.
+      registerType: "prompt",
+      injectRegister: false,
       includeAssets: ["icons/favicon-64.png", "icons/apple-touch-icon.png", "icons/og-image.png"],
       manifest: {
         id: "/portail/",

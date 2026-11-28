@@ -14,17 +14,26 @@ Authentification (premier message, comme la messagerie) : {"type": "auth", "toke
 le lien de projection donne un accès en lecture seule sans compte, limité dans le temps."""
 import asyncio
 import json
+import logging
 import time
+from contextlib import contextmanager
+from functools import lru_cache
 
 from channels.db import database_sync_to_async
 from channels.generic.websocket import AsyncJsonWebsocketConsumer
+from django.conf import settings
 from django.core.cache import cache
+
+logger = logging.getLogger(__name__)
 
 DELAI_AUTH = 10
 TAILLE_MAX = 4096
 RAFALE, FENETRE = 30, 10.0  # 30 messages par tranche de 10 s et par connexion
 MAX_PROPOSITIONS = 30
 PILOTAGE = {"naviguer", "surligner", "defiler", "comparer", "audio"}
+# Pilotage : seules les clés modifiées sont diffusées (« delta » versionné) ; le reste reçoit l'état complet
+DELTAS = {"naviguer": ("position", "surlignes", "defilement"), "surligner": ("surlignes",), "defiler": ("defilement",),
+          "comparer": ("comparer",), "audio": ("audio",)}
 ANIMATION = {"confier", "reprendre", "preparer", "retenir", "ecarter"}
 
 
@@ -38,6 +47,48 @@ def _cle(pk):
 
 def _cle_presents(pk):
     return f"salon_bible:{pk}:presents"
+
+
+_EXECUTEUR = None
+
+
+def _executeur():
+    """Threads dédiés et bornés (LIVE_BIBLE_DB_THREADS par processus) : les actions de salons différents avancent en
+    parallèle sans multiplier les connexions PostgreSQL persistantes (≈ workers × (1 + threads))."""
+    global _EXECUTEUR
+    if _EXECUTEUR is None:
+        from concurrent.futures import ThreadPoolExecutor
+        _EXECUTEUR = ThreadPoolExecutor(max_workers=getattr(settings, "LIVE_BIBLE_DB_THREADS", 4), thread_name_prefix="live-bible")
+    return _EXECUTEUR
+
+
+def _bd(fonction):
+    """Accès base asynchrone ; hors du thread unique de Channels sauf réglage contraire (tests transactionnels)."""
+    if getattr(settings, "LIVE_BIBLE_THREAD_SENSITIVE", True):
+        return database_sync_to_async(fonction)
+    return database_sync_to_async(fonction, thread_sensitive=False, executor=_executeur())
+
+
+@contextmanager
+def verrou(pk, delai=2.0):
+    """Exclusion mutuelle par salon (lecture-modification-écriture de l'état), valable entre processus :
+    `cache.add` est atomique (SET NX dans Redis). Lève TimeoutError si le salon reste verrouillé."""
+    cle, fin = f"salon_bible:{pk}:verrou", time.monotonic() + delai
+    while not cache.add(cle, 1, 5):
+        if time.monotonic() > fin:
+            raise TimeoutError
+        time.sleep(0.005)
+    try:
+        yield
+    finally:
+        cache.delete(cle)
+
+
+def _encoder(message):
+    """Diffusion : message encodé une seule fois pour tous les destinataires (champs de filtrage à part)."""
+    filtre = {k: message[k] for k in ("type", "uid", "cible") if k in message}
+    return {"type": "diffusion", "data": filtre, "texte": json.dumps(message, ensure_ascii=False, separators=(",", ":")),
+            "t": time.time()}
 
 
 def etat_initial(s):
@@ -56,21 +107,32 @@ def ecrire_etat(pk, etat):
     return etat
 
 
+_EDITIONS = (0.0, None)  # mémoire du processus (60 s) devant le cache partagé (5 min)
+
+
 def editions_publiees():
-    """Codes des éditions publiées (mis en cache 5 min : consultés à chaque navigation)."""
+    """Codes des éditions publiées (consultés à chaque navigation : mémoire du processus puis cache partagé)."""
+    global _EDITIONS
+    if time.monotonic() - _EDITIONS[0] < 60 and _EDITIONS[1] is not None:
+        return _EDITIONS[1]
     codes = cache.get("salon_bible:editions")
     if codes is None:
         from bible.services import editions_disponibles
         codes = list(editions_disponibles().values_list("code", flat=True))
         cache.set("salon_bible:editions", codes, 300)
+    _EDITIONS = (time.monotonic(), codes)
     return codes
 
 
-def references(livre, chapitre, verset):
-    """Position dans chaque édition publiée : {code: [chapitre, verset] | None}."""
+@lru_cache(maxsize=4096)
+def _references(livre, chapitre, verset, editions):
     from bible.correspondances import depuis_reference
-    return {code: (list(r) if (r := depuis_reference(code, livre, chapitre, verset)) else None)
-            for code in editions_publiees()}
+    return tuple((code, (list(r) if (r := depuis_reference(code, livre, chapitre, verset)) else None)) for code in editions)
+
+
+def references(livre, chapitre, verset):
+    """Position dans chaque édition publiée : {code: [chapitre, verset] | None} (mémorisée par processus)."""
+    return {code: (list(r) if r else None) for code, r in _references(livre, chapitre, verset, tuple(editions_publiees()))}
 
 
 def position_valide(p):
@@ -94,12 +156,13 @@ def position_valide(p):
 
 
 def _incrementer_presence(pk, uid, delta):
-    presents = cache.get(_cle_presents(pk)) or {}
-    presents[str(uid)] = max(0, presents.get(str(uid), 0) + delta)
-    if not presents[str(uid)]:
-        presents.pop(str(uid))
-    cache.set(_cle_presents(pk), presents, 24 * 3600)
-    return presents
+    with verrou(pk):
+        presents = cache.get(_cle_presents(pk)) or {}
+        presents[str(uid)] = max(0, presents.get(str(uid), 0) + delta)
+        if not presents[str(uid)]:
+            presents.pop(str(uid))
+        cache.set(_cle_presents(pk), presents, 24 * 3600)
+        return presents
 
 
 def _diffuser_sync(pk, message):
@@ -107,7 +170,7 @@ def _diffuser_sync(pk, message):
     from channels.layers import get_channel_layer
     couche = get_channel_layer()
     if couche is not None:
-        async_to_sync(couche.group_send)(groupe(pk), {"type": "diffusion", "data": message})
+        async_to_sync(couche.group_send)(groupe(pk), _encoder(message))
 
 
 def exclure_du_direct(pk, uid):
@@ -116,10 +179,11 @@ def exclure_du_direct(pk, uid):
     s = SalonPriere.objects.filter(pk=pk).first()
     if s is None:
         return
-    etat = lire_etat(s)
-    if etat.get("lecteur") == uid:
-        etat["lecteur"], etat["lecteur_nom"] = s.organisateur_id, None
-        etat = ecrire_etat(pk, etat)
+    with verrou(pk):
+        etat = lire_etat(s)
+        if etat.get("lecteur") == uid:
+            etat["lecteur"], etat["lecteur_nom"] = s.organisateur_id, None
+            etat = ecrire_etat(pk, etat)
     _diffuser_sync(pk, {"type": "exclusion", "uid": uid})
     _diffuser_sync(pk, {"type": "etat", **etat})
 
@@ -130,10 +194,13 @@ def participant_parti(pk, uid):
     s = SalonPriere.objects.filter(pk=pk).first()
     if s is None:
         return
-    etat = lire_etat(s)
-    if etat.get("lecteur") == uid and uid != s.organisateur_id and str(uid) not in (cache.get(_cle_presents(pk)) or {}):
+    with verrou(pk):
+        etat = lire_etat(s)
+        if not (etat.get("lecteur") == uid and uid != s.organisateur_id and str(uid) not in (cache.get(_cle_presents(pk)) or {})):
+            return
         etat["lecteur"], etat["lecteur_nom"] = s.organisateur_id, None
-        _diffuser_sync(pk, {"type": "etat", **ecrire_etat(pk, etat)})
+        etat = ecrire_etat(pk, etat)
+    _diffuser_sync(pk, {"type": "etat", **etat})
 
 
 class LiveBibleConsumer(AsyncJsonWebsocketConsumer):
@@ -185,7 +252,7 @@ class LiveBibleConsumer(AsyncJsonWebsocketConsumer):
             await self.send_json({"type": "pong"})
             return
         if t == "synchroniser":
-            await self.send_json(await self._instantane())
+            await self.send_json(await _bd(self._instantane)())
             return
         if self.lecture_seule:
             return
@@ -202,10 +269,13 @@ class LiveBibleConsumer(AsyncJsonWebsocketConsumer):
             return
         if data.get("type") == "demande_lecture" and data.get("cible") != self.uid:
             return  # proposition de lecture : seulement pour la personne visée
-        await self.send_json(data)
+        retard = time.time() - event.get("t", time.time())
+        if retard > 1.0:  # mesure de charge : file de diffusion en retard (couche de canaux ou boucle saturée)
+            logger.warning("Live Bible diffusion tardive salon=%s retard=%.0f ms", self.pk, retard * 1000)
+        await self.send(text_data=event.get("texte") or json.dumps(data))
 
     async def _authentifier(self, m):
-        acces = await self._acces(m.get("token"), m.get("ticket"), m.get("projection"))
+        acces = await _bd(self._acces)(m.get("token"), m.get("ticket"), m.get("projection"))
         if acces is None:
             await self.close(code=4401)
             return
@@ -213,10 +283,9 @@ class LiveBibleConsumer(AsyncJsonWebsocketConsumer):
         self.pret = True
         await self.channel_layer.group_add(groupe(self.pk), self.channel_name)
         if self.uid is not None:
-            await database_sync_to_async(_incrementer_presence)(self.pk, self.uid, 1)
-        await self.send_json(await self._instantane())
+            await _bd(_incrementer_presence)(self.pk, self.uid, 1)
+        await self.send_json(await _bd(self._instantane)())
 
-    @database_sync_to_async
     def _acces(self, token, ticket, projection):
         from .models import SalonPriere
         if isinstance(projection, str) and projection:
@@ -254,7 +323,6 @@ class LiveBibleConsumer(AsyncJsonWebsocketConsumer):
             return None  # réservé aux participants du salon (cloisonnement)
         return user.pk, False, animateur, s.organisateur_id
 
-    @database_sync_to_async
     def _instantane(self):
         from .models import SalonPriere
         s = SalonPriere.objects.get(pk=self.pk)
@@ -270,25 +338,43 @@ class LiveBibleConsumer(AsyncJsonWebsocketConsumer):
                         "peut_piloter": self.uid is not None and etat.get("lecteur") == self.uid}}
 
     async def _diffuser(self, message):
-        await self.channel_layer.group_send(groupe(self.pk), {"type": "diffusion", "data": message})
+        await self.channel_layer.group_send(groupe(self.pk), _encoder(message))
 
     async def _action(self, t, m):
-        resultat = await database_sync_to_async(self._appliquer)(t, m)
+        debut = time.monotonic()
+        try:
+            resultat = await _bd(self._appliquer_verrouille)(t, m)
+        except TimeoutError:
+            resultat = {"erreur": "Salon occupé : réessayez."}
+        duree_action = time.monotonic() - debut
         if resultat is None:
             return None
         if "erreur" in resultat:
             return {"type": "erreur", "message": resultat["erreur"]}
         for message in resultat.get("diffuser", []):
             await self._diffuser(message)
+        if time.monotonic() - debut > 0.25:  # mesure de charge : action ou diffusion lente
+            logger.warning("Live Bible lente salon=%s action=%s appliquer=%.0f ms total=%.0f ms",
+                           self.pk, t, duree_action * 1000, (time.monotonic() - debut) * 1000)
         return resultat.get("reponse")
+
+    def _appliquer_verrouille(self, t, m):
+        with verrou(self.pk):
+            return self._appliquer(t, m)
 
     def _appliquer(self, t, m):
         from django.contrib.auth import get_user_model
 
         from .models import EvenementSalon, NoteCarnetSalon, SalonPriere
         from .salons import nom
-        s = SalonPriere.objects.only("pk", "organisateur_id", "preparation").get(pk=self.pk)
-        etat = lire_etat(s)
+        etat = cache.get(_cle(self.pk)) if t in PILOTAGE else None
+        if etat is not None:  # pilotage courant : aucune requête en base
+            if etat.get("lecteur") != self.uid:
+                return {"erreur": "Seul le lecteur en cours pilote la Bible."}
+            s = None
+        else:
+            s = SalonPriere.objects.only("pk", "organisateur_id", "preparation").get(pk=self.pk)
+            etat = lire_etat(s)
         if t in PILOTAGE and etat.get("lecteur") != self.uid:
             return {"erreur": "Seul le lecteur en cours pilote la Bible."}
         if t in ANIMATION and not (s.organisateur_id == self.uid or s.moderateurs.filter(pk=self.uid).exists()):
@@ -376,26 +462,31 @@ class LiveBibleConsumer(AsyncJsonWebsocketConsumer):
         else:
             return None
         etat = ecrire_etat(self.pk, etat)
+        if t in DELTAS:
+            return {"diffuser": [{"type": "etat", "v": etat["v"], **{k: etat.get(k) for k in DELTAS[t]}}]}
         message = {"type": "etat", **etat}
         if t in ("preparer", "retenir"):
             message["preparation"] = s.preparation
         return {"diffuser": [message]}
 
     async def _depart(self):
-        presents = await database_sync_to_async(_incrementer_presence)(self.pk, self.uid, -1)
+        presents = await _bd(_incrementer_presence)(self.pk, self.uid, -1)
         if str(self.uid) not in presents:
-            await database_sync_to_async(self._rendre_la_main)()
+            await _bd(self._rendre_la_main)()
 
     def _rendre_la_main(self):
         from .models import SalonPriere
         s = SalonPriere.objects.filter(pk=self.pk).first()
         if s is None:
             return
-        etat = lire_etat(s)
-        changer = False
-        if etat.get("lecteur") == self.uid and self.uid != s.organisateur_id:
-            etat["lecteur"], etat["lecteur_nom"], changer = s.organisateur_id, None, True
-        if (etat.get("demande") or {}).get("cible") == self.uid:
-            etat["demande"], changer = None, True
+        with verrou(self.pk):
+            etat = lire_etat(s)
+            changer = False
+            if etat.get("lecteur") == self.uid and self.uid != s.organisateur_id:
+                etat["lecteur"], etat["lecteur_nom"], changer = s.organisateur_id, None, True
+            if (etat.get("demande") or {}).get("cible") == self.uid:
+                etat["demande"], changer = None, True
+            if changer:
+                etat = ecrire_etat(self.pk, etat)
         if changer:
-            _diffuser_sync(self.pk, {"type": "etat", **ecrire_etat(self.pk, etat)})
+            _diffuser_sync(self.pk, {"type": "etat", **etat})

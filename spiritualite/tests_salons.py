@@ -270,6 +270,7 @@ def _bible():
         BibleVerse.objects.get_or_create(version=v, book="Jean", book_code="JHN", chapter=3, verse=n, defaults={"text": f"v{n}"})
 
 
+@override_settings(LIVE_BIBLE_THREAD_SENSITIVE=True)  # accès base sur la connexion du test transactionnel
 class LiveBibleTests(SalonsBase):
     def setUp(self):
         super().setUp()
@@ -320,7 +321,9 @@ class LiveBibleTests(SalonsBase):
             assert (await bob.receive_json_from(timeout=5))["lecteur"] == self.bob.pk
             await org.receive_json_from(timeout=5)
             await bob.send_json_to({"type": "surligner", "versets": [16, 17]})
-            assert (await org.receive_json_from(timeout=5))["surlignes"] == [16, 17]
+            delta = await org.receive_json_from(timeout=5)
+            # pilotage : seul le changement est diffusé (delta versionné), pas l'état complet
+            assert delta["surlignes"] == [16, 17] and set(delta) == {"type", "v", "surlignes"}
             await bob.receive_json_from(timeout=5)
             # proposition d'un participant retenue dans la préparation
             await bob.send_json_to({"type": "proposer", "position": {"version": "LSG", "livre": "JHN", "chapitre": 3, "verset": 17}, "note": "Pas pour juger"})

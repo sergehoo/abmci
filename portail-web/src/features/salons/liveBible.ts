@@ -14,6 +14,7 @@ export function useLiveBible(salon: number, { projection, actif = true }: { proj
   const [exclu, setExclu] = useState(false);
   const ws = useRef<WebSocket | null>(null);
   const moi = useRef<EtatLiveBible["moi"] | undefined>(undefined);
+  const dernierV = useRef(0);
 
   useEffect(() => {
     if (!actif || typeof WebSocket === "undefined") return;
@@ -24,7 +25,7 @@ export function useLiveBible(salon: number, { projection, actif = true }: { proj
       setConnecte(false);
       if (arret) return;
       essais = Math.min(essais + 1, 5);
-      minuteur = setTimeout(connecter, 1000 * 2 ** essais);
+      minuteur = setTimeout(connecter, 500 * 2 ** (essais - 1) + Math.random() * 400); // 0,5 s … 8 s, dispersés
     };
     const connecter = async () => {
       try {
@@ -39,6 +40,9 @@ export function useLiveBible(salon: number, { projection, actif = true }: { proj
             essais = 0;
             setConnecte(true);
             if (m.moi) moi.current = m.moi;
+            // pilotage diffusé en « delta » : une version manquante → instantané complet
+            if (!("lecteur" in m) && dernierV.current > 0 && m.v > dernierV.current + 1) s.send(JSON.stringify({ type: "synchroniser" }));
+            dernierV.current = Math.max(dernierV.current, m.v ?? 0);
             setEtat((avant) => {
               if (avant && m.v < avant.v && !m.moi) return avant; // événement périmé
               const suivant = { ...(avant ?? {}), ...m, moi: m.moi ?? avant?.moi ?? moi.current } as EtatLiveBible;
@@ -79,6 +83,7 @@ export function useLiveBible(salon: number, { projection, actif = true }: { proj
     etat, connecte, erreur, exclu, demandePar,
     naviguer: (position: PositionBible) => envoyer({ type: "naviguer", position }),
     surligner: (versets: number[]) => envoyer({ type: "surligner", versets }),
+    defiler: (verset: number) => envoyer({ type: "defiler", verset }),
     comparer: (versions: string[]) => envoyer({ type: "comparer", versions }),
     confier: (cible: number) => envoyer({ type: "confier", cible }),
     reprendre: () => envoyer({ type: "reprendre" }),

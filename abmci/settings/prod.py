@@ -17,6 +17,10 @@ DATABASES = {
     "PASSWORD": os.environ.get("DB_PASSWORD"),
     "HOST": os.environ.get("DB_HOST"),
     "PORT": os.environ.get("DB_PORT", "5432"),
+        # ASGI : un thread par requête concurrente, donc pas de connexion persistante par défaut (elles s'accumulaient
+        # jusqu'à « too many clients ») ; mutualiser plutôt avec PgBouncer. Réglable, vérifiée avant usage.
+        "CONN_MAX_AGE": int(os.environ.get("DB_CONN_MAX_AGE", "0")),
+        "CONN_HEALTH_CHECKS": True,
   }
 }
 
@@ -69,6 +73,6 @@ CELERY_TIMEZONE = TIME_ZONE
 CHANNEL_LAYERS = {
     "default": {
         "BACKEND": "channels_redis.core.RedisChannelLayer",
-        "CONFIG": {"hosts": [os.getenv("CHANNELS_REDIS_URL", "redis://abmciredis:6379/2")]},
+        "CONFIG": {"hosts": [os.getenv("CHANNELS_REDIS_URL", "redis://abmciredis:6379/2")], "capacity": 1500},
     }
 }

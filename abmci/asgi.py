@@ -24,6 +24,14 @@ django_asgi = get_asgi_application()
 from messagerie.routing import websocket_urlpatterns as messagerie_ws  # noqa: E402 (après django.setup)
 from spiritualite.routing import websocket_urlpatterns as salons_ws  # noqa: E402
 
+# URLconf chargée dès le démarrage du processus : sans cela, les premières requêtes simultanées (vues synchrones
+# dans plusieurs threads) importaient les vues en parallèle et tombaient sur des modules partiellement initialisés
+# (ImportError « circular import » observé avec plusieurs workers).
+from django.urls import get_resolver  # noqa: E402
+
+get_resolver().url_patterns
+import spiritualite.salons  # noqa: E402,F401  (utilisé par la Live Bible hors du thread principal)
+
 
 class OrigineNavigateurValidator(OriginValidator):
     """Refuse les connexions ouvertes par une page d'un autre site (détournement de WebSocket inter-sites).

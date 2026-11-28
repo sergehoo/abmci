@@ -1,4 +1,6 @@
 import type { RouteObject } from "react-router";
+import { useRouteError } from "react-router";
+import { seanceActive } from "@/features/salons/salle";
 import { Layout } from "./Layout";
 import { Introuvable } from "./Introuvable";
 
@@ -12,7 +14,8 @@ async function chargerOuRecharger<T>(charger: () => Promise<T>): Promise<T> {
   } catch (e) {
     let deja = true;
     try { deja = sessionStorage.getItem(cle) === "1"; sessionStorage.setItem(cle, "1"); } catch { /* stockage indisponible */ }
-    if (!deja) {
+    // pendant une séance de prière, jamais de rechargement automatique : la page affiche une erreur locale
+    if (!deja && !seanceActive()) {
       window.location.reload();
       return new Promise<T>(() => undefined);
     }
@@ -20,8 +23,25 @@ async function chargerOuRecharger<T>(charger: () => Promise<T>): Promise<T> {
   }
 }
 
+/** Erreur d'une page : affichée dans la mise en page du portail (la séance et le mini-lecteur continuent). */
+function ErreurPage() {
+  const erreur = useRouteError();
+  const fragment = erreur instanceof Error && /dynamically imported module|Importing a module script failed/i.test(erreur.message);
+  return (
+    <div role="alert" className="mx-auto max-w-lg space-y-3 rounded-2xl border border-border bg-surface p-6 text-center">
+      <p className="font-semibold">{fragment ? "Une nouvelle version du portail est disponible." : "Cette page n'a pas pu s'afficher."}</p>
+      <p className="text-sm text-muted">{seanceActive() ? "Votre séance de prière continue ; rechargez après la séance." : "Rechargez la page pour continuer."}</p>
+      <button type="button" className="h-10 rounded-lg bg-primary px-4 text-sm font-medium text-primary-fg"
+        onClick={() => (!seanceActive() || window.confirm("Recharger maintenant vous fera quitter la séance. Continuer ?")) && window.location.reload()}>
+        Recharger
+      </button>
+    </div>
+  );
+}
+
 const page = (charger: () => Promise<{ default: React.ComponentType }>) => ({
   lazy: async () => ({ Component: (await chargerOuRecharger(charger)).default }),
+  ErrorBoundary: ErreurPage,
 });
 
 export const routes: RouteObject[] = [

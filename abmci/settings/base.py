@@ -157,6 +157,10 @@ DATABASES = {
         "PASSWORD": os.getenv("DB_PASSWORD"),
         "HOST": os.getenv("DB_HOST", "localhost"),
         "PORT": os.getenv("DB_PORT", "5432"),
+        # ASGI : un thread par requête concurrente, donc pas de connexion persistante par défaut (elles s'accumulaient
+        # jusqu'à « too many clients ») ; mutualiser plutôt avec PgBouncer. Réglable, vérifiée avant usage.
+        "CONN_MAX_AGE": int(os.environ.get("DB_CONN_MAX_AGE", "0")),
+        "CONN_HEALTH_CHECKS": True,
     }
 }
 
@@ -317,6 +321,18 @@ CRISPY_TEMPLATE_PACK = "bootstrap4"
 CHANNEL_LAYERS = {
     "default": {"BACKEND": "channels.layers.InMemoryChannelLayer"}
 }
+# Plusieurs processus ASGI (recette de charge, staging) : cache et couche de canaux partagés dans Redis.
+# La production les configure déjà (settings/prod.py) ; ici seulement si les variables sont fournies.
+if os.getenv("CACHE_REDIS_URL"):
+    CACHES = {"default": {"BACKEND": "django.core.cache.backends.redis.RedisCache",
+                          "LOCATION": os.getenv("CACHE_REDIS_URL"), "KEY_PREFIX": "abmci", "TIMEOUT": 300}}
+if os.getenv("CHANNELS_REDIS_URL"):
+    CHANNEL_LAYERS = {"default": {"BACKEND": "channels_redis.core.RedisChannelLayer",
+                                  "CONFIG": {"hosts": [os.getenv("CHANNELS_REDIS_URL")], "capacity": 1500}}}
+# Live Bible : accès base hors du thread unique de Channels (les actions de salons différents ne s'attendent plus).
+# Les tests transactionnels le remettent à True (même connexion que le test).
+LIVE_BIBLE_THREAD_SENSITIVE = env_bool("LIVE_BIBLE_THREAD_SENSITIVE", False)
+LIVE_BIBLE_DB_THREADS = int(os.getenv("LIVE_BIBLE_DB_THREADS", "4"))
 
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 CSRF_COOKIE_SECURE = env_bool("CSRF_COOKIE_SECURE", True)

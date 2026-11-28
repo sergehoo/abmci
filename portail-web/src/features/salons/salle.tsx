@@ -43,6 +43,10 @@ type Valeur = {
 
 const Contexte = createContext<Valeur | null>(null);
 
+// Séance active (lue hors React : mise à jour du portail et chargement des pages ne doivent jamais la couper)
+let seanceEnCours = false;
+export const seanceActive = () => seanceEnCours;
+
 export function useSalle() {
   const v = useContext(Contexte);
   if (!v) throw new Error("useSalle hors de SalleProvider");
@@ -79,6 +83,8 @@ export function SalleProvider({ children }: { children: ReactNode }) {
   const majs = useCallback(() => setVersion((v) => v + 1), []);
   // Live Bible du salon : reste connectée pendant toute la séance (mini-lecteur compris)
   const lb = useLiveBible(salon?.id ?? 0, { actif: !!room && !!salon });
+
+  useEffect(() => { seanceEnCours = !!room && etat !== "deconnecte"; }, [room, etat]);
 
   // chronomètre et réactions temporaires
   useEffect(() => {

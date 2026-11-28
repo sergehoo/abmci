@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { BookOpen, Check, Crown, Lightbulb, NotebookPen, RefreshCw, Search, Share2, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Chapitre2 } from "@/features/bible/bible2";
 import { useEditions } from "@/features/bible/bible2";
 import { api } from "@/lib/api";
@@ -24,6 +24,24 @@ export function LiveBiblePanel({ lb, participants = [], onPartager }: { lb: Retu
   const [note, setNote] = useState("");
   const [confier, setConfier] = useState(false);
   const [outils, setOutils] = useState(false); // mobile : navigation repliée, la lecture d'abord
+  // défilement synchronisé : le lecteur signale le premier verset visible (≤ 1 envoi / 400 ms), les suiveurs y vont
+  const zone = useRef<HTMLDivElement>(null);
+  const envoi = useRef({ dernier: 0, verset: 0, minuteur: 0 as unknown as ReturnType<typeof setTimeout> });
+  const signaler = () => {
+    if (!pilote || !zone.current) return;
+    clearTimeout(envoi.current.minuteur);
+    envoi.current.minuteur = setTimeout(() => {
+      const z = zone.current;
+      if (!z) return;
+      const haut = z.getBoundingClientRect().top;
+      const p = [...z.querySelectorAll<HTMLElement>("[data-v]")].find((x) => x.getBoundingClientRect().bottom > haut + 8);
+      const v = Number(p?.dataset.v);
+      if (!v || v === envoi.current.verset) return;
+      envoi.current.verset = v;
+      envoi.current.dernier = Date.now();
+      lb.defiler(v);
+    }, Math.max(0, 400 - (Date.now() - envoi.current.dernier)));
+  };
   const e = lb.etat;
   const pilote = !!e?.moi?.peut_piloter && suivre;
   const position = suivre ? e?.position ?? null : libre;
@@ -43,6 +61,12 @@ export function LiveBiblePanel({ lb, participants = [], onPartager }: { lb: Retu
     else { setSuivre(false); setLibre(p); }
   };
   const lecteur = participants.find((p) => p.uid === e?.lecteur);
+  const defilement = e?.defilement;
+  useEffect(() => {
+    if (!suivre || pilote || !defilement || !zone.current) return;
+    const p = zone.current.querySelector<HTMLElement>(`[data-v="${defilement}"]`);
+    if (p) zone.current.scrollTo?.({ top: p.offsetTop - 8, behavior: "smooth" }); // zone en position relative : offsetTop mesuré depuis elle
+  }, [defilement, suivre, pilote, texte.data]);
   if (lb.exclu) return <p className="p-4 text-sm text-red-500">Vous ne participez plus à ce salon.</p>;
   return (
     <section aria-label="Live Bible" className="flex h-full flex-col gap-3">
@@ -113,7 +137,7 @@ export function LiveBiblePanel({ lb, participants = [], onPartager }: { lb: Retu
           ))}
         </ul>
       )}
-      <div className="min-h-0 flex-1 overflow-y-auto rounded-2xl bg-background/60 px-4 py-3 sm:px-6">
+      <div ref={zone} onScroll={signaler} className="relative min-h-0 flex-1 overflow-y-auto rounded-2xl bg-background/60 px-4 py-3 sm:px-6">
         {!position ? (
           <div className="flex h-full flex-col items-center justify-center gap-3 py-8 text-center">
             <BookOpen className="size-10 text-violet-500" aria-hidden />
@@ -127,7 +151,7 @@ export function LiveBiblePanel({ lb, participants = [], onPartager }: { lb: Retu
               const surligne = suivre && e?.surlignes.includes(v.numero);
               const courant = ref && v.numero === ref[1];
               return (
-                <p key={v.numero} className={cn("group relative rounded-lg px-2 py-0.5 font-serif text-[17px] leading-8 transition-colors",
+                <p key={v.numero} data-v={v.numero} className={cn("group relative rounded-lg px-2 py-0.5 font-serif text-[17px] leading-8 transition-colors",
                   surligne && "bg-amber-300/35 dark:bg-amber-400/25", courant && !surligne && "bg-violet-500/10", pilote && "cursor-pointer hover:bg-foreground/5")}
                   onClick={pilote && e ? () => lb.surligner(surligne ? e.surlignes.filter((x) => x !== v.numero) : [...e.surlignes, v.numero]) : undefined}
                   onDoubleClick={onPartager ? () => onPartager(`« ${v.texte.trim()} » — ${texte.data!.nom} ${texte.data!.chapitre}:${v.numero} (${texte.data!.version})`) : undefined}>
