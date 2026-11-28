@@ -18,6 +18,7 @@ from django.core import signing
 from django.db import transaction
 from django.utils import timezone
 
+from abmci.services.acces import nom
 from abmci.services.notifier import notifier_apres_commit
 from abmci.services.paystack import make_reference, ps_refund, ps_verify, to_base_units
 
@@ -287,8 +288,7 @@ def controler(texte, evenement, controleur, manuel=False):
     Scan.objects.create(billet=b, controleur=controleur, resultat=("manuel:" if manuel else "") + resultat)
     data = {"resultat": resultat, "message": MESSAGES[resultat], "ok": resultat == "valide"}
     if b and resultat in ("valide", "deja_utilise"):
-        data.update({"categorie": b.categorie.nom, "titulaire": b.titulaire or (
-            b.commande.user.get_full_name() or b.commande.user.username).strip(), "code": b.code,
+        data.update({"categorie": b.categorie.nom, "titulaire": b.titulaire or nom(b.commande.user) or "", "code": b.code,
             "scanne_le": b.scanne_le})
     return data
 

@@ -468,3 +468,18 @@ def sitemap_xml(request):
                         content_type="application/xml; charset=utf-8")
     patch_cache_control(resp, public=True, max_age=3600)
     return resp
+
+
+def assetlinks_json(request):
+    """Digital Asset Links : rend vérifiables les liens https de l'application Android (android:autoVerify), ex.
+    /app/reset-password et /donations/thanks. Empreinte(s) SHA-256 du certificat de signature Play (Play Console →
+    Intégrité de l'application) dans ANDROID_CERT_SHA256, séparées par des virgules. Sans empreinte : 404."""
+    empreintes = [e.strip().upper() for e in getattr(settings, "ANDROID_CERT_SHA256", "").split(",") if e.strip()]
+    if not empreintes:
+        raise Http404
+    corps = [{"relation": ["delegate_permission/common.handle_all_urls"],
+              "target": {"namespace": "android_app", "package_name": settings.ANDROID_PACKAGE_NAME,
+                         "sha256_cert_fingerprints": empreintes}}]
+    resp = HttpResponse(json.dumps(corps), content_type="application/json")
+    patch_cache_control(resp, public=True, max_age=3600)
+    return resp

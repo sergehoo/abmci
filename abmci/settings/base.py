@@ -56,7 +56,7 @@ INSTALLED_APPS = [
     "django.contrib.contenttypes",
     "django.contrib.sessions",
     "django.contrib.messages",
-    "django.contrib.staticfiles",
+    "abmci.apps.StaticFilesSansSecrets",  # = django.contrib.staticfiles sans les fichiers secrets
     "django.contrib.sites",
     "django.contrib.humanize",
     "simple_history",
@@ -183,6 +183,9 @@ REST_FRAMEWORK = {
     # Limitation par portée : seules les vues qui déclarent un throttle_scope sont concernées
     # (dj_rest_auth : login, logout, reset/changement de mot de passe, inscription ; qr-scan).
     "DEFAULT_THROTTLE_CLASSES": ["rest_framework.throttling.ScopedRateThrottle"],
+    # Un seul proxy (Traefik) devant Django : le client est la dernière adresse de X-Forwarded-For. Sans ce réglage,
+    # DRF identifie le client par l'en-tête entier, qu'un attaquant peut faire varier pour échapper aux limites.
+    "NUM_PROXIES": env_int("NUM_PROXIES", 1),
     "DEFAULT_THROTTLE_RATES": {
         "dj_rest_auth": os.getenv("THROTTLE_AUTH_RATE", "20/min"),
         "qr-scan": os.getenv("THROTTLE_QR_SCAN_RATE", "30/min"),
@@ -225,6 +228,9 @@ SIMPLE_JWT = {
     "ACCESS_TOKEN_LIFETIME": timedelta(minutes=env_int("JWT_ACCESS_MIN", 60)),
     "REFRESH_TOKEN_LIFETIME": timedelta(days=env_int("JWT_REFRESH_DAYS", 7)),
     "AUTH_HEADER_TYPES": ("Bearer",),
+    # Un changement / une réinitialisation de mot de passe invalide tous les jetons déjà émis (empreinte du mot de
+    # passe dans le jeton). Au déploiement, les jetons émis avant ce réglage sont refusés : reconnexion unique.
+    "CHECK_REVOKE_TOKEN": env_bool("JWT_CHECK_REVOKE_TOKEN", True),
 }
 
 CORS_ALLOW_CREDENTIALS = True
@@ -247,6 +253,9 @@ MEDIA_ROOT = BASE_DIR / "media"
 PRIVATE_MEDIA_ROOT = Path(os.getenv("PRIVATE_MEDIA_ROOT", BASE_DIR / "private_media"))
 
 SITE_ORIGIN = "https://administration.abmci.com"
+# Liens d'application Android vérifiés (/.well-known/assetlinks.json) : empreinte SHA-256 du certificat Play
+ANDROID_PACKAGE_NAME = "com.allianceconnect.app"
+ANDROID_CERT_SHA256 = os.getenv("ANDROID_CERT_SHA256", "")
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
@@ -280,9 +289,10 @@ ACCOUNT_FORMS = {
 LOGIN_REDIRECT_URL = "/"
 LOGOUT_REDIRECT_URL = "account_login"
 
-ACCOUNT_AUTHENTICATION_METHOD = "email"
-ACCOUNT_EMAIL_REQUIRED = True
-ACCOUNT_USERNAME_REQUIRED = False
+# Réglages allauth ≥ 65.5 (remplacent ACCOUNT_AUTHENTICATION_METHOD / ACCOUNT_EMAIL_REQUIRED / ACCOUNT_USERNAME_REQUIRED) :
+# connexion par e-mail, inscription sans nom d'utilisateur (généré automatiquement).
+ACCOUNT_LOGIN_METHODS = {"email"}
+ACCOUNT_SIGNUP_FIELDS = ["email*", "password1*", "password2*"]
 # ACCOUNT_EMAIL_VERIFICATION = "mandatory"  # ou "optional"
 ACCOUNT_UNIQUE_EMAIL = True
 

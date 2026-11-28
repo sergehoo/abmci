@@ -1,6 +1,7 @@
 from django.db import models
 
 from fidele.models import Fidele, User
+from abmci.utils.fichiers import NomAleatoire
 
 
 # Create your models here.
@@ -14,7 +15,7 @@ class Fiancailles(models.Model):
     sessions_conseil = models.PositiveIntegerField(default=3)
     sessions_terminees = models.PositiveIntegerField(default=0)
     statut = models.CharField(max_length=20, default='En cours')
-    documents = models.FileField(upload_to='fiancailles/', blank=True)
+    documents = models.FileField(upload_to=NomAleatoire('fiancailles/'), blank=True)
 
 
 class Mariage(models.Model):
@@ -24,8 +25,8 @@ class Mariage(models.Model):
     officiant = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, related_name='mariages_officies')
     temoins = models.ManyToManyField(Fidele, related_name='mariages_temoignes', blank=True)
     numero_acte = models.CharField(max_length=50, blank=True)
-    contrat_matrimonial = models.FileField(upload_to='mariages/contrats/', blank=True)
-    photos = models.FileField(upload_to='mariages/photos/', blank=True)
+    contrat_matrimonial = models.FileField(upload_to=NomAleatoire('mariages/contrats/'), blank=True)
+    photos = models.FileField(upload_to=NomAleatoire('mariages/photos/'), blank=True)
     notes = models.TextField(blank=True)
 
 

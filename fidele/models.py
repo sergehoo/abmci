@@ -17,6 +17,7 @@ from phonenumber_field.modelfields import PhoneNumberField
 from django.contrib.gis.db import models as gis_models
 from tinymce.models import HTMLField  # 👈
 from abmci.notifications.fcm import send_verse_to_eglise_topic
+from abmci.utils.fichiers import NomAleatoire
 
 # Create your models here.
 
@@ -786,7 +787,7 @@ class Sacrement(models.Model):
     officiant = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, related_name='sacrements_adminitres')
     lieu = models.CharField(max_length=200)
     temoins = models.ManyToManyField(Fidele, related_name='sacrements_temoignes', blank=True)
-    documents = models.FileField(upload_to='sacrements/', blank=True)
+    documents = models.FileField(upload_to=NomAleatoire('sacrements/'), blank=True)
     notes = models.TextField(blank=True)
 
 
@@ -831,7 +832,7 @@ class PrayerRequest(models.Model):
     title = models.CharField(max_length=200, db_index=True)
     content = models.TextField()
     prayer_type = models.CharField(max_length=2, choices=TYPE_CHOICES, default=PRAYER, db_index=True)
-    audio_note = models.FileField(upload_to='prayer_audios/', null=True, blank=True)
+    audio_note = models.FileField(upload_to=NomAleatoire('prayer_audios/'), null=True, blank=True)
     is_anonymous = models.BooleanField(default=False)
     # Demande privée : visible de son auteur et de l'accompagnement pastoral de son assemblée seulement (INN-09)
     prive = models.BooleanField("privée (pasteurs)", default=False, db_index=True)
@@ -862,7 +863,7 @@ class PrayerAttachment(models.Model):
 
     prayer = models.ForeignKey(PrayerRequest, related_name='attachments', on_delete=models.CASCADE)
     kind = models.CharField(max_length=10, choices=MediaType.choices)
-    file = models.FileField(upload_to='prayers/')
+    file = models.FileField(upload_to=NomAleatoire('prayers/'))
     created_at = models.DateTimeField(auto_now_add=True)
 
 

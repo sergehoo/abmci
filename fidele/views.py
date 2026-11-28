@@ -899,19 +899,10 @@ def profile_complete(request):
 
 
 def perform_user_full_deletion(user):
-    """Ici on anonymise/supprime toutes les données applicatives liées à l'utilisateur,
-       puis on supprime l’utilisateur lui-même."""
-    from django.contrib.auth import get_user_model
-    User = get_user_model()
-
-    # TODO: anonymiser/supprimer données spécifiques (messages, posts, fichiers, logs…)
-    # Exemple:
-    # Post.objects.filter(author=user).delete()
-    # FileUpload.objects.filter(owner=user).delete()
-    # etc.
-
-    # Enfin, suppression du user (CASCADE sur FK on_delete=models.CASCADE)
-    user.delete()
+    """Supprime le compte, ses données rattachées, leurs fichiers et leur historique
+    (voir abmci.services.suppression_compte)."""
+    from abmci.services.suppression_compte import supprimer_compte
+    supprimer_compte(user)
 
 
 def process_account_deletion_request(req_id):

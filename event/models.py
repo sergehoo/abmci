@@ -16,6 +16,7 @@ from recurrence.fields import RecurrenceField
 
 
 from fidele.models import User
+from abmci.utils.fichiers import NomAleatoire
 
 
 def eventcode():
@@ -320,4 +321,4 @@ class VisiteDomicile(models.Model):
     compte_rendu = models.TextField()
     actions_suivi = models.TextField(blank=True)
     date_prochaine_visite = models.DateField(null=True, blank=True)
-    documents = models.FileField(upload_to='visites/', blank=True)
+    documents = models.FileField(upload_to=NomAleatoire('visites/'), blank=True)

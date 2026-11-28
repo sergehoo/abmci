@@ -15,6 +15,15 @@ from .services import groupe_utilisateur
 DELAI_AUTH = 10
 
 
+def jeton_toujours_valide(jeton, user):
+    """Même contrôle que l'API REST : un jeton émis avant un changement de mot de passe est refusé."""
+    from rest_framework_simplejwt.settings import api_settings
+    from rest_framework_simplejwt.utils import get_md5_hash_password
+    if not api_settings.CHECK_REVOKE_TOKEN:
+        return True
+    return jeton.get(api_settings.REVOKE_TOKEN_CLAIM) == get_md5_hash_password(user.password)
+
+
 class MessagerieConsumer(AsyncJsonWebsocketConsumer):
     async def connect(self):
         self.user_id = None
@@ -61,12 +70,15 @@ class MessagerieConsumer(AsyncJsonWebsocketConsumer):
                 return None
         elif isinstance(token, str) and token:
             try:
-                user_id = AccessToken(token)["user_id"]
+                jeton = AccessToken(token)
+                user_id = jeton["user_id"]
             except (TokenError, KeyError):
                 return None
         else:
             return None
         user = get_user_model().objects.filter(pk=user_id, is_active=True).first()
         if user is None or not flags_for(user).get("messagerie"):
+            return None
+        if token and not ticket and not jeton_toujours_valide(jeton, user):
             return None
         return user.pk

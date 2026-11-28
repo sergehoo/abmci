@@ -168,7 +168,7 @@ class CategorieView(Base):
 def _commande(c):
     billets = list(c.billets.all())
     return {"id": c.pk, "reference": c.reference, "statut": c.statut, "statut_label": c.get_statut_display(),
-            "acheteur": {"nom": nom(c.user), "email": c.user.email}, "montant": c.montant, "devise": c.devise,
+            "acheteur": {"nom": nom(c.user) or "Compte supprimé", "email": c.user.email if c.user else ""}, "montant": c.montant, "devise": c.devise,
             "source": c.source, "created_at": c.created_at, "payee_le": c.payee_le, "rembourse_le": c.rembourse_le,
             "billets": [{"code": b.code, "categorie": b.categorie.nom, "statut": b.statut, "statut_label":
                          b.get_statut_display(), "titulaire": b.titulaire, "scanne_le": b.scanne_le} for b in billets],

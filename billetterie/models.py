@@ -36,7 +36,9 @@ class Commande(models.Model):
         REMBOURSEE = "remboursee", "Remboursée"
 
     reference = models.CharField(max_length=40, unique=True)
-    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="commandes_billets")
+    # SET_NULL : la suppression d'un compte conserve la commande (comptabilité, rapprochement Paystack) sans lien personnel
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+                             related_name="commandes_billets")
     evenement = models.ForeignKey("event.Evenement", on_delete=models.PROTECT, related_name="commandes_billets")
     statut = models.CharField(max_length=13, choices=Statut.choices, default=Statut.EN_ATTENTE, db_index=True)
     montant = models.PositiveIntegerField(default=0)

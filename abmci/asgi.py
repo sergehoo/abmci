@@ -12,8 +12,9 @@ import os
 import django
 from channels.auth import AuthMiddlewareStack
 from channels.routing import ProtocolTypeRouter, URLRouter
+from channels.security.websocket import OriginValidator
+from django.conf import settings
 from django.core.asgi import get_asgi_application
-from notifications.routing import websocket_urlpatterns
 
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "abmci.settings")
 django.setup()
@@ -22,10 +23,30 @@ django_asgi = get_asgi_application()
 
 from messagerie.routing import websocket_urlpatterns as messagerie_ws  # noqa: E402 (après django.setup)
 
+
+class OrigineNavigateurValidator(OriginValidator):
+    """Refuse les connexions ouvertes par une page d'un autre site (détournement de WebSocket inter-sites).
+    Les clients sans en-tête Origin (application mobile) restent acceptés : ils s'authentifient par jeton
+    dans le premier message, aucun cookie de navigateur n'est en jeu."""
+
+    def valid_origin(self, parsed_origin):
+        return parsed_origin is None or super().valid_origin(parsed_origin)
+
+
+def _hotes_autorises():
+    hotes = list(settings.ALLOWED_HOSTS)
+    if settings.DEBUG and not hotes:
+        hotes = ["localhost", "127.0.0.1", "[::1]"]
+    return hotes
+
+
+# Seule la messagerie (authentifiée par jeton / ticket) est exposée. La route générique de django-notifications
+# (« /<room_name> ») n'est plus montée : elle acceptait toute connexion anonyme et laissait rejoindre et alimenter
+# n'importe quel groupe de canaux (dont messagerie_<id>), sans qu'aucun client ne l'utilise.
 application = ProtocolTypeRouter({
     "http": django_asgi,
-    # Messagerie en premier : la route générique de django-notifications capte un segment quelconque
-    "websocket": AuthMiddlewareStack(
-        URLRouter(messagerie_ws + websocket_urlpatterns)
+    "websocket": OrigineNavigateurValidator(
+        AuthMiddlewareStack(URLRouter(messagerie_ws)),
+        _hotes_autorises(),
     ),
 })

@@ -29,7 +29,7 @@ from django.views.generic import TemplateView
 
 from api.views import schema_view, AccountDeletePerformWebhook
 from console.views import console_spa
-from portail.seo import portail_spa, robots_txt, sitemap_xml
+from portail.seo import assetlinks_json, portail_spa, robots_txt, sitemap_xml
 from mediatheque.api import podcast_xml
 from event.attestations import verifier_attestation
 from billetterie.api import RetourPaiementView
@@ -109,6 +109,7 @@ urlpatterns = [
                   path('console/', console_spa, name='console'),
                   re_path(r'^console/(?P<path>.+)$', console_spa, name='console-spa'),
                   path('robots.txt', robots_txt, name='robots'),
+                  path('.well-known/assetlinks.json', assetlinks_json, name='assetlinks'),
                   path('portail/sitemap.xml', sitemap_xml, name='portail-sitemap'),
                   path('portail/', portail_spa, name='portail'),
                   re_path(r'^portail/(?P<path>.+)$', portail_spa, name='portail-spa'),

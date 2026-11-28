@@ -2,6 +2,7 @@
 messages vocaux, accusés de lecture, respect des blocages. Activée par le flag « messagerie »."""
 from django.conf import settings
 from django.db import models
+from abmci.utils.fichiers import NomAleatoire
 
 User = settings.AUTH_USER_MODEL
 
@@ -59,7 +60,7 @@ class Message(models.Model):
     auteur = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, related_name="messages_envoyes")
     type = models.CharField(max_length=10, choices=Type.choices, default=Type.TEXTE)
     texte = models.TextField(blank=True, default="", max_length=4000)
-    fichier = models.FileField(upload_to="messagerie/%Y/%m/", blank=True)
+    fichier = models.FileField(upload_to=NomAleatoire("messagerie/%Y/%m/"), blank=True)
     nom_fichier = models.CharField(max_length=200, blank=True, default="")
     created_at = models.DateTimeField(auto_now_add=True, db_index=True)
     supprime = models.BooleanField(default=False)  # « message supprimé » : contenu effacé, trace conservée

@@ -21,7 +21,7 @@ def billets_pdf(commande, billets):
     c = canvas.Canvas(tampon, pagesize=(LARGEUR, HAUTEUR))
     c.setTitle(f"Billets — {e.titre}")
     c.setAuthor("ABMCI — Alliance Connect")
-    titulaire_defaut = (commande.user.get_full_name() or commande.user.username).strip()
+    titulaire_defaut = (commande.user.get_full_name() or commande.user.username).strip() if commande.user else ""
     for b in billets:
         c.setFillColorRGB(0.216, 0.188, 0.639)
         c.rect(0, HAUTEUR - 90, LARGEUR, 90, stroke=0, fill=1)

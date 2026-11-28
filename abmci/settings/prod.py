@@ -48,6 +48,18 @@ SECURE_HSTS_PRELOAD = True             # si tu soumets au preload HSTS
 CELERY_BROKER_URL = os.getenv("REDIS_URL", "redis://abmciredis:6379/0")
 CELERY_RESULT_BACKEND = os.getenv("REDIS_URL", "redis://abmciredis:6379/0")
 
+# Cache partagé (Redis, base 1) : les limitations de débit (connexion, inscription, scan…) comptent par client pour
+# toute l'application. Avec le cache mémoire par défaut, chaque worker Gunicorn avait ses compteurs, remis à zéro
+# à chaque recyclage (--max-requests 600) : la protection contre le bourrage d'identifiants était inopérante.
+CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.redis.RedisCache",
+        "LOCATION": os.getenv("CACHE_REDIS_URL", "redis://abmciredis:6379/1"),
+        "KEY_PREFIX": "abmci",
+        "TIMEOUT": 300,
+    }
+}
+
 CELERY_ACCEPT_CONTENT = ["json"]
 CELERY_TASK_SERIALIZER = "json"
 CELERY_RESULT_SERIALIZER = "json"

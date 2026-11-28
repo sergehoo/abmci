@@ -12,6 +12,7 @@ from api.views import VerificationEnvoyeeView, VerifyEmailView, UserDetailView, 
     ProblemCategoryViewSet, ProblemReportViewSet, UserNotificationViewSet, PastEventsView, AllEventsView, \
     ChoicesView, UserSearchView, AnnuaireViewSet, FormationViewSet
 from event.views import FirebaseLoginView
+from api.jwt import RefreshAvecRevocationView
 
 router = DefaultRouter()
 router.register(r'prayer-categories', PrayerCategoryViewSet, basename='prayer-category')
@@ -30,6 +31,8 @@ router.register(r"formations", FormationViewSet, basename="formation")
 
 urlpatterns = [
     path('', include(router.urls)),
+    # Avant dj_rest_auth.urls : refresh refusé pour un jeton révoqué (changement de mot de passe)
+    path('auth/token/refresh/', RefreshAvecRevocationView.as_view(), name='token_refresh'),
     path('auth/', include('dj_rest_auth.urls')),
     path('auth/firebase/', FirebaseLoginView.as_view(), name='firebase-login'),
     # dj-rest-auth expose cette page sans gabarit (erreur 500) : réponse JSON explicite, déclarée avant l'include
