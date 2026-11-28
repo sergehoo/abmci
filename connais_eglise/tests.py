@@ -275,3 +275,23 @@ class FluxEtApiTests(TestCase):
         self.assertTrue(r["nettoye"])
         self.assertEqual(r["references"], [{"livre": "Jean", "chapitre": 3, "verset": 16, "fin": None}])
         self.assertEqual(r["blocs"][0]["type"], "titre")
+
+
+@override_settings(MEDIA_ROOT=MEDIA)
+class PortailSeoTests(TestCase):
+    def test_pages_portail_referencees_seulement_si_actif_et_publie(self):
+        FeatureFlag.objects.filter(code="portail").update(enabled=True)
+        call_command("importer_connais_ton_eglise", verbosity=0, stdout=io.StringIO())
+        validateur = make_user("seo-valid")
+        r = Rubrique.objects.get(code="doctrine")
+        r.publier(validateur)
+        for a in r.articles.all():
+            a.publier(validateur)
+        self.assertEqual(self.client.get("/portail/eglise/doctrine").status_code, 404)
+        FeatureFlag.objects.filter(code="connais_eglise").update(enabled=True)
+        page = self.client.get("/portail/eglise/doctrine").content.decode()
+        self.assertIn("<title>Notre doctrine", page)
+        self.assertIn("Le Saint-Esprit", page)
+        self.assertEqual(self.client.get("/portail/eglise/histoire").status_code, 404)  # non publiée
+        self.assertIn("/portail/eglise/doctrine", self.client.get("/portail/sitemap.xml").content.decode())
+        self.assertTrue(self.client.get("/api/v2/public/accueil/").json()["modules"]["eglise"])

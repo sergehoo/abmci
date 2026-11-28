@@ -80,7 +80,7 @@ export type Accueil = {
   predications: Video[];
   mediatheque: ContenuMedia[] | null;
   campagnes?: Campagne[] | null;
-  modules?: { emploi: boolean; annuaire: boolean; academy?: boolean };
+  modules?: { emploi: boolean; annuaire: boolean; academy?: boolean; eglise?: boolean };
   contact: Contact;
   evenements: EvenementResume[];
   formations: FormationResume[];

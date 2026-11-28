@@ -18,6 +18,7 @@ function useNav() {
   const accueil = useAccueil().data;
   const mediatheque = accueil?.mediatheque;
   const entrees = ENTREES.map((e) => (e.alternative && mediatheque ? { to: e.alternative, label: "Médiathèque" } : e));
+  if (accueil?.modules?.eglise) entrees.splice(0, 0, { to: "/eglise", label: "Notre Église" });
   if (accueil?.modules?.emploi) entrees.push({ to: "/emploi", label: "Emploi" });
   if (accueil?.modules?.annuaire) entrees.push({ to: "/annuaire", label: "Annuaire" });
   if (accueil?.modules?.academy) entrees.push({ to: "/academy", label: "Academy" });

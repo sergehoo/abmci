@@ -188,10 +188,15 @@ class AccueilView(PublicView):
             "mediatheque": mediatheque_accueil(request),
             "campagnes": campagnes_accueil(request),
             "modules": {"emploi": ouvert_au_public("emploi"), "annuaire": ouvert_au_public("business"),
-                        "academy": ouvert_au_public("academy")},
+                        "academy": ouvert_au_public("academy"), "eglise": _connais_eglise_actif()},
             "contact": contact(reglages),
             "apercu": self.apercu,
         })
+
+
+def _connais_eglise_actif():
+    from connais_eglise.api import module_actif
+    return module_actif()
 
 
 def mediatheque_accueil(request):

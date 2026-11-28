@@ -22,6 +22,10 @@ export default function ChapitrePage() {
   useEffect(() => {
     if (requete.data) memoriser({ version, livre, chapitre });
   }, [requete.data, version, livre, chapitre]);
+  // Lien vers un verset (« …/Jean/3#v16 », ex. depuis la doctrine) : défilement une fois le chapitre chargé
+  useEffect(() => {
+    if (requete.data && window.location.hash) document.getElementById(window.location.hash.slice(1))?.scrollIntoView({ block: "center" });
+  }, [requete.data]);
   const { precedent, suivant } = voisins(livres.data ?? [], livre, chapitre);
   const nbChapitres = livres.data?.find((l) => l.livre === livre)?.chapitres ?? 0;
 
@@ -64,7 +68,7 @@ export default function ChapitrePage() {
             </h1>
             <div className="space-y-2 text-lg leading-relaxed text-foreground">
               {c.versets.map((v) => (
-                <p key={v.numero} id={`v${v.numero}`}>
+                <p key={v.numero} id={`v${v.numero}`} className="scroll-mt-24 rounded-lg target:bg-accent target:px-2 target:py-1">
                   <sup className="mr-1 text-xs font-semibold text-primary">{v.numero}</sup>
                   {v.texte}
                 </p>

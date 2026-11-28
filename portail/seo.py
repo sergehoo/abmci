@@ -10,6 +10,7 @@ import re
 from pathlib import Path
 
 from django.conf import settings
+from django.core.files.storage import default_storage
 from django.http import FileResponse, Http404, HttpResponse
 from django.utils import timezone
 from django.utils.cache import add_never_cache_headers, patch_cache_control
@@ -191,6 +192,32 @@ def meta_pour(request, chemin):
                     type_og="article", corps=format_html("<h1>{}</h1>{}", p.titre, format_html_join(
                         "", "<{}>{}</{}>", ((("h2", b[3:], "h2") if b.startswith("## ") else ("p", b, "p"))
                                             for b in paragraphes))))
+
+    if tete == "eglise":
+        from connais_eglise import balisage
+        from connais_eglise.api import module_actif
+        from connais_eglise.models import Article, Rubrique
+        if not module_actif():
+            return _introuvable()
+        rubriques = [r for r in Rubrique.objects.exclude(version_publiee=None).order_by("ordre", "pk")]
+        if len(morceaux) == 1:
+            return Meta("Connais ton Église", "Histoire, vision, doctrine, dirigeants, ministères et assemblées de "
+                        "l'Alliance Biblique Missionnaire (ABMCI).",
+                        corps=format_html("<h1>Connais ton Église</h1>{}", _liens(
+                            (f"/portail/eglise/{r.version_publiee['code']}", r.version_publiee["titre"],
+                             f" — {r.version_publiee['sous_titre']}" if r.version_publiee["sous_titre"] else "")
+                            for r in rubriques)))
+        r = next((x for x in rubriques if x.version_publiee["code"] == morceaux[1]), None)
+        if not r or len(morceaux) > 2:
+            return _introuvable()
+        v = r.version_publiee
+        articles = [a.version_publiee for a in Article.objects.filter(rubrique=r).exclude(version_publiee=None)
+                    .order_by("ordre", "pk")]
+        intro = balisage.texte_brut(v["introduction"])
+        return Meta(v["titre"], _court(v["sous_titre"] + ". " + intro if v["sous_titre"] else intro),
+                    image=request.build_absolute_uri(default_storage.url(v["image"])) if v["image"] else None,
+                    type_og="article", corps=format_html("<h1>{}</h1><p>{}</p>{}", v["titre"], intro, format_html_join(
+                        "", "<h2>{}</h2><p>{}</p>", ((a["titre"], balisage.texte_brut(a["contenu"])) for a in articles))))
 
     if tete == "bible":
         if len(morceaux) == 4 and morceaux[3].isdigit():
@@ -440,6 +467,12 @@ def sitemap_xml(request):
     if financement_ouvert():
         urls.append((f"{base}campagnes", None))
         urls += [(f"{base}campagnes/{slug}", None) for slug in Campagne.objects.filter(publiee=True).values_list("slug", flat=True)]
+    from connais_eglise.api import module_actif as eglise_active
+    if eglise_active():
+        from connais_eglise.models import Rubrique
+        urls.append((f"{base}eglise", None))
+        urls += [(f"{base}eglise/{r.version_publiee['code']}", None)
+                 for r in Rubrique.objects.exclude(version_publiee=None).order_by("ordre")]
     from abmci.services.acces import ouvert_au_public
     if ouvert_au_public("emploi"):
         from emploi.api import offres_publiees
