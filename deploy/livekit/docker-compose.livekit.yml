@@ -1,0 +1,40 @@
+# Salons de prière 2.0 (INN-12) — serveur LiveKit auto-hébergé (SFU WebRTC + TURN intégré).
+# NON DÉPLOYÉ : à valider (capacité, ports, DNS, certificats) avant toute mise en production.
+#
+#   docker compose -f docker-compose.yml -f deploy/livekit/docker-compose.livekit.yml up -d abmcilivekit
+#
+# Secrets : LIVEKIT_API_KEY / LIVEKIT_API_SECRET dans .env (jamais dans le dépôt) ; les mêmes valeurs sont lues
+# par Django (jetons, modération, vérification des webhooks).
+services:
+  abmcilivekit:
+    image: livekit/livekit-server:v1.8.4   # version figée, à revalider avant déploiement
+    container_name: abmcilivekit
+    command: --config /etc/livekit.yaml
+    env_file: [ .env ]
+    environment:
+      # « clé: secret » construit à partir de .env (aucune valeur dans ce fichier)
+      LIVEKIT_KEYS: "${LIVEKIT_API_KEY}: ${LIVEKIT_API_SECRET}"
+    volumes:
+      - ./deploy/livekit/livekit.yaml:/etc/livekit.yaml:ro
+    ports:
+      - "7881:7881/tcp"              # ICE/TCP (repli quand l'UDP est filtré)
+      - "50000-50200:50000-50200/udp"  # médias WebRTC (plage à dimensionner : ~2 ports par participant actif)
+      - "3478:3478/udp"              # TURN/UDP
+    networks: [ proxy, abmci-network ]
+    restart: unless-stopped
+    labels:
+      # Signalisation WebSocket (wss://salons.abmci.com) via Traefik, certificat Let's Encrypt
+      - traefik.enable=true
+      - traefik.docker.network=proxy
+      - traefik.http.routers.livekit.rule=Host(`salons.abmci.com`)
+      - traefik.http.routers.livekit.entrypoints=websecure
+      - traefik.http.routers.livekit.tls.certresolver=lets
+      - traefik.http.services.livekit.loadbalancer.server.port=7880
+      # TURN/TLS (443 côté client, utile derrière les pare-feu d'entreprise) : routeur TCP en passthrough SNI
+      - traefik.tcp.routers.livekit-turn.rule=HostSNI(`turn.abmci.com`)
+      - traefik.tcp.routers.livekit-turn.entrypoints=websecure
+      - traefik.tcp.routers.livekit-turn.tls.passthrough=true
+      - traefik.tcp.services.livekit-turn.loadbalancer.server.port=5349
+    deploy:
+      resources:
+        limits: { cpus: "2.0", memory: 2g }

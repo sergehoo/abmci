@@ -56,19 +56,27 @@ def ecrire_etat(pk, etat):
     return etat
 
 
+def editions_publiees():
+    """Codes des éditions publiées (mis en cache 5 min : consultés à chaque navigation)."""
+    codes = cache.get("salon_bible:editions")
+    if codes is None:
+        from bible.services import editions_disponibles
+        codes = list(editions_disponibles().values_list("code", flat=True))
+        cache.set("salon_bible:editions", codes, 300)
+    return codes
+
+
 def references(livre, chapitre, verset):
     """Position dans chaque édition publiée : {code: [chapitre, verset] | None}."""
     from bible.correspondances import depuis_reference
-    from bible.services import editions_disponibles
-    return {e.code: (list(r) if (r := depuis_reference(e.code, livre, chapitre, verset)) else None)
-            for e in editions_disponibles()}
+    return {code: (list(r) if (r := depuis_reference(code, livre, chapitre, verset)) else None)
+            for code in editions_publiees()}
 
 
 def position_valide(p):
     """Référence vérifiée : édition publiée, livre et chapitre existants ; convertie en toutes éditions."""
     from bible.correspondances import vers_reference
     from bible.livres import PAR_CODE
-    from bible.services import edition_ou_none
     if not isinstance(p, dict):
         return None
     version, livre = str(p.get("version", ""))[:16], str(p.get("livre", "")).upper()[:3]
@@ -77,7 +85,7 @@ def position_valide(p):
         fin = int(p["fin"]) if p.get("fin") else None
     except (TypeError, ValueError):
         return None
-    if livre not in PAR_CODE or not edition_ou_none(version) or not 1 <= chapitre <= 150 or not 1 <= verset <= 200:
+    if livre not in PAR_CODE or version not in editions_publiees() or not 1 <= chapitre <= 150 or not 1 <= verset <= 200:
         return None
     ref = vers_reference(version, livre, chapitre, verset) or (chapitre, verset)
     return {"version": version, "livre": livre, "chapitre": chapitre, "verset": verset,
@@ -110,7 +118,7 @@ def exclure_du_direct(pk, uid):
         return
     etat = lire_etat(s)
     if etat.get("lecteur") == uid:
-        etat["lecteur"] = s.organisateur_id
+        etat["lecteur"], etat["lecteur_nom"] = s.organisateur_id, None
         etat = ecrire_etat(pk, etat)
     _diffuser_sync(pk, {"type": "exclusion", "uid": uid})
     _diffuser_sync(pk, {"type": "etat", **etat})
@@ -124,7 +132,7 @@ def participant_parti(pk, uid):
         return
     etat = lire_etat(s)
     if etat.get("lecteur") == uid and uid != s.organisateur_id and str(uid) not in (cache.get(_cle_presents(pk)) or {}):
-        etat["lecteur"] = s.organisateur_id
+        etat["lecteur"], etat["lecteur_nom"] = s.organisateur_id, None
         _diffuser_sync(pk, {"type": "etat", **ecrire_etat(pk, etat)})
 
 
@@ -253,10 +261,10 @@ class LiveBibleConsumer(AsyncJsonWebsocketConsumer):
         etat = lire_etat(s)
         from .salons import nom
         from django.contrib.auth import get_user_model
-        lecteur = get_user_model().objects.filter(pk=etat.get("lecteur")).first()
+        lecteur = None if etat.get("lecteur_nom") else get_user_model().objects.filter(pk=etat.get("lecteur")).first()
         carnet = [{"id": n.pk, "auteur": nom(n.auteur), "reference": n.reference, "texte": n.texte,
                    "date": n.created_at.isoformat()} for n in s.carnet.select_related("auteur").order_by("-created_at")[:50]]
-        return {"type": "etat", **etat, "lecteur_nom": nom(lecteur) if lecteur else None,
+        return {"type": "etat", **etat, "lecteur_nom": etat.get("lecteur_nom") or (nom(lecteur) if lecteur else None),
                 "preparation": s.preparation, "carnet": list(reversed(carnet)),
                 "moi": {"uid": self.uid, "lecture_seule": self.lecture_seule, "animateur": getattr(self, "animateur", False),
                         "peut_piloter": self.uid is not None and etat.get("lecteur") == self.uid}}
@@ -275,17 +283,17 @@ class LiveBibleConsumer(AsyncJsonWebsocketConsumer):
         return resultat.get("reponse")
 
     def _appliquer(self, t, m):
+        from django.contrib.auth import get_user_model
+
         from .models import EvenementSalon, NoteCarnetSalon, SalonPriere
         from .salons import nom
-        s = SalonPriere.objects.select_related("organisateur").get(pk=self.pk)
+        s = SalonPriere.objects.only("pk", "organisateur_id", "preparation").get(pk=self.pk)
         etat = lire_etat(s)
-        moi = s.inscriptions.filter(user_id=self.uid).select_related("user").first()
-        mon_nom = nom(moi.user) if moi else nom(s.organisateur)
-        animateur = s.organisateur_id == self.uid or s.moderateurs.filter(pk=self.uid).exists()
         if t in PILOTAGE and etat.get("lecteur") != self.uid:
             return {"erreur": "Seul le lecteur en cours pilote la Bible."}
-        if t in ANIMATION and not animateur:
+        if t in ANIMATION and not (s.organisateur_id == self.uid or s.moderateurs.filter(pk=self.uid).exists()):
             return {"erreur": "Réservé à l'organisateur et aux co-organisateurs."}
+        mon_nom = nom(get_user_model().objects.filter(pk=self.uid).first()) if t in ("confier", "proposer", "carnet") else ""
         if t == "naviguer":
             position = position_valide(m.get("position"))
             if position is None:
@@ -297,8 +305,7 @@ class LiveBibleConsumer(AsyncJsonWebsocketConsumer):
             v = m.get("verset")
             etat["defilement"] = int(v) if str(v).isdigit() and 0 < int(v) <= 200 else None
         elif t == "comparer":
-            from bible.services import editions_disponibles
-            codes = set(editions_disponibles().values_list("code", flat=True))
+            codes = set(editions_publiees())
             etat["comparer"] = [c for c in (m.get("versions") or []) if c in codes][:3]
         elif t == "audio":
             a = m.get("audio") or {}
@@ -327,10 +334,10 @@ class LiveBibleConsumer(AsyncJsonWebsocketConsumer):
                 return {"erreur": "Aucune demande de lecture en attente."}
             etat["demande"] = None
             if t == "accepter_lecture":
-                etat["lecteur"] = self.uid
+                etat["lecteur"], etat["lecteur_nom"] = self.uid, demande.get("nom")
             EvenementSalon.objects.create(salon=s, type=f"bible_{t}", acteur_id=self.uid)
         elif t == "reprendre":
-            etat.update(lecteur=self.uid, demande=None)
+            etat.update(lecteur=self.uid, demande=None, lecteur_nom=nom(get_user_model().objects.filter(pk=self.uid).first()))
             EvenementSalon.objects.create(salon=s, type="bible_reprendre", acteur_id=self.uid)
         elif t == "proposer":
             position = position_valide(m.get("position"))
@@ -369,8 +376,7 @@ class LiveBibleConsumer(AsyncJsonWebsocketConsumer):
         else:
             return None
         etat = ecrire_etat(self.pk, etat)
-        from django.contrib.auth import get_user_model
-        message = {"type": "etat", **etat, "lecteur_nom": nom(get_user_model().objects.filter(pk=etat.get("lecteur")).first())}
+        message = {"type": "etat", **etat}
         if t in ("preparer", "retenir"):
             message["preparation"] = s.preparation
         return {"diffuser": [message]}
@@ -388,7 +394,7 @@ class LiveBibleConsumer(AsyncJsonWebsocketConsumer):
         etat = lire_etat(s)
         changer = False
         if etat.get("lecteur") == self.uid and self.uid != s.organisateur_id:
-            etat["lecteur"], changer = s.organisateur_id, True
+            etat["lecteur"], etat["lecteur_nom"], changer = s.organisateur_id, None, True
         if (etat.get("demande") or {}).get("cible") == self.uid:
             etat["demande"], changer = None, True
         if changer:
