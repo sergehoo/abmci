@@ -85,6 +85,7 @@ export function useLiveBible(salon: number, { projection, actif = true }: { proj
     surligner: (versets: number[]) => envoyer({ type: "surligner", versets }),
     defiler: (verset: number) => envoyer({ type: "defiler", verset }),
     comparer: (versions: string[]) => envoyer({ type: "comparer", versions }),
+    audio: (etat: "lecture" | "pause", verset: number | null, vitesse = 1) => envoyer({ type: "audio", audio: { etat, verset, vitesse } }),
     confier: (cible: number) => envoyer({ type: "confier", cible }),
     reprendre: () => envoyer({ type: "reprendre" }),
     repondre: (accepter: boolean) => { setDemandePar(null); envoyer({ type: accepter ? "accepter_lecture" : "refuser_lecture" }); },

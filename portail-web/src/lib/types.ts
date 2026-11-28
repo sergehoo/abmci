@@ -404,6 +404,7 @@ export type EtatLiveBible = {
   position: PositionBible | null;
   surlignes: number[];
   comparer: string[];
+  audio?: { etat: "lecture" | "pause"; verset: number | null; vitesse: number };
   defilement: number | null;
   propositions: { id: string; uid: number; auteur: string; position: PositionBible; note: string }[];
   preparation?: (PositionBible & { note?: string })[];

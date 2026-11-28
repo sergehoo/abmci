@@ -100,6 +100,7 @@ describe("INN-12 — Salon de prière 2.0 (portail)", () => {
       "/bible/versions/": [{ code: "LSG", nom: "Louis Segond", langue: "fr", disponible: true }],
       "/bible/LSG/livres/": [{ code: "JHN", nom: "Jean", chapitres: 21 }],
       "/bible/LSG/JHN/3/": { version: "LSG", langue: "fr", livre: "JHN", nom: "Jean", chapitre: 3, versets: [{ numero: 16, texte: "Car Dieu a tant aimé le monde" }], precedent: null, suivant: null },
+      "/bible/KJV/JHN/3/": { version: "KJV", langue: "en", livre: "JHN", nom: "John", chapitre: 3, versets: [{ numero: 16, texte: "For God so loved the world" }], precedent: null, suivant: null },
     }, appels);
     renderRoutes(routes, "/espace/salons/9");
     const user = userEvent.setup();
@@ -133,6 +134,9 @@ describe("INN-12 — Salon de prière 2.0 (portail)", () => {
       propositions: [], position: { version: "LSG", livre: "JHN", chapitre: 3, verset: 16, references: { LSG: [3, 16] } }, moi: { uid: 7, lecture_seule: false, animateur: true, peut_piloter: false } });
     expect(await screen.findByText("Car Dieu a tant aimé le monde")).toBeInTheDocument();
     expect(screen.getByText("Lecteur : Pasteur")).toBeInTheDocument();
+    // comparaison multiversion choisie par le lecteur (delta) : le verset KJV s'affiche sous le verset LSG
+    ws.recevoir({ type: "etat", v: 2, comparer: ["KJV"] });
+    expect(await screen.findByText("For God so loved the world")).toBeInTheDocument();
     ws.recevoir({ type: "demande_lecture", cible: 7, par: "Pasteur" });
     await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Accepter" }));
     expect(ws.envoyes.at(-1)).toEqual({ type: "accepter_lecture" });
