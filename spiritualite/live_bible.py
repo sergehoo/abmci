@@ -1,0 +1,395 @@
+"""Live Bible collaborative dans les salons de prière (INN-12 + INN-32) : `wss://…/ws/salons/<id>/bible/`.
+
+L'organisateur pilote la Bible de tous (édition, livre, chapitre, versets, défilement, surlignage, comparaison,
+audio) ou **confie la lecture** à un participant (qui accepte ou refuse) ; un seul lecteur à la fois ; l'organisateur
+reprend la main quand il veut ; si le lecteur se déconnecte, la lecture revient automatiquement à l'organisateur.
+Les participants suivent ou lisent librement chez eux puis se resynchronisent ; ils peuvent proposer un passage.
+
+On synchronise des **références** (jamais des pixels) : chaque position porte sa correspondance dans toutes les
+éditions publiées (numérotations différentes). État par salon dans le cache partagé (Redis en production),
+versionné ; instantané complet à la connexion et à la reconnexion. Permissions vérifiées côté serveur,
+cloisonnement par salon, limitation de débit par connexion, journal des délégations. Aucun enregistrement audio.
+
+Authentification (premier message, comme la messagerie) : {"type": "auth", "token"|"ticket"|"projection": "…"} ;
+le lien de projection donne un accès en lecture seule sans compte, limité dans le temps."""
+import asyncio
+import json
+import time
+
+from channels.db import database_sync_to_async
+from channels.generic.websocket import AsyncJsonWebsocketConsumer
+from django.core.cache import cache
+
+DELAI_AUTH = 10
+TAILLE_MAX = 4096
+RAFALE, FENETRE = 30, 10.0  # 30 messages par tranche de 10 s et par connexion
+MAX_PROPOSITIONS = 30
+PILOTAGE = {"naviguer", "surligner", "defiler", "comparer", "audio"}
+ANIMATION = {"confier", "reprendre", "preparer", "retenir", "ecarter"}
+
+
+def groupe(pk):
+    return f"salon_bible_{pk}"
+
+
+def _cle(pk):
+    return f"salon_bible:{pk}:etat"
+
+
+def _cle_presents(pk):
+    return f"salon_bible:{pk}:presents"
+
+
+def etat_initial(s):
+    return {"v": 0, "organisateur": s.organisateur_id, "lecteur": s.organisateur_id, "demande": None,
+            "position": None, "surlignes": [], "comparer": [], "audio": {"etat": "pause", "verset": None, "vitesse": 1.0},
+            "defilement": None, "propositions": []}
+
+
+def lire_etat(s):
+    return cache.get(_cle(s.pk)) or etat_initial(s)
+
+
+def ecrire_etat(pk, etat):
+    etat["v"] = int(etat.get("v", 0)) + 1
+    cache.set(_cle(pk), etat, 24 * 3600)
+    return etat
+
+
+def references(livre, chapitre, verset):
+    """Position dans chaque édition publiée : {code: [chapitre, verset] | None}."""
+    from bible.correspondances import depuis_reference
+    from bible.services import editions_disponibles
+    return {e.code: (list(r) if (r := depuis_reference(e.code, livre, chapitre, verset)) else None)
+            for e in editions_disponibles()}
+
+
+def position_valide(p):
+    """Référence vérifiée : édition publiée, livre et chapitre existants ; convertie en toutes éditions."""
+    from bible.correspondances import vers_reference
+    from bible.livres import PAR_CODE
+    from bible.services import edition_ou_none
+    if not isinstance(p, dict):
+        return None
+    version, livre = str(p.get("version", ""))[:16], str(p.get("livre", "")).upper()[:3]
+    try:
+        chapitre, verset = int(p.get("chapitre")), int(p.get("verset") or 1)
+        fin = int(p["fin"]) if p.get("fin") else None
+    except (TypeError, ValueError):
+        return None
+    if livre not in PAR_CODE or not edition_ou_none(version) or not 1 <= chapitre <= 150 or not 1 <= verset <= 200:
+        return None
+    ref = vers_reference(version, livre, chapitre, verset) or (chapitre, verset)
+    return {"version": version, "livre": livre, "chapitre": chapitre, "verset": verset,
+            "fin": fin if fin and verset <= fin <= 200 else None, "reference": list(ref),
+            "references": references(livre, *ref)}
+
+
+def _incrementer_presence(pk, uid, delta):
+    presents = cache.get(_cle_presents(pk)) or {}
+    presents[str(uid)] = max(0, presents.get(str(uid), 0) + delta)
+    if not presents[str(uid)]:
+        presents.pop(str(uid))
+    cache.set(_cle_presents(pk), presents, 24 * 3600)
+    return presents
+
+
+def _diffuser_sync(pk, message):
+    from asgiref.sync import async_to_sync
+    from channels.layers import get_channel_layer
+    couche = get_channel_layer()
+    if couche is not None:
+        async_to_sync(couche.group_send)(groupe(pk), {"type": "diffusion", "data": message})
+
+
+def exclure_du_direct(pk, uid):
+    """Appelé par la modération : ferme la Live Bible du membre exclu et lui retire la lecture."""
+    from .models import SalonPriere
+    s = SalonPriere.objects.filter(pk=pk).first()
+    if s is None:
+        return
+    etat = lire_etat(s)
+    if etat.get("lecteur") == uid:
+        etat["lecteur"] = s.organisateur_id
+        etat = ecrire_etat(pk, etat)
+    _diffuser_sync(pk, {"type": "exclusion", "uid": uid})
+    _diffuser_sync(pk, {"type": "etat", **etat})
+
+
+def participant_parti(pk, uid):
+    """Le lecteur a quitté la salle audio et la Live Bible : la lecture revient à l'organisateur."""
+    from .models import SalonPriere
+    s = SalonPriere.objects.filter(pk=pk).first()
+    if s is None:
+        return
+    etat = lire_etat(s)
+    if etat.get("lecteur") == uid and uid != s.organisateur_id and str(uid) not in (cache.get(_cle_presents(pk)) or {}):
+        etat["lecteur"] = s.organisateur_id
+        _diffuser_sync(pk, {"type": "etat", **ecrire_etat(pk, etat)})
+
+
+class LiveBibleConsumer(AsyncJsonWebsocketConsumer):
+    async def connect(self):
+        self.pk = int(self.scope["url_route"]["kwargs"]["pk"])
+        self.uid = None
+        self.lecture_seule = False
+        self.pret = False
+        self.horodatages = []
+        await self.accept()
+        self._garde = asyncio.ensure_future(self._expiration())
+
+    async def _expiration(self):
+        await asyncio.sleep(DELAI_AUTH)
+        if not self.pret:
+            await self.close(code=4401)
+
+    async def disconnect(self, code):
+        if getattr(self, "_garde", None):
+            self._garde.cancel()
+        if self.pret:
+            await self.channel_layer.group_discard(groupe(self.pk), self.channel_name)
+            if self.uid is not None:
+                await self._depart()
+
+    async def receive(self, text_data=None, bytes_data=None, **kwargs):
+        if bytes_data is not None or text_data is None or len(text_data) > TAILLE_MAX:
+            await self.send_json({"type": "erreur", "message": "Message refusé."})
+            return
+        maintenant = time.monotonic()
+        self.horodatages = [t for t in self.horodatages if maintenant - t < FENETRE] + [maintenant]
+        if len(self.horodatages) > RAFALE:
+            await self.send_json({"type": "erreur", "message": "Trop de messages : patientez quelques secondes."})
+            return
+        try:
+            contenu = json.loads(text_data)
+        except ValueError:
+            return
+        if isinstance(contenu, dict):
+            await self.receive_json(contenu)
+
+    async def receive_json(self, m, **kwargs):
+        t = m.get("type")
+        if not self.pret:
+            if t == "auth":
+                await self._authentifier(m)
+            return
+        if t == "ping":
+            await self.send_json({"type": "pong"})
+            return
+        if t == "synchroniser":
+            await self.send_json(await self._instantane())
+            return
+        if self.lecture_seule:
+            return
+        reponse = await self._action(t, m)
+        if reponse:
+            await self.send_json(reponse)
+
+    async def diffusion(self, event):
+        data = event["data"]
+        if data.get("type") == "exclusion":
+            if self.uid is not None and data.get("uid") == self.uid:
+                await self.send_json({"type": "exclu"})
+                await self.close(code=4403)
+            return
+        if data.get("type") == "demande_lecture" and data.get("cible") != self.uid:
+            return  # proposition de lecture : seulement pour la personne visée
+        await self.send_json(data)
+
+    async def _authentifier(self, m):
+        acces = await self._acces(m.get("token"), m.get("ticket"), m.get("projection"))
+        if acces is None:
+            await self.close(code=4401)
+            return
+        self.uid, self.lecture_seule, self.animateur, self.organisateur_id = acces
+        self.pret = True
+        await self.channel_layer.group_add(groupe(self.pk), self.channel_name)
+        if self.uid is not None:
+            await database_sync_to_async(_incrementer_presence)(self.pk, self.uid, 1)
+        await self.send_json(await self._instantane())
+
+    @database_sync_to_async
+    def _acces(self, token, ticket, projection):
+        from .models import SalonPriere
+        if isinstance(projection, str) and projection:
+            from .salons import salon_de_projection
+            s = salon_de_projection(projection)
+            return (None, True, False, s.organisateur_id) if s and s.pk == self.pk else None
+        from messagerie.consumers import jeton_toujours_valide
+        from django.contrib.auth import get_user_model
+        from rbac.services import flags_for
+        user = None
+        if isinstance(ticket, str) and ticket:
+            from portail.membre import utilisateur_du_ticket
+            uid = utilisateur_du_ticket(ticket)
+            user = get_user_model().objects.filter(pk=uid, is_active=True).first() if uid else None
+        elif isinstance(token, str) and token:
+            from rest_framework_simplejwt.exceptions import TokenError
+            from rest_framework_simplejwt.tokens import AccessToken
+            try:
+                jeton = AccessToken(token)
+                user = get_user_model().objects.filter(pk=jeton["user_id"], is_active=True).first()
+                if user and not jeton_toujours_valide(jeton, user):
+                    user = None
+            except (TokenError, KeyError):
+                user = None
+        if user is None or not flags_for(user).get("salons_priere"):
+            return None
+        s = SalonPriere.objects.filter(pk=self.pk, annule=False).first()
+        if s is None:
+            return None
+        animateur = s.est_animateur(user)
+        insc = s.inscriptions.filter(user=user).first()
+        if insc and insc.exclu:
+            return None
+        if not animateur and not (insc and insc.participe):
+            return None  # réservé aux participants du salon (cloisonnement)
+        return user.pk, False, animateur, s.organisateur_id
+
+    @database_sync_to_async
+    def _instantane(self):
+        from .models import SalonPriere
+        s = SalonPriere.objects.get(pk=self.pk)
+        etat = lire_etat(s)
+        from .salons import nom
+        from django.contrib.auth import get_user_model
+        lecteur = get_user_model().objects.filter(pk=etat.get("lecteur")).first()
+        carnet = [{"id": n.pk, "auteur": nom(n.auteur), "reference": n.reference, "texte": n.texte,
+                   "date": n.created_at.isoformat()} for n in s.carnet.select_related("auteur").order_by("-created_at")[:50]]
+        return {"type": "etat", **etat, "lecteur_nom": nom(lecteur) if lecteur else None,
+                "preparation": s.preparation, "carnet": list(reversed(carnet)),
+                "moi": {"uid": self.uid, "lecture_seule": self.lecture_seule, "animateur": getattr(self, "animateur", False),
+                        "peut_piloter": self.uid is not None and etat.get("lecteur") == self.uid}}
+
+    async def _diffuser(self, message):
+        await self.channel_layer.group_send(groupe(self.pk), {"type": "diffusion", "data": message})
+
+    async def _action(self, t, m):
+        resultat = await database_sync_to_async(self._appliquer)(t, m)
+        if resultat is None:
+            return None
+        if "erreur" in resultat:
+            return {"type": "erreur", "message": resultat["erreur"]}
+        for message in resultat.get("diffuser", []):
+            await self._diffuser(message)
+        return resultat.get("reponse")
+
+    def _appliquer(self, t, m):
+        from .models import EvenementSalon, NoteCarnetSalon, SalonPriere
+        from .salons import nom
+        s = SalonPriere.objects.select_related("organisateur").get(pk=self.pk)
+        etat = lire_etat(s)
+        moi = s.inscriptions.filter(user_id=self.uid).select_related("user").first()
+        mon_nom = nom(moi.user) if moi else nom(s.organisateur)
+        animateur = s.organisateur_id == self.uid or s.moderateurs.filter(pk=self.uid).exists()
+        if t in PILOTAGE and etat.get("lecteur") != self.uid:
+            return {"erreur": "Seul le lecteur en cours pilote la Bible."}
+        if t in ANIMATION and not animateur:
+            return {"erreur": "Réservé à l'organisateur et aux co-organisateurs."}
+        if t == "naviguer":
+            position = position_valide(m.get("position"))
+            if position is None:
+                return {"erreur": "Passage invalide ou édition indisponible."}
+            etat.update(position=position, surlignes=[], defilement=position["verset"])
+        elif t == "surligner":
+            etat["surlignes"] = sorted({int(v) for v in (m.get("versets") or []) if str(v).isdigit() and 0 < int(v) <= 200})[:50]
+        elif t == "defiler":
+            v = m.get("verset")
+            etat["defilement"] = int(v) if str(v).isdigit() and 0 < int(v) <= 200 else None
+        elif t == "comparer":
+            from bible.services import editions_disponibles
+            codes = set(editions_disponibles().values_list("code", flat=True))
+            etat["comparer"] = [c for c in (m.get("versions") or []) if c in codes][:3]
+        elif t == "audio":
+            a = m.get("audio") or {}
+            v = a.get("verset")
+            try:
+                vitesse = min(max(float(a.get("vitesse", 1.0)), 0.5), 2.0)
+            except (TypeError, ValueError):
+                vitesse = 1.0
+            etat["audio"] = {"etat": "lecture" if a.get("etat") == "lecture" else "pause",
+                             "verset": int(v) if str(v).isdigit() else None, "vitesse": vitesse}
+        elif t == "confier":
+            try:
+                cible = int(m.get("cible"))
+            except (TypeError, ValueError):
+                return {"erreur": "Participant invalide."}
+            insc = s.inscriptions.filter(user_id=cible, exclu=False).select_related("user").first()
+            if insc is None or not insc.participe or str(cible) not in (cache.get(_cle_presents(self.pk)) or {}):
+                return {"erreur": "Ce participant n'est pas connecté au salon."}
+            etat["demande"] = {"cible": cible, "nom": nom(insc.user)}
+            EvenementSalon.objects.create(salon=s, type="bible_confier", acteur_id=self.uid, cible_id=cible)
+            return {"diffuser": [{"type": "demande_lecture", "cible": cible, "par": mon_nom},
+                                 {"type": "etat", **ecrire_etat(self.pk, etat)}]}
+        elif t in ("accepter_lecture", "refuser_lecture"):
+            demande = etat.get("demande") or {}
+            if demande.get("cible") != self.uid:
+                return {"erreur": "Aucune demande de lecture en attente."}
+            etat["demande"] = None
+            if t == "accepter_lecture":
+                etat["lecteur"] = self.uid
+            EvenementSalon.objects.create(salon=s, type=f"bible_{t}", acteur_id=self.uid)
+        elif t == "reprendre":
+            etat.update(lecteur=self.uid, demande=None)
+            EvenementSalon.objects.create(salon=s, type="bible_reprendre", acteur_id=self.uid)
+        elif t == "proposer":
+            position = position_valide(m.get("position"))
+            if position is None:
+                return {"erreur": "Passage invalide."}
+            proposition = {"id": f"{int(time.time() * 1000)}-{self.uid}", "uid": self.uid, "auteur": mon_nom,
+                           "position": position, "note": str(m.get("note") or "")[:200]}
+            etat["propositions"] = (etat.get("propositions") or [])[-(MAX_PROPOSITIONS - 1):] + [proposition]
+        elif t in ("retenir", "ecarter"):
+            ident = m.get("id")
+            proposition = next((p for p in etat.get("propositions") or [] if p["id"] == ident), None)
+            etat["propositions"] = [p for p in etat.get("propositions") or [] if p["id"] != ident]
+            if t == "retenir" and proposition:
+                s.preparation = (s.preparation or [])[-49:] + [{**proposition["position"], "note": proposition["note"],
+                                                                "propose_par": proposition["auteur"]}]
+                s.save(update_fields=["preparation"])
+        elif t == "preparer":
+            liste = []
+            for p in (m.get("preparation") or [])[:50]:
+                position = position_valide(p)
+                if position:
+                    liste.append({**position, "note": str((p or {}).get("note") or "")[:200]})
+            s.preparation = liste
+            s.save(update_fields=["preparation"])
+        elif t == "carnet":
+            texte = str(m.get("texte") or "").strip()[:2000]
+            position = position_valide(m.get("position")) if m.get("position") else None
+            if not texte and not position:
+                return {"erreur": "Note vide."}
+            from connais_eglise.balisage import est_spam
+            if est_spam(texte):
+                return {"erreur": "Note refusée."}
+            n = NoteCarnetSalon.objects.create(salon=s, auteur_id=self.uid, texte=texte, reference=position or {})
+            return {"diffuser": [{"type": "carnet", "note": {"id": n.pk, "auteur": mon_nom, "reference": n.reference,
+                                                             "texte": n.texte, "date": n.created_at.isoformat()}}]}
+        else:
+            return None
+        etat = ecrire_etat(self.pk, etat)
+        from django.contrib.auth import get_user_model
+        message = {"type": "etat", **etat, "lecteur_nom": nom(get_user_model().objects.filter(pk=etat.get("lecteur")).first())}
+        if t in ("preparer", "retenir"):
+            message["preparation"] = s.preparation
+        return {"diffuser": [message]}
+
+    async def _depart(self):
+        presents = await database_sync_to_async(_incrementer_presence)(self.pk, self.uid, -1)
+        if str(self.uid) not in presents:
+            await database_sync_to_async(self._rendre_la_main)()
+
+    def _rendre_la_main(self):
+        from .models import SalonPriere
+        s = SalonPriere.objects.filter(pk=self.pk).first()
+        if s is None:
+            return
+        etat = lire_etat(s)
+        changer = False
+        if etat.get("lecteur") == self.uid and self.uid != s.organisateur_id:
+            etat["lecteur"], changer = s.organisateur_id, True
+        if (etat.get("demande") or {}).get("cible") == self.uid:
+            etat["demande"], changer = None, True
+        if changer:
+            _diffuser_sync(self.pk, {"type": "etat", **ecrire_etat(self.pk, etat)})

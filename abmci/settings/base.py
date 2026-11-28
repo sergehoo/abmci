@@ -206,8 +206,17 @@ REST_FRAMEWORK = {
         "bible-sync": os.getenv("THROTTLE_BIBLE_SYNC_RATE", "60/min"),
         "parcours-groupe": os.getenv("THROTTLE_PARCOURS_GROUPE_RATE", "30/hour"),
         "parcours-messages": os.getenv("THROTTLE_PARCOURS_MESSAGES_RATE", "60/hour"),
+        "salons-creation": os.getenv("THROTTLE_SALONS_CREATION_RATE", "20/day"),
+        "salons-invitation": os.getenv("THROTTLE_SALONS_INVITATION_RATE", "60/hour"),
+        "salons-jeton": os.getenv("THROTTLE_SALONS_JETON_RATE", "30/min"),
+        "salons-moderation": os.getenv("THROTTLE_SALONS_MODERATION_RATE", "120/min"),
     },
 }
+
+# Salons de prière 2.0 (INN-12) : serveur LiveKit auto-hébergé (SFU WebRTC + TURN). Secrets hors dépôt.
+LIVEKIT_URL = os.getenv("LIVEKIT_URL", "")  # wss://salons.exemple.org
+LIVEKIT_API_KEY = os.getenv("LIVEKIT_API_KEY", "")
+LIVEKIT_API_SECRET = os.getenv("LIVEKIT_API_SECRET", "")
 
 # Administration React (PWA servie sous /console/, build Vite dans console-web/dist)
 CONSOLE_DIST_DIR = Path(os.getenv("CONSOLE_DIST_DIR", BASE_DIR / "console-web" / "dist"))
@@ -340,6 +349,11 @@ LOGGING = {
 CELERY_BEAT_SCHEDULE = {
     # Stories expirées depuis plus de 7 jours : fichiers et lignes supprimés (03:30)
     # Rappels des rendez-vous pastoraux confirmés (veille et heure précédente)
+    # Salons de prière : rappels J-1, H-1, 15 min, 5 min et début (idempotents)
+    "rappels-salons-priere": {
+        "task": "spiritualite.tasks.rappels_salons",
+        "schedule": crontab(minute="*"),
+    },
     "rappels-rendez-vous-pastoraux": {
         "task": "pastorale.tasks.envoyer_rappels",
         "schedule": crontab(minute="*/15"),

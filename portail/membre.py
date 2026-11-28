@@ -83,6 +83,16 @@ class TicketMessagerieView(EspaceView):
                          "validite": DUREE_TICKET_WS})
 
 
+class TicketSalonsView(EspaceView):
+    """Même ticket (60 s) pour la Live Bible des salons de prière (WebSocket authentifié sans cookie)."""
+
+    def get(self, request):
+        if not flags_for(request.user).get("salons_priere"):
+            raise NotFound("Salons de prière non ouverts.")
+        return Response({"ticket": signing.dumps({"u": request.user.pk}, salt=SEL_TICKET_WS),
+                         "validite": DUREE_TICKET_WS})
+
+
 def utilisateur_du_ticket(ticket):
     try:
         return int(signing.loads(ticket, salt=SEL_TICKET_WS, max_age=DUREE_TICKET_WS)["u"])

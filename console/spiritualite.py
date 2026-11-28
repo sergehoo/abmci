@@ -312,18 +312,28 @@ class SalonSerializer(serializers.Serializer):
     visibilite = serializers.ChoiceField(choices=SalonPriere.Visibilite.choices, default=SalonPriere.Visibilite.TOUS)
     debut = serializers.DateTimeField()
     duree_minutes = serializers.IntegerField(min_value=15, max_value=480, default=60)
-    lien_audio = serializers.URLField()
+    lien_audio = serializers.URLField(required=False, allow_blank=True, default="")
+    mode = serializers.ChoiceField(choices=SalonPriere.Mode.choices, default=SalonPriere.Mode.EXTERNE)
+    video = serializers.BooleanField(default=False)
+    partage_ecran = serializers.BooleanField(default=False)
+    parole_libre = serializers.BooleanField(default=True)
+    capacite = serializers.IntegerField(min_value=2, max_value=500, default=100)
+    annonce = serializers.BooleanField(default=False)
     moderateurs = serializers.ListField(child=serializers.IntegerField(), required=False, default=list, max_length=10)
     moderateurs_fideles = serializers.ListField(child=serializers.IntegerField(), required=False, default=list,
                                                 max_length=10, help_text="Fiches fidèles (sélecteur de la console)")
     repetition_semaines = serializers.IntegerField(min_value=0, max_value=12, default=0)
 
     def validate_lien_audio(self, v):
-        if not v.startswith("https://"):
+        if v and not v.startswith("https://"):
             raise serializers.ValidationError("Lien https attendu.")
         return v
 
     def validate(self, data):
+        if data["mode"] == SalonPriere.Mode.EXTERNE and not data.get("lien_audio"):
+            raise serializers.ValidationError({"lien_audio": "Lien https attendu (ou salle intégrée)."})
+        if data["visibilite"] in (SalonPriere.Visibilite.GROUPE, SalonPriere.Visibilite.PRIVE):
+            raise serializers.ValidationError({"visibilite": "La console programme des salons publics ou d'assemblée."})
         if data["visibilite"] == SalonPriere.Visibilite.ASSEMBLEE and not data.get("eglise"):
             raise serializers.ValidationError({"eglise": "Précisez l'assemblée."})
         if data["debut"] < timezone.now():
@@ -338,6 +348,9 @@ def _salon(request, s):
             "eglise": {"id": s.eglise_id, "name": s.eglise.name} if s.eglise_id else None, "annule": s.annule,
             "moderateurs": [{"id": m.pk, "nom": (m.get_full_name() or m.username).strip()} for m in s.moderateurs.all()],
             "inscrits": getattr(s, "nb_inscrits", None),
+            "mode": s.mode, "statut": s.statut, "annonce": s.annonce, "video": s.video, "capacite": s.capacite,
+            "organisateur": (s.organisateur.get_full_name() or s.organisateur.username).strip() if s.organisateur_id else None,
+            "connectes": getattr(s, "nb_connectes", None),
             "droits": {a: _peut(g, "evenements", a, s.eglise_id) for a in ("update", "delete")}}
 
 
@@ -346,8 +359,12 @@ class SalonsBase(ConsoleAPIView):
 
     def visibles(self):
         scope = self.request.grants.eglises_for("evenements.view")
-        qs = SalonPriere.objects.select_related("eglise").prefetch_related("moderateurs")
-        return qs if scope is None else qs.filter(Q(eglise__isnull=True) | Q(eglise_id__in=scope))
+        qs = SalonPriere.objects.select_related("eglise", "organisateur").prefetch_related("moderateurs")
+        # Salons privés et de groupe organisés par les membres : supervision au niveau national seulement
+        qs = qs if scope is None else qs.filter(Q(eglise__isnull=True) | Q(eglise_id__in=scope)).exclude(
+            visibilite__in=[SalonPriere.Visibilite.PRIVE, SalonPriere.Visibilite.GROUPE])
+        return qs.annotate(nb_connectes=Count("inscriptions", filter=Q(inscriptions__connecte_depuis__isnull=False),
+                                              distinct=True))
 
     def exiger(self, action, eglise_id):
         if not _peut(self.request.grants, "evenements", action, eglise_id):
@@ -356,7 +373,9 @@ class SalonsBase(ConsoleAPIView):
 
 class SalonsView(SalonsBase):
     def get(self, request):
-        qs = self.visibles().annotate(nb_inscrits=Count("inscriptions"))
+        qs = self.visibles().annotate(nb_inscrits=Count("inscriptions", distinct=True))
+        if request.query_params.get("statut") in ("programme", "en_direct", "termine"):
+            qs = qs.filter(statut=request.query_params["statut"])
         if request.query_params.get("periode") != "passes":
             qs = qs.filter(debut__gte=timezone.now() - timedelta(hours=8))
         pagination = ConsolePagination()
@@ -378,10 +397,16 @@ class SalonsView(SalonsBase):
                 s = SalonPriere.objects.create(
                     titre=v["titre"].strip(), sujets=v["sujets"], eglise=v["eglise"], visibilite=v["visibilite"],
                     debut=v["debut"] + timedelta(weeks=semaine), duree_minutes=v["duree_minutes"],
-                    lien_audio=v["lien_audio"], created_by=request.user, **({"serie": premier.serie} if premier else {}))
+                    lien_audio=v["lien_audio"], created_by=request.user, mode=v["mode"], video=v["video"],
+                    partage_ecran=v["partage_ecran"], parole_libre=v["parole_libre"], capacite=v["capacite"],
+                    annonce=v["annonce"], organisateur=request.user if v["mode"] == SalonPriere.Mode.INTEGRE else None,
+                    **({"serie": premier.serie} if premier else {}))
                 s.moderateurs.set(moderateurs)
                 premier = premier or s
                 crees.append(s)
+            if v["annonce"]:
+                from spiritualite.tasks import annoncer_salon
+                transaction.on_commit(lambda: annoncer_salon.delay(premier.pk))
         tracer(request, "creation_salons_priere", premier, nombre=len(crees))
         return Response({"crees": len(crees)}, status=status.HTTP_201_CREATED)
 
@@ -399,8 +424,15 @@ class SalonView(SalonsBase):
             s.lien_audio = lien
         if "sujets" in request.data:
             s.sujets = str(request.data["sujets"] or "")[:5000]
+        if request.data.get("terminer") and s.mode == SalonPriere.Mode.INTEGRE:
+            from spiritualite import livekit
+            try:
+                livekit.fermer(s.salle)
+            except livekit.ServiceIndisponible as e:
+                return Response({"detail": str(e)}, status=503)
+            s.statut, s.termine_le = SalonPriere.Statut.TERMINE, timezone.now()
         s.save()
-        tracer(request, "modification_salon_priere", s)
+        tracer(request, "modification_salon_priere", s, champs=sorted(request.data.keys()))
         return Response(_salon(request, self.visibles().annotate(nb_inscrits=Count("inscriptions")).get(pk=pk)))
 
     def delete(self, request, pk):
@@ -409,3 +441,35 @@ class SalonView(SalonsBase):
         tracer(request, "suppression_salon_priere", s)
         s.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class SalonJournalView(SalonsBase):
+    """Journal du salon (modération, délégations de lecture, démarrage, fin) pour la supervision."""
+
+    def get(self, request, pk):
+        s = get_object_or_404(self.visibles(), pk=pk)
+        nom = lambda u: (u.get_full_name() or u.username).strip() if u else None  # noqa: E731
+        return Response([{"type": e.type, "acteur": nom(e.acteur), "cible": nom(e.cible), "date": e.created_at}
+                         for e in s.evenements.exclude(type="jeton").select_related("acteur", "cible")[:300]])
+
+
+class SalonsStatistiquesView(SalonsBase):
+    """Indicateurs agrégés des 30 derniers jours (aucune donnée individuelle)."""
+
+    def get(self, request):
+        from django.db.models import Avg, Sum
+
+        from spiritualite import livekit
+        from spiritualite.models import InscriptionSalon
+        depuis = timezone.now() - timedelta(days=30)
+        qs = self.visibles().filter(debut__gte=depuis)
+        presences = InscriptionSalon.objects.filter(salon__in=qs, present_le__isnull=False)
+        return Response({
+            "salons": qs.count(), "integres": qs.filter(mode=SalonPriere.Mode.INTEGRE).count(),
+            "en_direct": self.visibles().filter(statut=SalonPriere.Statut.EN_DIRECT).count(),
+            "annules": qs.filter(annule=True).count(),
+            "participants_uniques": presences.values("user").distinct().count(),
+            "presence_moyenne_minutes": round((presences.aggregate(m=Avg("duree_presence"))["m"] or 0) / 60, 1),
+            "heures_de_priere": round((presences.aggregate(t=Sum("duree_presence"))["t"] or 0) / 3600, 1),
+            "salle_integree_configuree": livekit.configure(),
+        })

@@ -22,6 +22,7 @@ django.setup()
 django_asgi = get_asgi_application()
 
 from messagerie.routing import websocket_urlpatterns as messagerie_ws  # noqa: E402 (après django.setup)
+from spiritualite.routing import websocket_urlpatterns as salons_ws  # noqa: E402
 
 
 class OrigineNavigateurValidator(OriginValidator):
@@ -40,13 +41,13 @@ def _hotes_autorises():
     return hotes
 
 
-# Seule la messagerie (authentifiée par jeton / ticket) est exposée. La route générique de django-notifications
+# Seules la messagerie et la Live Bible des salons (authentifiées par jeton / ticket / lien de projection) sont exposées. La route générique de django-notifications
 # (« /<room_name> ») n'est plus montée : elle acceptait toute connexion anonyme et laissait rejoindre et alimenter
 # n'importe quel groupe de canaux (dont messagerie_<id>), sans qu'aucun client ne l'utilise.
 application = ProtocolTypeRouter({
     "http": django_asgi,
     "websocket": OrigineNavigateurValidator(
-        AuthMiddlewareStack(URLRouter(messagerie_ws)),
+        AuthMiddlewareStack(URLRouter(messagerie_ws + salons_ws)),
         _hotes_autorises(),
     ),
 })

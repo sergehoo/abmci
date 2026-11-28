@@ -225,6 +225,23 @@ class SalonPriere(models.Model):
     class Visibilite(models.TextChoices):
         TOUS = "tous", "Toute la communauté"
         ASSEMBLEE = "assemblee", "Mon assemblée"
+        GROUPE = "groupe", "Un groupe de la communauté"
+        PRIVE = "prive", "Privé (sur invitation)"
+
+    class Mode(models.TextChoices):
+        EXTERNE = "externe", "Lien externe (Jitsi, Meet, Zoom…)"
+        INTEGRE = "integre", "Salle intégrée (audio, vidéo facultative)"
+
+    class Statut(models.TextChoices):
+        PROGRAMME = "programme", "Programmé"
+        EN_DIRECT = "en_direct", "En direct"
+        TERMINE = "termine", "Terminé"
+
+    class Recurrence(models.TextChoices):
+        AUCUNE = "aucune", "Aucune"
+        QUOTIDIENNE = "quotidienne", "Chaque jour"
+        HEBDOMADAIRE = "hebdomadaire", "Chaque semaine"
+        MENSUELLE = "mensuelle", "Chaque mois"
 
     serie = models.UUIDField(default=uuid.uuid4, db_index=True, editable=False)
     titre = models.CharField(max_length=160)
@@ -234,11 +251,33 @@ class SalonPriere(models.Model):
     visibilite = models.CharField(max_length=10, choices=Visibilite.choices, default=Visibilite.TOUS)
     debut = models.DateTimeField(db_index=True)
     duree_minutes = models.PositiveSmallIntegerField(default=60)
-    lien_audio = models.URLField("lien du salon audio", help_text="https (Jitsi, Google Meet, Zoom, WhatsApp…)")
+    lien_audio = models.URLField("lien du salon audio", blank=True, default="",
+                                 help_text="Mode externe : https (Jitsi, Google Meet, Zoom, WhatsApp…)")
     moderateurs = models.ManyToManyField(settings.AUTH_USER_MODEL, blank=True, related_name="salons_moderes")
     annule = models.BooleanField(default=False)
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="+")
     created_at = models.DateTimeField(auto_now_add=True)
+    # Salon de prière 2.0 (INN-12) : salle intégrée (LiveKit / WebRTC), organisée par tout membre
+    mode = models.CharField(max_length=8, choices=Mode.choices, default=Mode.EXTERNE)
+    organisateur = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+                                     related_name="salons_organises")
+    groupe = models.ForeignKey("communaute.Groupe", on_delete=models.SET_NULL, null=True, blank=True,
+                               related_name="salons_priere")
+    statut = models.CharField(max_length=10, choices=Statut.choices, default=Statut.PROGRAMME, db_index=True)
+    recurrence = models.CharField(max_length=12, choices=Recurrence.choices, default=Recurrence.AUCUNE)
+    salle = models.CharField("salle (identifiant technique)", max_length=64, null=True, blank=True, unique=True)
+    video = models.BooleanField("vidéo autorisée", default=False)
+    partage_ecran = models.BooleanField("partage d'écran autorisé", default=False)
+    discussion = models.BooleanField("discussion écrite", default=True)
+    parole_libre = models.BooleanField("micros ouverts à tous", default=True,
+                                       help_text="Sinon, la parole est donnée par l'organisateur (main levée)")
+    capacite = models.PositiveSmallIntegerField(default=100)
+    annonce = models.BooleanField("annoncé à la communauté", default=False,
+                                  help_text="Notification de publication à la portée du salon (console seulement)")
+    preparation = models.JSONField("préparation de la Live Bible", default=list, blank=True)
+    demarre_le = models.DateTimeField(null=True, blank=True)
+    termine_le = models.DateTimeField(null=True, blank=True)
+    modifie_le = models.DateTimeField(auto_now=True)
 
     class Meta:
         ordering = ["debut"]
@@ -246,20 +285,84 @@ class SalonPriere(models.Model):
         verbose_name_plural = "salons de prière"
 
     def clean(self):
-        if self.lien_audio and not self.lien_audio.startswith("https://"):
+        if self.mode == self.Mode.EXTERNE and not (self.lien_audio or "").startswith("https://"):
             raise ValidationError({"lien_audio": "Lien https attendu."})
         if self.visibilite == self.Visibilite.ASSEMBLEE and not self.eglise_id:
             raise ValidationError({"eglise": "Précisez l'assemblée."})
+        if self.visibilite == self.Visibilite.GROUPE and not self.groupe_id:
+            raise ValidationError({"groupe": "Précisez le groupe."})
+
+    def save(self, *args, **kwargs):
+        if self.mode == self.Mode.INTEGRE and not self.salle:
+            self.salle = f"salon-{uuid.uuid4().hex}"
+        super().save(*args, **kwargs)
+
+    @property
+    def fin(self):
+        from datetime import timedelta
+        return self.debut + timedelta(minutes=self.duree_minutes)
+
+    def est_animateur(self, user):
+        """Organisateur ou co-organisateur (modérateur)."""
+        return bool(user and user.is_authenticated and (
+            self.organisateur_id == user.pk or self.moderateurs.filter(pk=user.pk).exists()))
 
     def __str__(self):
         return self.titre
 
 
 class InscriptionSalon(models.Model):
+    class Statut(models.TextChoices):
+        INSCRIT = "inscrit", "Inscrit"
+        INVITE = "invite", "Invité"
+        ACCEPTE = "accepte", "Invitation acceptée"
+        DECLINE = "decline", "Invitation déclinée"
+
     salon = models.ForeignKey(SalonPriere, on_delete=models.CASCADE, related_name="inscriptions")
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="salons_priere")
     rappel_envoye = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
+    statut = models.CharField(max_length=8, choices=Statut.choices, default=Statut.INSCRIT)
+    invite_par = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+                                   related_name="+")
+    rappels = models.JSONField("rappels envoyés", default=list, blank=True)
+    exclu = models.BooleanField(default=False)
+    present_le = models.DateTimeField(null=True, blank=True)
+    duree_presence = models.PositiveIntegerField("secondes de présence", default=0)
+    connecte_depuis = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["salon", "user"], name="inscription_salon_unique")]
+
+    @property
+    def participe(self):
+        return self.statut in (self.Statut.INSCRIT, self.Statut.ACCEPTE) and not self.exclu
+
+
+class EvenementSalon(models.Model):
+    """Journal du salon : modération, démarrage, fin, présences (webhooks idempotents par identifiant)."""
+    salon = models.ForeignKey(SalonPriere, on_delete=models.CASCADE, related_name="evenements")
+    type = models.CharField(max_length=40)
+    acteur = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+                               related_name="+")
+    cible = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+                              related_name="+")
+    details = models.JSONField(default=dict, blank=True)
+    cle_externe = models.CharField(max_length=80, null=True, blank=True, unique=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at"]
+        indexes = [models.Index(fields=["salon", "created_at"])]
+
+
+class NoteCarnetSalon(models.Model):
+    """Carnet de séance (Live Bible) : passages retenus et notes partagées avec les participants du salon."""
+    salon = models.ForeignKey(SalonPriere, on_delete=models.CASCADE, related_name="carnet")
+    auteur = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="+")
+    reference = models.JSONField(default=dict, blank=True)
+    texte = models.TextField(max_length=2000, blank=True, default="")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at"]

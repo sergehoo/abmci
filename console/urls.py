@@ -187,6 +187,9 @@ urlpatterns = [
     path("console/spiritualite/bible/", spiritualite.BibleLivresView.as_view(), name="bible-livres"),
     path("console/spiritualite/salons/", spiritualite.SalonsView.as_view(), name="salons"),
     path("console/spiritualite/salons/<int:pk>/", spiritualite.SalonView.as_view(), name="salon"),
+    path("console/spiritualite/salons/<int:pk>/journal/", spiritualite.SalonJournalView.as_view(), name="salon-journal"),
+    path("console/spiritualite/salons/statistiques/", spiritualite.SalonsStatistiquesView.as_view(),
+         name="salons-statistiques"),
     # Lot 07 : solidarité, financement participatif, bénévolat
     path("console/solidarite/demandes/", solidarite_console.DemandesView.as_view(), name="demandes-aide"),
     path("console/solidarite/demandes/<int:pk>/", solidarite_console.DemandeView.as_view(), name="demande-aide"),

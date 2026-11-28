@@ -1,7 +1,7 @@
 """API membre de la vie spirituelle, montée sous /api/v2/ (application, JWT)."""
 from django.urls import path
 
-from . import api
+from . import api, salons
 
 app_name = "spiritualite"
 
@@ -26,4 +26,11 @@ urlpatterns = [
     path("journal/<int:pk>/", api.NoteView.as_view(), name="note"),
     path("salons-priere/", api.SalonsView.as_view(), name="salons"),
     path("salons-priere/<int:pk>/inscription/", api.InscriptionSalonView.as_view(), name="salon-inscription"),
+    path("salons-priere/<int:pk>/", salons.SalonView.as_view(), name="salon"),
+    path("salons-priere/<int:pk>/inviter/", salons.InviterSalonView.as_view(), name="salon-inviter"),
+    path("salons-priere/<int:pk>/reponse/", salons.ReponseSalonView.as_view(), name="salon-reponse"),
+    path("salons-priere/<int:pk>/jeton/", salons.JetonView.as_view(), name="salon-jeton"),
+    path("salons-priere/<int:pk>/moderation/", salons.ModerationView.as_view(), name="salon-moderation"),
+    path("salons-priere/<int:pk>/projection/", salons.ProjectionView.as_view(), name="salon-projection"),
+    path("livekit/webhook/", salons.WebhookLiveKitView.as_view(), name="livekit-webhook"),
 ]

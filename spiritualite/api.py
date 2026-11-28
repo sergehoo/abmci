@@ -21,7 +21,6 @@ from rbac.services import flags_for
 from .models import (GroupeLecture, InscriptionPlan, InscriptionSalon, JourLu, JourPlan, MembreGroupeLecture,
                      MessageGroupeLecture, NoteJourPlan, NoteJournal, PlanLecture, SalonPriere)
 
-AVANT_OUVERTURE = timedelta(minutes=15)  # le lien du salon est communiqué 15 min avant le début
 
 
 class Base(APIView):
@@ -524,56 +523,7 @@ class ExportJournalView(JournalBase):
         return resp
 
 
-# ---- Salons de prière -------------------------------------------------------------------------------------
-class SalonsBase(Base):
-    flag = "salons_priere"
-    message_ferme = "Les salons de prière ne sont pas encore ouverts."
-
-    def visibles(self):
-        regles = Q(visibilite=SalonPriere.Visibilite.TOUS)
-        if self.eglise_id:
-            regles |= Q(visibilite=SalonPriere.Visibilite.ASSEMBLEE, eglise_id=self.eglise_id)
-        return SalonPriere.objects.filter(regles, annule=False)
+# ---- Salons de prière : voir salons.py (Salon de prière 2.0) ----------------------------------------------
 
 
-def salon(request, s, inscrits_ids):
-    maintenant = timezone.now()
-    fin = s.debut + timedelta(minutes=s.duree_minutes)
-    inscrit = s.pk in inscrits_ids
-    moderateur = any(m.pk == request.user.pk for m in s.moderateurs.all())
-    ouvert = s.debut - AVANT_OUVERTURE <= maintenant <= fin
-    return {
-        "id": s.pk, "titre": s.titre, "sujets": s.sujets, "debut": s.debut, "fin": fin,
-        "eglise": s.eglise.name if s.eglise_id else None, "visibilite": s.visibilite,
-        "moderateurs": [(m.get_full_name() or m.username).strip() for m in s.moderateurs.all()],
-        "inscrits": getattr(s, "nb_inscrits", None), "inscrit": inscrit, "en_cours": s.debut <= maintenant <= fin,
-        # Lien communiqué aux inscrits (et aux modérateurs) seulement, et peu avant le début
-        "lien": s.lien_audio if (inscrit or moderateur) and (ouvert or moderateur) else None,
-        "ouverture": s.debut - AVANT_OUVERTURE,
-    }
-
-
-class SalonsView(SalonsBase):
-    def get(self, request):
-        maintenant = timezone.now()
-        qs = [s for s in self.visibles().filter(debut__gte=maintenant - timedelta(hours=6), debut__lte=maintenant + timedelta(days=60))
-              .select_related("eglise").prefetch_related("moderateurs").annotate(nb_inscrits=Count("inscriptions"))
-              if s.debut + timedelta(minutes=s.duree_minutes) >= maintenant]
-        mes = set(InscriptionSalon.objects.filter(user=request.user, salon__in=[s.pk for s in qs])
-                  .values_list("salon_id", flat=True))
-        return Response([salon(request, s, mes) for s in qs[:100]])
-
-
-class InscriptionSalonView(SalonsBase):
-    def post(self, request, pk):
-        s = get_object_or_404(self.visibles(), pk=pk)
-        if s.debut + timedelta(minutes=s.duree_minutes) < timezone.now():
-            return Response({"detail": "Ce salon est terminé."}, status=400)
-        InscriptionSalon.objects.get_or_create(salon=s, user=request.user)
-        s = self.visibles().select_related("eglise").prefetch_related("moderateurs").annotate(
-            nb_inscrits=Count("inscriptions")).get(pk=pk)
-        return Response(salon(request, s, {s.pk}), status=status.HTTP_201_CREATED)
-
-    def delete(self, request, pk):
-        InscriptionSalon.objects.filter(salon_id=pk, user=request.user).delete()
-        return Response(status=status.HTTP_204_NO_CONTENT)
+from .salons import InscriptionSalonView, SalonsView  # noqa: E402,F401 (compatibilité des routes)

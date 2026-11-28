@@ -6,6 +6,7 @@ from console.views import CsrfView
 from messagerie import api as messagerie
 from pastorale import api as rendez_vous
 from spiritualite import api as spirituel
+from spiritualite import salons
 from event import api_v2 as evenements_v2
 from solidarite import api as solidarite_api
 from benevolat import api as benevolat_api
@@ -13,7 +14,7 @@ from benevolat import api as benevolat_api
 from api.views import RecuDonView
 
 from . import dons, espace, prieres, public, solidarite
-from .membre import TicketMessagerieView, pour_le_web as web
+from .membre import TicketMessagerieView, TicketSalonsView, pour_le_web as web
 
 app_name = "portail"
 
@@ -68,6 +69,7 @@ urlpatterns = [
     path("portail/communaute/groupes/", web(social.GroupesView).as_view(), name="groupes"),
     path("portail/communaute/groupes/<int:pk>/<str:action>/", web(social.AdhesionView).as_view(), name="adhesion"),
     path("portail/messagerie/ticket/", TicketMessagerieView.as_view(), name="messagerie-ticket"),
+    path("portail/salons-priere/ticket/", TicketSalonsView.as_view(), name="salons-ticket"),
     path("portail/messagerie/conversations/", web(messagerie.ConversationsView).as_view(), name="conversations"),
     path("portail/messagerie/conversations/<int:pk>/messages/", web(messagerie.MessagesView).as_view(),
          name="messages"),
@@ -110,6 +112,12 @@ urlpatterns = [
     path("portail/salons-priere/", web(spirituel.SalonsView).as_view(), name="salons"),
     path("portail/salons-priere/<int:pk>/inscription/", web(spirituel.InscriptionSalonView).as_view(),
          name="salon-inscription"),
+    path("portail/salons-priere/<int:pk>/", web(salons.SalonView).as_view(), name="salon"),
+    path("portail/salons-priere/<int:pk>/inviter/", web(salons.InviterSalonView).as_view(), name="salon-inviter"),
+    path("portail/salons-priere/<int:pk>/reponse/", web(salons.ReponseSalonView).as_view(), name="salon-reponse"),
+    path("portail/salons-priere/<int:pk>/jeton/", web(salons.JetonView).as_view(), name="salon-jeton"),
+    path("portail/salons-priere/<int:pk>/moderation/", web(salons.ModerationView).as_view(), name="salon-moderation"),
+    path("portail/salons-priere/<int:pk>/projection/", web(salons.ProjectionView).as_view(), name="salon-projection"),
     path("portail/attestations/", web(evenements_v2.MesAttestationsView).as_view(), name="attestations"),
     path("portail/evenements/<str:code>/attestation/", web(evenements_v2.AttestationView).as_view(),
          name="attestation"),
