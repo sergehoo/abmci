@@ -43,7 +43,7 @@ class QuizTests(BaseModules):
 
     def test_quiz_du_jour_correction_badges(self):
         self.valider()
-        version = BibleVersion.objects.create(code="LSG", name="Louis Segond 1910")
+        version = BibleVersion.objects.get_or_create(code="LSG", defaults={"name": "Louis Segond 1910"})[0]  # créée par bible 0003
         u = self.membre(eglise=None)
         c = self.jwt(u)
         jour = c.get(reverse("quiz:jour")).json()

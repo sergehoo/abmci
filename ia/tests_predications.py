@@ -46,7 +46,7 @@ class PredicationsTests(BaseModules):
 
     def setUp(self):
         super().setUp()
-        lsg = BibleVersion.objects.create(code="LSG", name="Louis Segond 1910")
+        lsg = BibleVersion.objects.get_or_create(code="LSG", defaults={"name": "Louis Segond 1910"})[0]  # créée par bible 0003
         BibleVerse.objects.create(version=lsg, book="Matthieu", chapter=18, verse=21, text="Alors Pierre s'approcha de lui, et dit…")
         BibleVerse.objects.create(version=lsg, book="Matthieu", chapter=18, verse=22, text="Jésus lui dit : Je ne te dis pas jusqu'à sept fois…")
         self.media = Media.objects.create(titre="Le pardon sans limite", type="video", youtube_id="abcDEF12345", publie=True,

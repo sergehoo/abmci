@@ -68,7 +68,7 @@ class AssistantTests(BaseModules):
 
     def setUp(self):
         super().setUp()
-        lsg = BibleVersion.objects.create(code="LSG", name="Louis Segond 1910")
+        lsg = BibleVersion.objects.get_or_create(code="LSG", defaults={"name": "Louis Segond 1910"})[0]  # créée par bible 0003
         BibleVerse.objects.create(version=lsg, book="Jean", chapter=3, verse=16,
                                   text="Car Dieu a tant aimé le monde qu'il a donné son Fils unique, afin que quiconque "
                                        "croit en lui ne périsse point, mais qu'il ait la vie éternelle.")
@@ -200,7 +200,7 @@ class ConfigurationIATests(BaseModules):
 
     def setUp(self):
         super().setUp()
-        lsg = BibleVersion.objects.create(code="LSG", name="Louis Segond 1910")
+        lsg = BibleVersion.objects.get_or_create(code="LSG", defaults={"name": "Louis Segond 1910"})[0]  # créée par bible 0003
         BibleVerse.objects.create(version=lsg, book="Jean", chapter=3, verse=16, text="Car Dieu a tant aimé le monde…")
         BibleVerse.objects.create(version=lsg, book="Ésaïe", chapter=53, verse=5, text="Mais il était blessé pour nos péchés…")
         self.u = self.membre()

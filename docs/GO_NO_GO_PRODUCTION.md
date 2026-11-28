@@ -1,6 +1,6 @@
 # Décision GO / NO-GO — mise en production d'Alliance Connect 2.0
 
-Date de l'évaluation : 28 novembre 2026 (contrôle final GO / NO-GO, détail et scores par composant dans [`PRODUCTION_READINESS.md`](PRODUCTION_READINESS.md)). Périmètre : lots 00 à 10 (backend Django, console React, portail web, application Flutter 1.12.0+30). Rien n'a été déployé ni publié ; aucune donnée de production n'a été lue ni modifiée.
+Date de l'évaluation : 28 novembre 2026, mise à jour le soir après la refonte du Salon de prière et du guide de prière et la recette E2E associée (contrôle final GO / NO-GO, détail et scores par composant dans [`PRODUCTION_READINESS.md`](PRODUCTION_READINESS.md)). Périmètre : lots 00 à 10 et innovations INN-01 à INN-32 (backend Django, console React, portail web, application Flutter 1.12.0+30). Rien n'a été déployé ni publié ; aucune donnée de production n'a été lue ni modifiée.
 
 ## Décision
 
@@ -12,9 +12,9 @@ manquent.
 
 | Critère | État | Preuve / commentaire |
 |---|---|---|
-| Tests backend | ✅ 286/286 | Suite complète séquentielle sous **Django 5.2.19 LTS** (Django 4.2 en fin de support depuis avril 2026) ; 8 tests de non-régression des correctifs du contrôle final (`api/test_go_no_go.py`) |
-| Tests console / portail | ✅ | Console : 12 fichiers, 35 tests ; portail : 9 fichiers, 42 tests ; builds Vite OK (délais de test adaptés à l'exécution parallèle) |
-| Tests Flutter | ✅ 64/64 | `flutter analyze` sans erreur ni avertissement, `flutter test` vert ; mot de passe plus mémorisé, sauvegarde cloud désactivée |
+| Tests backend | ✅ 327/327 | Suite complète séquentielle sous **Django 5.2.19 LTS** ; 14 erreurs de tests corrigées le 28/11 au soir (tests IA et quiz recréant l'édition LSG déjà fournie par la migration `bible 0003`, aucun défaut applicatif) (Django 4.2 en fin de support depuis avril 2026) ; 8 tests de non-régression des correctifs du contrôle final (`api/test_go_no_go.py`) |
+| Tests console / portail | ✅ | Console : 16 fichiers, 41 tests ; portail : 13 fichiers, 52 tests ; builds Vite OK (délais de test adaptés à l'exécution parallèle) |
+| Tests Flutter | ✅ 87/87 | `flutter analyze` sans erreur ni avertissement, `flutter test` vert ; mot de passe plus mémorisé, sauvegarde cloud désactivée |
 | Recette E2E finale | ✅ | Mobile, backend, console (37 pages SPA + IA + transitoires), portail (13 pages publiques, 20 pages membre, inscription, mot de passe oublié) ; **8 chaînes / 43 étapes** par HTTP réel (`scripts/recette/chaines_e2e.py`, rejouable sur le staging) ; paiement **simulé** par webhook signé |
 | Balayage des routes GET | ✅ | 7 profils (anonyme → national), > 250 routes, aucune erreur 500 (`api/test_lot10.py`) |
 | Migrations | ✅ | Base vierge (`migrate --check`) et base à l'état de production (`origin/main`, formation en 0001) migrées sans perte |
@@ -35,6 +35,12 @@ manquent.
 | Fiches stores | ⏳ | Captures 1.12.0, textes et déclarations de confidentialité (micro / reconnaissance vocale) à mettre à jour ; déclaration de service de premier plan « synchronisation » à retirer (permission supprimée, aucun service de premier plan) |
 | Sécurité (contrôle final) | ✅ | 6 failles P1 et 4 P2 corrigées et testées : WebSocket anonyme, suppression de compte, dépendances vulnérables (pip-audit 201 → 0), limitation de débit, révocation JWT, fichiers privés devinables… (`PRODUCTION_READINESS.md` § 2) |
 | Reconnexion à la mise en production | ⚠️ À annoncer | Les jetons émis avant le contrôle de révocation sont refusés : chaque utilisateur se reconnecte une fois (vérifié sur appareil : retour propre à la connexion) |
+| Salon de prière (INN-12) — interface | ✅ | Refonte immersive validée en réel (serveur LiveKit local, 4 participants : Samsung + navigateur organisateur + 2 navigateurs) : photos, rôles, halo vocal sur événements LiveKit réels, modes galerie/intervenant/conférence, thème clair, panneaux, réactions, discussion dans les deux sens, mini-lecteur (application et portail), reconnexion après coupure du serveur (web ≈ 10 s, Samsung ≈ 60 s), promotion co-organisateur immédiate ; captures `docs/captures/refonte-salon/` |
+| Live Bible (INN-12) | ✅ | Affichage automatique (y compris arrivée en cours), navigation et surlignage synchronisés web ↔ Samsung, confier → accepter → surligner depuis le Samsung → reprendre, action non autorisée refusée par le serveur, projection |
+| Serveur LiveKit | ⚠️ | **v1.8.4 incompatible** avec livekit-client web 2.25 (boucle « negotiation timed out » toutes les 15 s) : épingle passée à **v1.9.1** dans `deploy/livekit` (validée localement, non déployée). TURN/TLS, UDP mobile et `lk load-test` du serveur média : **BLOQUÉ** (pas de staging ; local en TCP via USB) |
+| Charge Django des salons | ✅ 500 / ⚠️ 2 500 | 10 salons × 50 : 500/500 jetons (p95 1,7 s), 500 WebSockets, 2 500 diffusions Live Bible (p95 0,84 s), 0 erreur au 2e passage (5 authentifications hors délai à froid au 1er). 50 × 50 : 2 500/2 500 jetons (p95 1,1 s), 2 500 WebSockets (ouverture p95 10,7 s), 7 500 diffusions sans erreur mais **p95 6,3 s, max 12,8 s** ; Uvicorn CPU max 75 %, mémoire max 261 Mo. Mesuré sur un seul processus avec la couche de canaux en mémoire (Mac de développement) : à remesurer avec Redis (`channels_redis`, prévu en production) et plusieurs workers — **NO-GO à 2 500 simultanés tant que non remesuré** |
+| Guide de prière (INN-07) | ✅ | Temps guidé Lire → Méditer → Prier (minuteur) → Réfléchir → Appliquer → Noter, célébration, couvertures et frise : testé sur Samsung (jour marqué lu puis rétabli) et navigateur (desktop et 390 px) |
+| Second participant Flutter (émulateur) | ⏳ Non fait | Les participants supplémentaires étaient des navigateurs (portail) ; un 2e appareil Flutter réel ou émulé reste à faire sur le staging |
 | Production | ⏳ Validation | Toute action sur le serveur passe par `DEPLOIEMENT_V2.md` étape par étape, après accord écrit |
 
 ## Conditions pour passer à GO
@@ -50,3 +56,18 @@ manquent.
 6. Vérifications **[VALIDATION]** du contrôle final faites (aucune clé dans `staticfiles`, anciennes clés Firebase révoquées,
    rotation des secrets confirmée), rôles RBAC attribués puis `RBAC_LEGACY_STAFF_FALLBACK=False`, utilisateurs prévenus de la
    reconnexion unique.
+
+## Verdict par composant (28 novembre 2026, soir)
+
+| Composant | Verdict | Motif |
+|---|---|---|
+| Backend Django (API, WebSocket, migrations, RBAC) | GO staging | 327/327 tests, balayage des routes, migrations vérifiées |
+| Portail web (PWA) | GO staging | 52/52 tests, recette réelle salle + guide (desktop et mobile), fragments périmés rechargés après publication |
+| Console | GO staging | 41/41 tests, « Terminer pour tous » confirmé |
+| Application Android | GO staging | 87/87 tests, recette Samsung (salle, Bible, guide, reconnexion) ; AAB non construit (à la demande) |
+| Application iOS | NO-GO | Identifiant de bundle par défaut, non compilée |
+| Salons LiveKit | NO-GO production | Serveur v1.9.1 requis ; TURN/TLS, UDP mobile, charge média et multi-nœuds **BLOQUÉ** sans staging |
+| Notifications Firebase réelles | BLOQUÉ | Projet de test à créer ; jamais validé par simulation seule |
+| IA réelle | BLOQUÉ | Aucune clé de test |
+| Paystack sandbox | Partiel | Initialisation/vérification réelles OK ; paiement complet, webhook et remboursement à rejouer sur le staging |
+| **Production** | **NO-GO** | Conditions ci-dessus ; aucune action sans accord écrit |
