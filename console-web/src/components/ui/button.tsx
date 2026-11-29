@@ -8,8 +8,10 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        primary: "bg-primary text-primary-fg hover:opacity-90",
-        outline: "border border-border bg-surface hover:bg-surface-muted",
+        // Dégradé de l'application mobile (indigo → violet) ; texte blanc en clair comme en sombre
+        primary:
+          "bg-linear-to-r from-brand-800 via-brand-600 to-violet-600 text-white shadow-sm shadow-brand-900/20 hover:brightness-110",
+        outline: "border border-border bg-surface text-foreground hover:bg-surface-muted",
         ghost: "hover:bg-surface-muted text-foreground",
         subtle: "bg-accent text-primary hover:opacity-90",
       },
@@ -27,5 +29,5 @@ export type ButtonProps = ComponentProps<"button"> & VariantProps<typeof buttonV
 
 export function Button({ className, variant, size, asChild, ...props }: ButtonProps) {
   const Comp = asChild ? Slot : "button";
-  return <Comp className={cn(buttonVariants({ variant, size }), className)} {...props} />;
+  return <Comp data-variant={variant ?? "primary"} className={cn(buttonVariants({ variant, size }), className)} {...props} />;
 }

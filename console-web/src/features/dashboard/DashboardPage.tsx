@@ -1,5 +1,8 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { AlertOctagon, AlertTriangle, ArrowDownRight, ArrowUpRight, CalendarDays, ChevronRight, Flag, UserPlus } from "lucide-react";
+import {
+  Activity, AlertOctagon, AlertTriangle, ArrowDownRight, ArrowUpRight, CalendarDays, CalendarHeart, ChevronRight, Church, Flag,
+  GraduationCap, HandCoins, HandHeart, Sparkles, Ticket, UserPlus, Users,
+} from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { useScope } from "@/components/layout/preferences";
@@ -21,13 +24,38 @@ function SmartLink({ href, className, children }: { href: string; className?: st
 
 const PERIODE_LABEL: Record<number, string> = { 7: "7 jours", 30: "30 jours", 90: "90 jours", 365: "12 mois" };
 
+/** Pastille d'icône par indicateur, aux couleurs des univers de l'application mobile. */
+const KPI_STYLE: Record<string, { Icon: typeof Users; couleur: string }> = {
+  effectif: { Icon: Users, couleur: "var(--color-univ-eglise)" },
+  nouveaux: { Icon: UserPlus, couleur: "var(--color-univ-communaute)" },
+  actifs: { Icon: Activity, couleur: "var(--color-univ-apprendre)" },
+  assemblees: { Icon: Church, couleur: "var(--color-univ-spirituel)" },
+  dons: { Icon: HandCoins, couleur: "var(--color-univ-or)" },
+  prieres: { Icon: HandHeart, couleur: "var(--color-univ-spirituel)" },
+  assistance: { Icon: Flag, couleur: "var(--color-univ-entraide)" },
+  rdv: { Icon: CalendarHeart, couleur: "var(--color-univ-medias)" },
+  evenements: { Icon: CalendarDays, couleur: "var(--color-univ-communaute)" },
+  participations: { Icon: Ticket, couleur: "var(--color-univ-pro)" },
+  inscriptions: { Icon: GraduationCap, couleur: "var(--color-univ-apprendre)" },
+};
+
 function KpiCard({ kpi }: { kpi: Kpi }) {
   const d = delta(kpi.value, kpi.previous);
   const valeur = kpi.unit ? formatMoney(kpi.value, kpi.unit) : formatNumber(kpi.value);
+  const style = KPI_STYLE[kpi.code] ?? { Icon: Sparkles, couleur: "var(--color-univ-eglise)" };
   const body = (
     <>
-      <p className="text-sm text-muted">{kpi.label}</p>
-      <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums">{valeur}</p>
+      <div className="flex items-start justify-between gap-3">
+        <p className="text-sm font-medium text-muted">{kpi.label}</p>
+        <span
+          aria-hidden
+          className="grid size-10 shrink-0 place-items-center rounded-2xl"
+          style={{ background: `color-mix(in srgb, ${style.couleur} 14%, transparent)`, color: style.couleur }}
+        >
+          <style.Icon className="size-5" />
+        </span>
+      </div>
+      <p className="-mt-1 text-3xl font-bold tracking-tight tabular-nums text-foreground">{valeur}</p>
       <div className="mt-1 flex min-h-5 items-center gap-2 text-xs text-subtle">
         {d !== null && d !== 0 && (
           <span className={cn("inline-flex items-center gap-0.5 font-medium", d > 0 ? "text-success" : "text-danger")}>
@@ -43,14 +71,14 @@ function KpiCard({ kpi }: { kpi: Kpi }) {
     </>
   );
   return kpi.href ? (
-    <SmartLink href={kpi.href} className="group block rounded-(--radius-card) border border-border bg-surface p-4 hover:border-ring">
+    <SmartLink href={kpi.href} className="group block rounded-(--radius-card) border border-border bg-surface p-5 shadow-(--shadow-card) transition hover:-translate-y-0.5 hover:border-ring">
       {body}
-      <span className="mt-2 inline-flex items-center text-xs text-primary opacity-80 group-hover:opacity-100">
+      <span className="mt-2 inline-flex items-center text-xs font-medium text-primary opacity-80 group-hover:opacity-100">
         Ouvrir <ChevronRight className="size-3.5" />
       </span>
     </SmartLink>
   ) : (
-    <div className="rounded-(--radius-card) border border-border bg-surface p-4">{body}</div>
+    <div className="rounded-(--radius-card) border border-border bg-surface p-5 shadow-(--shadow-card)">{body}</div>
   );
 }
 

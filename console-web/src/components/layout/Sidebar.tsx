@@ -53,7 +53,9 @@ export function Sidebar({
   return (
     <nav aria-label="Navigation principale" className="flex h-full flex-col">
       <div className={cn("flex h-14 items-center gap-2.5 border-b border-border px-3", collapsed && "justify-center px-0")}>
-        <img src="/console/icons/favicon-64.png" alt="" className="size-8 shrink-0" />
+        <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-white shadow-sm shadow-black/20">
+          <img src="/console/icons/favicon-64.png" alt="" className="size-7" />
+        </span>
         {!collapsed && (
           <div className="min-w-0 leading-tight">
             <p className="truncate text-sm font-semibold">Alliance Connect</p>

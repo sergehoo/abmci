@@ -127,7 +127,7 @@ export function AppShell({ session }: { session: Session }) {
       <div className="flex h-full">
         <aside
           className={cn(
-            "hidden shrink-0 border-r border-border bg-surface transition-[width] lg:block",
+            "console-sidebar hidden shrink-0 transition-[width] lg:block",
             collapsed ? "w-16" : "w-64",
           )}
         >
@@ -137,7 +137,7 @@ export function AppShell({ session }: { session: Session }) {
         <Dialog.Root open={drawer} onOpenChange={setDrawer}>
           <Dialog.Portal>
             <Dialog.Overlay className="fixed inset-0 z-40 bg-black/40 lg:hidden" />
-            <Dialog.Content aria-describedby={undefined} className="fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] bg-surface shadow-xl lg:hidden">
+            <Dialog.Content aria-describedby={undefined} className="console-sidebar fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] shadow-xl lg:hidden">
               <Dialog.Title className="sr-only">Menu</Dialog.Title>
               <Sidebar navigation={session.navigation} collapsed={false} onNavigate={() => setDrawer(false)} />
             </Dialog.Content>
@@ -170,13 +170,13 @@ export function AppShell({ session }: { session: Session }) {
             </div>
           )}
           {session.legacy_access && (
-            <div role="note" className="border-b border-border bg-accent px-5 py-2 text-sm text-primary">
+            <div role="note" className="border-b border-amber-200 bg-amber-50 px-5 py-2 text-sm text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/40 dark:text-amber-200">
               Accès transitoire : vos droits reprennent ceux de l'ancien back-office. Demandez à un super-administrateur
               de vous attribuer un rôle.
             </div>
           )}
 
-          <main className="flex-1 overflow-y-auto px-4 py-6 sm:px-6 lg:px-8">
+          <main className="console-main flex-1 overflow-y-auto px-4 py-6 sm:px-6 lg:px-8">
             <Outlet />
           </main>
         </div>

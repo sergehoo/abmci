@@ -16,6 +16,16 @@
   --color-brand-800: #3730a3;
   --color-brand-900: #312e81;
   --color-gold-500: #ca8a04;
+  --color-gold-300: #facc15;
+  /* Univers de l'application mobile (pastilles d'icônes) */
+  --color-univ-eglise: #4338ca;
+  --color-univ-spirituel: #6d28d9;
+  --color-univ-communaute: #2563eb;
+  --color-univ-medias: #db2777;
+  --color-univ-apprendre: #0d9488;
+  --color-univ-entraide: #ea580c;
+  --color-univ-pro: #0f766e;
+  --color-univ-or: #ca8a04;
 
   --color-background: var(--bg);
   --color-surface: var(--surface);
@@ -34,7 +44,8 @@
   --color-warning: var(--warning);
   --color-danger: var(--danger);
 
-  --radius-card: 0.875rem;
+  --radius-card: 1.25rem;
+  --shadow-card: 0 1px 2px rgb(15 23 42 / 0.04), 0 10px 28px -16px rgb(49 46 129 / 0.22);
 }
 
 :root {
@@ -93,6 +104,96 @@ body {
 :focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 2px;
+}
+
+/* ---------------------------------------------------------------------------------------------------------------
+   Identité visuelle de l'application mobile (indigo → violet, touches dorées)
+   --------------------------------------------------------------------------------------------------------------- */
+
+/* Barre latérale : dégradé indigo. Les composants gardent leurs classes ; seules les variables changent dans cette
+   portée (élément actif = pastille blanche au texte indigo, survol translucide), comme la barre de l'application. */
+.console-sidebar {
+  /* Tailwind résout --color-* à la racine : on les redéfinit ici (et pas seulement --fg, --accent…) */
+  --color-foreground: #ffffff;
+  --color-muted: rgb(255 255 255 / 0.88);
+  --color-subtle: rgb(255 255 255 / 0.7);
+  --color-surface: transparent;
+  --color-surface-muted: rgb(255 255 255 / 0.12);
+  --color-border: rgb(255 255 255 / 0.16);
+  --color-accent: #ffffff;
+  --color-primary: #3730a3;
+  --color-ring: #facc15;
+  color: #ffffff;
+  background:
+    radial-gradient(120% 60% at 0% 0%, rgb(250 204 21 / 0.14), transparent 60%),
+    linear-gradient(180deg, #312e81 0%, #3730a3 45%, #4c1d95 100%);
+}
+.dark .console-sidebar {
+  --color-primary: #312e81;
+  background:
+    radial-gradient(120% 60% at 0% 0%, rgb(250 204 21 / 0.1), transparent 60%),
+    linear-gradient(180deg, #1e1b4b 0%, #262163 50%, #2e1065 100%);
+}
+
+/* En-tête de page « héros » : la rangée de titre (h1) en tête de chaque page devient un bandeau en dégradé,
+   comme l'accueil de l'application. Aucune page à modifier ; les actions de l'en-tête restent en place. */
+.console-main > div > div:first-child:has(> div > h1) {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: 1.5rem 1.75rem;
+  border-radius: 1.75rem;
+  background: linear-gradient(135deg, #312e81 0%, #4f46e5 58%, #7c3aed 100%);
+  box-shadow: 0 18px 40px -22px rgb(49 46 129 / 0.75);
+}
+.console-main > div > div:first-child:has(> div > h1)::before,
+.console-main > div > div:first-child:has(> div > h1)::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  border-radius: 9999px;
+  pointer-events: none;
+}
+.console-main > div > div:first-child:has(> div > h1)::before {
+  width: 16rem;
+  height: 16rem;
+  top: -7rem;
+  right: -4rem;
+  background: rgb(255 255 255 / 0.1);
+}
+.console-main > div > div:first-child:has(> div > h1)::after {
+  width: 12rem;
+  height: 12rem;
+  bottom: -8rem;
+  left: 22%;
+  background: radial-gradient(circle, rgb(250 204 21 / 0.35), transparent 70%);
+}
+/* Texte blanc limité au bloc du titre : les actions (boutons, filtres) gardent leurs couleurs */
+.console-main > div > div:first-child:has(> div > h1) > div:has(> h1) {
+  color: #ffffff;
+}
+.console-main > div > div:first-child:has(> div > h1) h1 {
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: #ffffff;
+}
+.console-main > div > div:first-child:has(> div > h1) h1 svg {
+  color: #facc15;
+}
+.console-main > div > div:first-child:has(> div > h1) > div > p {
+  margin-top: 0.25rem;
+  color: rgb(255 255 255 / 0.85);
+}
+/* Bouton principal posé sur le bandeau : blanc au texte indigo (le dégradé se confondrait avec le fond) */
+.console-main > div > div:first-child:has(> div > h1) [data-variant="primary"] {
+  background: #ffffff;
+  color: #3730a3;
+  box-shadow: 0 6px 18px -8px rgb(15 23 42 / 0.5);
+}
+
+/* Cartes : rayon et ombre douce de l'application */
+.console-main .rounded-\(--radius-card\).border {
+  box-shadow: var(--shadow-card);
 }
 
 @media (prefers-reduced-motion: reduce) {
