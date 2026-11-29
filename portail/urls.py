@@ -70,6 +70,7 @@ urlpatterns = [
     path("portail/communaute/publications/<int:pk>/commentaires/", web(social.CommentairesView).as_view(),
          name="commentaires"),
     path("portail/communaute/commentaires/<int:pk>/", web(social.CommentaireView).as_view(), name="commentaire"),
+    path("portail/communaute/commentaires/<int:pk>/reaction/", web(social.ReactionCommentaireView).as_view(), name="reaction-commentaire"),
     path("portail/communaute/signalements/", web(social.SignalementView).as_view(), name="signaler"),
     path("portail/communaute/blocages/", web(social.BlocagesView).as_view(), name="blocages"),
     path("portail/communaute/blocages/<int:user_id>/", web(social.BlocageView).as_view(), name="blocage"),

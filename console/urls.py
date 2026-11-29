@@ -128,6 +128,7 @@ urlpatterns = [
     path("communaute/preferences/", social.PreferencesView.as_view(), name="preferences-communaute"),
     path("communaute/publications/<int:pk>/commentaires/", social.CommentairesView.as_view(), name="commentaires"),
     path("communaute/commentaires/<int:pk>/", social.CommentaireView.as_view(), name="commentaire-social"),
+    path("communaute/commentaires/<int:pk>/reaction/", social.ReactionCommentaireView.as_view(), name="reaction-commentaire"),
     path("communaute/signalements/", social.SignalementView.as_view(), name="signaler"),
     path("communaute/blocages/", social.BlocagesView.as_view(), name="blocages"),
     path("communaute/blocages/<int:user_id>/", social.BlocageView.as_view(), name="blocage"),

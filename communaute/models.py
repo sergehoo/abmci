@@ -215,6 +215,7 @@ class Reaction(models.Model):
         AMEN = "amen", "Amen"
         COEUR = "coeur", "J'aime"
         PRIERE = "priere", "Je prie"
+        CLAP = "clap", "Acclamer"  # quatrième réaction officielle (type technique CLAP, libellé « Acclamer »)
 
     publication = models.ForeignKey(Publication, on_delete=models.CASCADE, related_name="reactions")
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="reactions_communaute")
@@ -233,6 +234,17 @@ class Commentaire(Moderable):
 
     class Meta:
         ordering = ("created_at",)
+
+
+class ReactionCommentaire(models.Model):
+    """Réaction à un commentaire (mêmes types que les publications : Amen, J'aime, Je prie, Acclamer)."""
+    commentaire = models.ForeignKey("Commentaire", on_delete=models.CASCADE, related_name="reactions")
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="+")
+    type = models.CharField(max_length=10)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["commentaire", "user"], name="reaction_commentaire_unique")]
 
 
 class Signalement(models.Model):
@@ -309,7 +321,7 @@ class StoryVue(models.Model):
     story = models.ForeignKey(Story, on_delete=models.CASCADE, related_name="vues")
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="+")
     vue_le = models.DateTimeField(auto_now_add=True)
-    reaction = models.CharField(max_length=10, blank=True, default="")  # amen | coeur | priere
+    reaction = models.CharField(max_length=10, blank=True, default="")  # amen | coeur | priere | clap
 
     class Meta:
         unique_together = [("story", "user")]

@@ -20,7 +20,7 @@ from rbac.services import flags_for
 
 from . import apercus
 from .models import (Adhesion, Blocage, Commentaire, Groupe, PartagePublication, PreferencesCommunaute, Publication,
-                     PublicationImage, PublicationMedia, Reaction, Signalement, VuePublication)
+                     PublicationImage, PublicationMedia, Reaction, ReactionCommentaire, Signalement, VuePublication)
 
 MAX_IMAGES = 4
 MAX_IMAGE_OCTETS = 5 * 1024 * 1024
@@ -542,9 +542,11 @@ class CommentairesView(PublicationView):
     def get(self, request, pk):
         p = self.objet(request, pk)
         qs = (p.commentaires.filter(Q(masque=False) | Q(auteur=request.user))
-              .exclude(auteur_id__in=bloques_de(request.user)).select_related("auteur__fidele__eglise"))
+              .exclude(auteur_id__in=bloques_de(request.user)).select_related("auteur__fidele__eglise")
+              .prefetch_related("reactions"))
         return Response([{"id": c.pk, "auteur": _auteur(request, c.auteur), "texte": c.texte, "created_at": c.created_at,
-                          "supprimable": c.auteur_id == request.user.pk or p.auteur_id == request.user.pk}
+                          "supprimable": c.auteur_id == request.user.pk or p.auteur_id == request.user.pk,
+                          **_reactions_commentaire(request, c)}
                          for c in qs])
 
     def post(self, request, pk):
@@ -557,6 +559,37 @@ class CommentairesView(PublicationView):
             notifier_commentaire(p, request.user)
         return Response({"id": c.pk, "auteur": _auteur(request, request.user), "texte": c.texte,
                          "created_at": c.created_at, "supprimable": True}, status=status.HTTP_201_CREATED)
+
+
+def _reactions_commentaire(request, c):
+    compteurs, mienne = {}, None
+    for r in c.reactions.all():
+        compteurs[r.type] = compteurs.get(r.type, 0) + 1
+        if r.user_id == request.user.pk:
+            mienne = r.type
+    return {"reactions": compteurs, "ma_reaction": mienne}
+
+
+class ReactionCommentaireView(CommunauteView):
+    """Réagir à un commentaire visible (POST {type}) ou retirer sa réaction (DELETE)."""
+
+    def _commentaire(self, request, pk):
+        return get_object_or_404(Commentaire.objects.filter(Q(masque=False) | Q(auteur=request.user))
+                                 .exclude(auteur_id__in=bloques_de(request.user)), pk=pk,
+                                 publication__in=publications_visibles(request.user))
+
+    def post(self, request, pk):
+        c = self._commentaire(request, pk)
+        type_ = request.data.get("type")
+        if type_ not in Reaction.Type.values:
+            return Response({"type": ["Réaction inconnue."]}, status=400)
+        ReactionCommentaire.objects.update_or_create(commentaire=c, user=request.user, defaults={"type": type_})
+        return Response(_reactions_commentaire(request, c))
+
+    def delete(self, request, pk):
+        c = self._commentaire(request, pk)
+        ReactionCommentaire.objects.filter(commentaire=c, user=request.user).delete()
+        return Response(_reactions_commentaire(request, c))
 
 
 class CommentaireView(CommunauteView):

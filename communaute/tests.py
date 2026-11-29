@@ -364,3 +364,31 @@ class PartageTests(TestCase):
         with mock.patch(self.PUSH) as push, self.captureOnCommitCallbacks(execute=True):
             self.c[self.bob.pk].post(f"/api/v2/communaute/publications/{o.pk}/commentaires/", {"texte": "Amen"}, format="json")
         push.assert_not_called()
+
+
+class ReactionsTests(TestCase):
+    """Quatre réactions (Amen, J'aime, Je prie, Acclamer = CLAP) sur publications, commentaires et stories ; les
+    anciennes réactions restent valides."""
+
+    def setUp(self):
+        FeatureFlag.objects.filter(code__in=["reseau_social", "stories"]).update(enabled=True)
+        self.awa, self.bob = make_user("awa.reac"), make_user("bob.reac")
+        self.c = APIClient()
+        self.c.force_authenticate(self.bob)
+
+    def test_acclamer_et_anciennes_reactions(self):
+        from communaute.models import Commentaire, Reaction
+        p = Publication.objects.create(auteur=self.awa, texte="Victoire !")
+        Reaction.objects.create(publication=p, user=self.awa, type="amen")  # ancienne réaction conservée
+        r = self.c.post(f"/api/v2/communaute/publications/{p.pk}/reaction/", {"type": "clap"}, format="json")
+        self.assertEqual(r.json(), {"ma_reaction": "clap"})
+        d = self.c.get(f"/api/v2/communaute/publications/{p.pk}/").json()
+        self.assertEqual((d["reactions"], d["ma_reaction"]), ({"amen": 1, "clap": 1}, "clap"))
+        self.assertEqual(self.c.post(f"/api/v2/communaute/publications/{p.pk}/reaction/", {"type": "feu"}, format="json").status_code, 400)
+        com = Commentaire.objects.create(publication=p, auteur=self.awa, texte="Amen")
+        url = f"/api/v2/communaute/commentaires/{com.pk}/reaction/"
+        self.assertEqual(self.c.post(url, {"type": "priere"}, format="json").json(), {"reactions": {"priere": 1}, "ma_reaction": "priere"})
+        self.assertEqual(self.c.post(url, {"type": "clap"}, format="json").json(), {"reactions": {"clap": 1}, "ma_reaction": "clap"})
+        liste = self.c.get(f"/api/v2/communaute/publications/{p.pk}/commentaires/").json()
+        self.assertEqual((liste[0]["reactions"], liste[0]["ma_reaction"]), ({"clap": 1}, "clap"))
+        self.assertEqual(self.c.delete(url).json(), {"reactions": {}, "ma_reaction": None})
