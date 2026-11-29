@@ -28,3 +28,8 @@ private_media/
 
 # Fichiers sources des éditions bibliques à importer sur le serveur (domaine public, non versionnés)
 imports_bible/
+
+# Artefacts locaux (compilation, recette) — jamais versionnés
+*.pyc
+__pycache__/
+*.tsbuildinfo
