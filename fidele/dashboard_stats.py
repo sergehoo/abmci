@@ -24,6 +24,7 @@ from calendar import monthrange
 from collections import OrderedDict
 from datetime import date, datetime, timedelta
 
+from django.db import models
 from django.db.models import Count, Q, Sum
 from django.utils import timezone
 
@@ -143,14 +144,29 @@ def _delta_pct(now_count: int, prev_count: int) -> dict:
     return {'value': '0 %', 'sign': 'flat'}
 
 
+def _champ_date(qs, field: str) -> str:
+    """Lookup de jour pour `field` : `field__date` si c'est un DateTimeField (comparaison au jour local, sans
+    datetime naïf — RuntimeWarning en production — et sans exclure le dernier jour après minuit), sinon `field`."""
+    try:
+        if isinstance(qs.model._meta.get_field(field), models.DateTimeField):
+            return f"{field}__date"
+    except Exception:
+        pass
+    return field
+
+
+def _dans_periode(qs, field: str, start: date, end: date):
+    champ = _champ_date(qs, field)
+    return qs.filter(**{f"{champ}__gte": start, f"{champ}__lte": end})
+
+
 def _count_in_range(qs, field: str, start: date, end: date) -> int:
     """count() filtré sur [start..end] (inclusif). field peut être DateField ou DateTimeField."""
-    return qs.filter(**{f"{field}__gte": start, f"{field}__lte": end}).count()
+    return _dans_periode(qs, field, start, end).count()
 
 
 def _sum_in_range(qs, date_field: str, value_field: str, start, end) -> int:
-    return qs.filter(**{f"{date_field}__gte": start, f"{date_field}__lte": end}) \
-             .aggregate(total=Sum(value_field))['total'] or 0
+    return _dans_periode(qs, date_field, start, end).aggregate(total=Sum(value_field))['total'] or 0
 
 
 # ============================================================================
@@ -266,14 +282,8 @@ def build_dashboard_context(request, eglise=None) -> dict:
     deces_now  = _count_in_range(deces_qs,      'date_deces',         start, end)
     deces_prev = _count_in_range(deces_qs,      'date_deces',         prev_start, prev_end)
 
-    maladies_now = problems_qs.filter(
-        category__slug='maladie',
-        created_at__gte=start, created_at__lte=end,
-    ).count()
-    maladies_prev = problems_qs.filter(
-        category__slug='maladie',
-        created_at__gte=prev_start, created_at__lte=prev_end,
-    ).count()
+    maladies_now = _count_in_range(problems_qs.filter(category__slug='maladie'), 'created_at', start, end)
+    maladies_prev = _count_in_range(problems_qs.filter(category__slug='maladie'), 'created_at', prev_start, prev_end)
 
     demographie = {
         'naissances': {'value': naiss_now, 'delta': _delta_pct(naiss_now, naiss_prev)},
@@ -353,7 +363,7 @@ def build_dashboard_context(request, eglise=None) -> dict:
             deces_qs.filter(date_deces__gte=ms, date_deces__lte=me).count()
         )
         next_start = date(y + (1 if m == 12 else 0), 1 if m == 12 else m + 1, 1)
-        series_membres_cum.append(fideles_qs.filter(created_at__lt=next_start).count())
+        series_membres_cum.append(fideles_qs.filter(**{f"{_champ_date(fideles_qs, 'created_at')}__lt": next_start}).count())
 
     # Répartition par âge des fidèles (donut)
     ages = []
@@ -406,7 +416,7 @@ def build_dashboard_context(request, eglise=None) -> dict:
     # 3.6 — Activité récente (sur la période)
     # ============================================================
     activity = []
-    for f in fideles_qs.filter(created_at__gte=start, created_at__lte=end) \
+    for f in _dans_periode(fideles_qs, 'created_at', start, end) \
                        .order_by('-created_at')[:5]:
         activity.append({
             'kind': 'fidele', 'tone': 'emerald',

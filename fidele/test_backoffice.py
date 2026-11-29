@@ -292,3 +292,26 @@ class PhotoParDefautTests(TestCase):
             self.assertEqual(restantes, [None, None, "abmci/fideles/7.png", "abmci/fideles/portrait.jpg", None])
         finally:
             shutil.rmtree(media, ignore_errors=True)
+
+
+class TableauDeBordPeriodeTests(TestCase):
+    """Les compteurs par période comparent au jour local : pas de datetime naïf (RuntimeWarning en production) et
+    le dernier jour de la période est compté en entier."""
+
+    def test_fidele_cree_en_fin_de_journee_compte_sans_avertissement(self):
+        import warnings
+        from datetime import datetime, time
+
+        from fidele.dashboard_stats import build_dashboard_context
+
+        fidele = fidele_of(make_user("tard_le_soir"))
+        aujourd_hui = timezone.localdate()
+        soir = timezone.make_aware(datetime.combine(aujourd_hui, time(23, 30)))
+        Fidele.objects.filter(pk=fidele.pk).update(created_at=soir)
+        requete = RequestFactory().get("/", {"period": "custom", "from": aujourd_hui.isoformat(),
+                                             "to": aujourd_hui.isoformat()})
+        with warnings.catch_warnings():
+            warnings.filterwarnings("error", message=".*received a naive datetime.*", category=RuntimeWarning)
+            contexte = build_dashboard_context(requete)
+        self.assertEqual(contexte["kpis_main"]["nouveaux"]["value"], 1)
+        self.assertEqual(contexte["charts"]["membres_cum"][-1], Fidele.objects.count())
