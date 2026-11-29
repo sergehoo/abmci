@@ -536,6 +536,7 @@ export type SalonPriere = {
   organisateur?: string | null;
   connectes?: number | null;
   droits: { update: boolean; delete: boolean };
+  acces?: { rejoindre: boolean; animateur: boolean; url: string | null };
 };
 export type StatsSalons = { salons: number; integres: number; en_direct: number; annules: number; participants_uniques: number; presence_moyenne_minutes: number; heures_de_priere: number; salle_integree_configuree: boolean };
 
@@ -618,4 +619,18 @@ export type MissionConsole = {
   derniere_mobilisation: string | null;
   droits: { update: boolean; delete: boolean };
   benevoles?: { id: number; nom: string; statut: string; statut_label: string; message: string; telephone: string; inscrit_le: string }[];
+};
+
+export type ParticipantSupervise = { nom: string; role: string; micro: "ouvert" | "coupe" | null; main_levee: boolean; qualite: string | null; depuis: number | null };
+export type SalonSupervise = SalonPriere & {
+  demarre_le: string | null;
+  fin: string;
+  duree_secondes: number;
+  participants: ParticipantSupervise[];
+  participants_masques: boolean;
+  temps_reel: boolean;
+  micros_ouverts: number;
+  mains_levees: number;
+  qualite: string | null;
+  incidents: { type: string; acteur: string | null; cible: string | null; date: string }[];
 };

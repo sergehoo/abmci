@@ -4,6 +4,7 @@ salons de prière (rencontres programmées, permission `evenements.*`).
 Les plans sont générés à partir des livres et chapitres de la Bible enregistrée (aucun contenu inventé) ;
 les méditations quotidiennes sont rédigées par l'équipe. La console ne voit **jamais** la progression d'une
 personne, seulement le nombre d'inscrits."""
+import json
 from datetime import timedelta
 
 from django.db import transaction
@@ -351,7 +352,19 @@ def _salon(request, s):
             "mode": s.mode, "statut": s.statut, "annonce": s.annonce, "video": s.video, "capacite": s.capacite,
             "organisateur": (s.organisateur.get_full_name() or s.organisateur.username).strip() if s.organisateur_id else None,
             "connectes": getattr(s, "nb_connectes", None),
-            "droits": {a: _peut(g, "evenements", a, s.eglise_id) for a in ("update", "delete")}}
+            "droits": {a: _peut(g, "evenements", a, s.eglise_id) for a in ("update", "delete")},
+            "acces": _acces(request, s)}
+
+
+def _acces(request, s):
+    """Entrée dans la salle depuis la console (par le portail, sous l'identité de l'utilisateur, visible de tous) :
+    animateurs, ou salons non privés. Un salon privé n'est jamais ouvert à la supervision : métadonnées seulement."""
+    if s.mode != SalonPriere.Mode.INTEGRE or s.annule or s.statut == SalonPriere.Statut.TERMINE:
+        return {"rejoindre": False, "animateur": False, "url": None}
+    animateur = s.est_animateur(request.user)
+    invite = s.inscriptions.filter(user=request.user, exclu=False, statut__in=["inscrit", "accepte"]).exists()
+    ok = animateur or invite or s.visibilite != SalonPriere.Visibilite.PRIVE
+    return {"rejoindre": ok, "animateur": animateur, "url": f"/portail/espace/salons/{s.pk}" if ok else None}
 
 
 class SalonsBase(ConsoleAPIView):
@@ -424,6 +437,17 @@ class SalonView(SalonsBase):
             s.lien_audio = lien
         if "sujets" in request.data:
             s.sujets = str(request.data["sujets"] or "")[:5000]
+        if request.data.get("demarrer"):
+            # Avance le début à maintenant (salle intégrée programmée) : participants prévenus, rappels réarmés
+            if s.mode != SalonPriere.Mode.INTEGRE or s.statut != SalonPriere.Statut.PROGRAMME or s.annule:
+                return Response({"detail": "Seule une séance intégrée programmée peut être démarrée."}, status=400)
+            if s.debut > timezone.now():
+                from spiritualite.models import InscriptionSalon
+                from spiritualite.salons import notifier, participants_ids
+                s.debut = timezone.now()
+                InscriptionSalon.objects.filter(salon=s).update(rappels=[], rappel_envoye=False)
+                notifier(participants_ids(s) - {request.user.pk}, f"Salon de prière : {s.titre}", "La séance commence maintenant.",
+                         {"type": "SALON_PRIERE", "salon_id": str(s.pk), "action": "demarrage"})
         if request.data.get("terminer") and s.mode == SalonPriere.Mode.INTEGRE:
             from spiritualite import livekit
             try:
@@ -441,6 +465,75 @@ class SalonView(SalonsBase):
         tracer(request, "suppression_salon_priere", s)
         s.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+INCIDENTS = ("moderation_exclure", "moderation_retirer", "moderation_couper_micro", "moderation_couper_camera",
+             "moderation_terminer", "livekit_room_finished")
+
+
+def _participants_salle(s):
+    """Personnes réellement dans la salle, vues par LiveKit (micro, qualité réseau signalée par leur application).
+    Repli sur les présences enregistrées par les webhooks si le serveur de salle ne répond pas."""
+    from spiritualite import livekit
+    from spiritualite.models import InscriptionSalon
+    try:
+        brut = livekit.service("ListParticipants", s.salle, {"room": s.salle}).get("participants", []) if s.salle else []
+        liste = []
+        for p in brut:
+            try:
+                meta = json.loads(p.get("metadata") or "{}")
+            except ValueError:
+                meta = {}
+            micro = next((t for t in p.get("tracks", []) if str(t.get("source", "")).upper() == "MICROPHONE"), None)
+            attributs = p.get("attributes") or {}
+            liste.append({"nom": p.get("name") or "Participant", "role": meta.get("role", "participant"),
+                          "micro": "ouvert" if micro and not micro.get("muted") else "coupe",
+                          "main_levee": attributs.get("main") == "1", "qualite": attributs.get("q") or None,
+                          "depuis": int(p["joined_at"]) if str(p.get("joined_at", "")).isdigit() else None})
+        return liste, True
+    except livekit.ServiceIndisponible:
+        nom = lambda u: (u.get_full_name() or u.username).strip()  # noqa: E731
+        return [{"nom": nom(i.user), "role": "participant", "micro": None, "main_levee": False, "qualite": None,
+                 "depuis": int(i.connecte_depuis.timestamp())}
+                for i in InscriptionSalon.objects.filter(salon=s, connecte_depuis__isnull=False).select_related("user")[:200]], False
+
+
+class SalonsDirectView(SalonsBase):
+    """Supervision temps réel des salons ouverts ou en direct du périmètre. Lecture seule : la supervision n'entre
+    jamais dans une salle et ne voit aucun contenu (ni audio, ni discussion) ; seulement présences et incidents."""
+
+    def get(self, request):
+        maintenant = timezone.now()
+        qs = (self.visibles().filter(mode=SalonPriere.Mode.INTEGRE, annule=False, debut__gte=maintenant - timedelta(hours=8),
+                                     debut__lte=maintenant + timedelta(minutes=15))
+              .exclude(statut=SalonPriere.Statut.TERMINE).annotate(nb_inscrits=Count("inscriptions", distinct=True))
+              .order_by("debut"))
+        rangs = {"lost": 0, "poor": 1, "good": 2, "excellent": 3}
+        salons = []
+        for s in qs[:30]:
+            if s.statut != SalonPriere.Statut.EN_DIRECT and s.fin < maintenant:
+                continue
+            participants, temps_reel = _participants_salle(s) if s.statut == SalonPriere.Statut.EN_DIRECT else ([], True)
+            qualites = [p["qualite"] for p in participants if p["qualite"] in rangs]
+            nom = lambda u: (u.get_full_name() or u.username).strip() if u else None  # noqa: E731
+            incidents = [{"type": e.type, "acteur": nom(e.acteur), "cible": nom(e.cible), "date": e.created_at}
+                         for e in s.evenements.filter(type__in=INCIDENTS, created_at__gte=maintenant - timedelta(hours=8))
+                         .select_related("acteur", "cible").order_by("-created_at")[:5]]
+            # Salons privés ou de groupe : chiffres agrégés seulement (aucun nom), sauf pour leurs animateurs
+            masque = s.visibilite in (SalonPriere.Visibilite.PRIVE, SalonPriere.Visibilite.GROUPE) and not s.est_animateur(request.user)
+            salons.append(_salon(request, s) | {
+                "participants_masques": masque,
+                "demarre_le": s.demarre_le, "fin": s.fin,
+                "duree_secondes": int((maintenant - (s.demarre_le or s.debut)).total_seconds()) if s.statut == SalonPriere.Statut.EN_DIRECT else 0,
+                "participants": participants, "temps_reel": temps_reel, "connectes": len(participants) if temps_reel else s.nb_connectes,
+                "micros_ouverts": sum(1 for p in participants if p["micro"] == "ouvert"),
+                "mains_levees": sum(1 for p in participants if p["main_levee"]),
+                "qualite": min(qualites, key=rangs.get) if qualites else None,
+                "incidents": [] if masque else incidents,
+            })
+            if masque:
+                salons[-1]["participants"] = []
+        return Response({"salons": salons, "maintenant": maintenant})
 
 
 class SalonJournalView(SalonsBase):

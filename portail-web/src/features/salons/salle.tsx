@@ -143,6 +143,10 @@ export function SalleProvider({ children }: { children: ReactNode }) {
       })
       .on(RoomEvent.LocalTrackPublished, (pub: { source?: string }) => verifier(r, pub.source))
       .on(RoomEvent.TrackUnmuted, (pub: { source?: string }, p?: Participant) => { if (p === r.localParticipant) verifier(r, pub.source); })
+      // Qualité réseau publiée dans les attributs : lue par la supervision de la console (LiveKit ne la connaît que côté client)
+      .on(RoomEvent.ConnectionQualityChanged, (q: string, p?: Participant) => {
+        if (p === r.localParticipant && p.attributes?.q !== q) void r.localParticipant.setAttributes({ q }).catch(() => undefined);
+      })
       .on(RoomEvent.Reconnecting, () => setEtat("reconnexion"))
       .on(RoomEvent.SignalReconnecting, () => setEtat("reconnexion"))
       .on(RoomEvent.Reconnected, () => setEtat("connecte"))

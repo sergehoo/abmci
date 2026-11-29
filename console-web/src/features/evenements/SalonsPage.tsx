@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { History, Mic, Plus, Square, Trash2, X } from "lucide-react";
+import { Activity, DoorOpen, Hand, History, Mic, MicOff, Play, Plus, Square, Trash2, Wifi, WifiOff, X } from "lucide-react";
 import { useState } from "react";
 import { useSession } from "@/features/auth/session";
 import { FidelePicker } from "@/components/data/FidelePicker";
@@ -11,7 +11,7 @@ import { EmptyState, ErrorState } from "@/components/ui/states";
 import { useToast } from "@/components/ui/toast";
 import { api, ApiError } from "@/lib/api";
 import { can } from "@/lib/permissions";
-import type { Ref, SalonPriere, StatsSalons } from "@/lib/types";
+import type { ParticipantSupervise, Ref, SalonPriere, SalonSupervise, StatsSalons } from "@/lib/types";
 import { depuisSaisieLocale, formatDateTime } from "@/lib/utils";
 
 type Liste = { count: number; results: SalonPriere[] };
@@ -87,6 +87,116 @@ function Journal({ salon, onClose }: { salon: SalonPriere; onClose: () => void }
   );
 }
 
+const QUALITES: Record<string, { libelle: string; classe: string }> = {
+  excellent: { libelle: "Excellente", classe: "text-success" },
+  good: { libelle: "Correcte", classe: "text-success" },
+  poor: { libelle: "Faible", classe: "text-warning" },
+  lost: { libelle: "Perdue", classe: "text-danger" },
+};
+
+function duree(secondes: number) {
+  const m = Math.floor(secondes / 60);
+  return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")}`;
+}
+
+/** Entrée dans la salle : par le portail, sous l'identité de l'utilisateur (visible de tous les participants). */
+function ouvrirSalle(url: string) {
+  window.open(url, "_blank", "noopener");
+}
+
+function Qualite({ q }: { q: string | null }) {
+  if (!q) return <span className="text-subtle">—</span>;
+  const v = QUALITES[q] ?? { libelle: q, classe: "text-muted" };
+  return <span className={`inline-flex items-center gap-1 ${v.classe}`}>{q === "lost" ? <WifiOff className="size-3.5" /> : <Wifi className="size-3.5" />}{v.libelle}</span>;
+}
+
+/** Supervision d'un salon : présences, micros, mains levées, qualité réseau, incidents (aucun contenu). */
+function Supervision({ id, salons, onClose }: { id: number; salons: SalonSupervise[] | undefined; onClose: () => void }) {
+  const s = salons?.find((x) => x.id === id);
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()} className="max-w-3xl" title={s ? `Supervision — ${s.titre}` : "Supervision"}
+      description="Présences et état réseau en temps réel, actualisés toutes les 10 secondes. La supervision n'entre pas dans la salle : aucun son ni message n'est visible.">
+      {!s ? <p className="text-sm text-muted">Cette séance n'est plus en cours.</p> : (
+        <div className="space-y-4 text-sm">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+            {([["Connectés", s.connectes ?? 0], ["Inscrits", s.inscrits ?? 0], ["Durée", duree(s.duree_secondes)], ["Micros ouverts", s.micros_ouverts], ["Mains levées", s.mains_levees]] as const).map(([l, v]) => (
+              <Card key={l} className="p-3"><p className="text-xs text-subtle">{l}</p><p className="text-lg font-semibold">{v}</p></Card>
+            ))}
+          </div>
+          {!s.temps_reel && <p className="text-xs text-warning">Serveur de salle injoignable : présences issues du dernier signalement, sans micro ni qualité réseau.</p>}
+          {s.participants_masques ? (
+            <p className="rounded-xl bg-surface-muted p-3 text-muted">Salon {s.visibilite === "prive" ? "privé" : "de groupe"} : seuls les chiffres agrégés sont visibles en supervision (aucun nom).</p>
+          ) : (
+            <table className="w-full text-left">
+              <caption className="sr-only">Participants connectés</caption>
+              <thead className="text-xs text-subtle"><tr><th className="py-1.5 font-medium">Participant</th><th className="font-medium">Rôle</th><th className="font-medium">Micro</th><th className="font-medium">Réseau</th><th className="font-medium">Depuis</th></tr></thead>
+              <tbody className="divide-y divide-border">
+                {s.participants.map((p: ParticipantSupervise, i) => (
+                  <tr key={i}>
+                    <td className="py-1.5 font-medium">{p.nom}{p.main_levee && <Hand className="ml-1 inline size-3.5 text-warning" aria-label="main levée" />}</td>
+                    <td className="text-muted">{p.role === "organisateur" ? "Organisateur" : p.role === "moderateur" ? "Co-organisateur" : "Participant"}</td>
+                    <td>{p.micro === "ouvert" ? <Mic className="size-4 text-success" aria-label="micro ouvert" /> : p.micro === "coupe" ? <MicOff className="size-4 text-subtle" aria-label="micro coupé" /> : "—"}</td>
+                    <td><Qualite q={p.qualite} /></td>
+                    <td className="text-muted">{p.depuis ? duree(Math.max(0, Date.now() / 1000 - p.depuis)) : "—"}</td>
+                  </tr>
+                ))}
+                {!s.participants.length && <tr><td colSpan={5} className="py-3 text-muted">Personne dans la salle pour le moment.</td></tr>}
+              </tbody>
+            </table>
+          )}
+          {s.incidents.length > 0 && (
+            <div>
+              <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-subtle">Incidents récents</p>
+              <ul className="space-y-1">{s.incidents.map((e, i) => <li key={i}><span className="font-mono text-xs text-subtle">{formatDateTime(e.date)}</span> · {e.type.replace("moderation_", "").replace("livekit_", "").replaceAll("_", " ")}{e.acteur ? ` · ${e.acteur}` : ""}{e.cible ? ` → ${e.cible}` : ""}</li>)}</ul>
+            </div>
+          )}
+        </div>
+      )}
+    </Dialog>
+  );
+}
+
+/** Salons ouverts ou en direct du périmètre, actualisés en continu (plusieurs séances simultanées). */
+function EnDirect({ salons, onSuperviser }: { salons: SalonSupervise[]; onSuperviser: (id: number) => void }) {
+  if (!salons.length) return null;
+  return (
+    <Card className="overflow-hidden">
+      <div className="flex items-center gap-2 border-b border-border px-5 py-3">
+        <Activity className="size-4 text-danger" />
+        <h2 className="text-sm font-semibold">Supervision en direct</h2>
+        <span className="text-xs text-subtle">· {salons.length} séance(s) · actualisé toutes les 10 s</span>
+      </div>
+      <ul className="divide-y divide-border">
+        {salons.map((s) => (
+          <li key={s.id} className="flex flex-wrap items-center gap-3 px-5 py-3 text-sm">
+            <span className="min-w-0 flex-1">
+              <span className="flex items-center gap-2 font-medium">
+                {s.statut === "en_direct"
+                  ? <span className="flex items-center gap-1 rounded-full bg-red-600 px-2 py-0.5 text-[10px] font-bold tracking-wide text-white"><span className="size-1.5 animate-pulse rounded-full bg-white" />EN DIRECT</span>
+                  : <Badge className="bg-success/10 text-success">Salle ouverte</Badge>}
+                <span className="truncate">{s.titre}</span>
+              </span>
+              <span className="mt-0.5 block text-xs text-subtle">
+                {s.organisateur ? `${s.organisateur} · ` : ""}{s.connectes ?? 0} connecté(s) / {s.inscrits ?? 0} inscrit(s){s.statut === "en_direct" ? ` · ${duree(s.duree_secondes)}` : ""} · {s.eglise?.name ?? "National"}
+              </span>
+            </span>
+            <span className="flex items-center gap-3 text-xs">
+              <span className="inline-flex items-center gap-1 text-muted"><Mic className="size-3.5" />{s.micros_ouverts}</span>
+              {s.mains_levees > 0 && <span className="inline-flex items-center gap-1 text-warning"><Hand className="size-3.5" />{s.mains_levees}</span>}
+              <Qualite q={s.qualite} />
+              {s.incidents.length > 0 && <Badge className="bg-warning/10 text-warning">{s.incidents.length} incident(s)</Badge>}
+            </span>
+            <span className="flex items-center gap-1">
+              <Button variant="outline" size="sm" onClick={() => onSuperviser(s.id)}><Activity /> Superviser</Button>
+              {s.acces?.rejoindre && s.acces.url && <Button size="sm" onClick={() => ouvrirSalle(s.acces!.url!)}><DoorOpen /> Rejoindre</Button>}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}
+
 export function SalonsPage() {
   const qc = useQueryClient();
   const toast = useToast();
@@ -97,6 +207,28 @@ export function SalonsPage() {
   const [journal, setJournal] = useState<SalonPriere | null>(null);
   const [fin, setFin] = useState<SalonPriere | null>(null);
   const stats = useQuery({ queryKey: ["salons-stats"], queryFn: () => api<StatsSalons>("/console/spiritualite/salons/statistiques/") });
+  const direct = useQuery({
+    queryKey: ["salons-direct"],
+    queryFn: () => api<{ salons: SalonSupervise[] }>("/console/spiritualite/salons/direct/"),
+    refetchInterval: 10_000,
+    refetchIntervalInBackground: false,
+  });
+  const [supervise, setSupervise] = useState<number | null>(null);
+  const demarrer = async (s: SalonPriere) => {
+    // Onglet ouvert pendant le geste (sinon bloqué comme fenêtre surgissante après l'appel réseau)
+    const onglet = window.open("", "_blank");
+    if (onglet) onglet.opener = null;
+    try {
+      await api(`/console/spiritualite/salons/${s.id}/`, { method: "PATCH", body: { demarrer: true } });
+      qc.invalidateQueries({ queryKey: ["salons"] });
+      qc.invalidateQueries({ queryKey: ["salons-direct"] });
+      if (onglet && s.acces?.url) onglet.location.href = s.acces.url;
+      toast.success("Séance démarrée : les participants sont prévenus.");
+    } catch (e) {
+      onglet?.close();
+      toast.error((e as Error).message);
+    }
+  };
   const terminer = async (s: SalonPriere) => {
     try {
       await api(`/console/spiritualite/salons/${s.id}/`, { method: "PATCH", body: { terminer: true } });
@@ -131,6 +263,7 @@ export function SalonsPage() {
           {!stats.data.salle_integree_configuree && <p className="col-span-full text-xs text-warning">Salle intégrée non configurée sur ce serveur (LIVEKIT_URL) : seuls les liens externes fonctionnent.</p>}
         </div>
       )}
+      <EnDirect salons={direct.data?.salons ?? []} onSuperviser={setSupervise} />
       <Card>
         {q.isPending ? <Skeleton className="m-5 h-24" /> : q.isError ? <ErrorState message={q.error.message} onRetry={() => q.refetch()} /> : q.data.results.length ? (
           <ul className="divide-y divide-border">
@@ -149,6 +282,11 @@ export function SalonsPage() {
                 {s.annule && <Badge className="bg-danger/10 text-danger">Annulé</Badge>}
                 {/* commandes organisateur : mêmes libellés que dans la salle (portail et application) */}
                 <span className="flex flex-wrap items-center gap-1">
+                  {s.acces?.rejoindre && s.acces.url && s.statut === "en_direct" && <Button size="sm" onClick={() => ouvrirSalle(s.acces!.url!)}><DoorOpen /> Rejoindre</Button>}
+                  {s.acces?.animateur && s.statut === "programme" && !s.annule && (
+                    <Button size="sm" onClick={() => (new Date(s.debut).getTime() - Date.now() > 60 * 60 * 1000 ? demarrer(s) : ouvrirSalle(s.acces!.url!))}><Play /> Démarrer</Button>
+                  )}
+                  {s.statut === "en_direct" && <Button variant="outline" size="sm" onClick={() => setSupervise(s.id)}><Activity /> Superviser</Button>}
                   <Button variant="ghost" size="sm" aria-label={`Journal de ${s.titre}`} onClick={() => setJournal(s)}><History /> Journal</Button>
                   {s.droits.update && s.mode === "integre" && s.statut === "en_direct" && <Button variant="outline" size="sm" className="text-danger" onClick={() => setFin(s)}><Square /> Terminer pour tous</Button>}
                   {s.droits.update && <Button variant="ghost" size="sm" onClick={() => annuler(s)}>{s.annule ? "Rétablir" : "Annuler"}</Button>}
@@ -161,6 +299,7 @@ export function SalonsPage() {
       </Card>
       {creation && <Creation onClose={() => setCreation(false)} />}
       {journal && <Journal salon={journal} onClose={() => setJournal(null)} />}
+      {supervise !== null && <Supervision id={supervise} salons={direct.data?.salons} onClose={() => setSupervise(null)} />}
       <ConfirmDialog open={!!fin} onOpenChange={(o) => !o && setFin(null)} title="Terminer la séance pour tous ?" danger confirmLabel="Terminer"
         message={`Les ${fin?.connectes ?? 0} participant(s) connecté(s) à « ${fin?.titre} » seront déconnectés. Aucun enregistrement n'est conservé.`}
         onConfirm={async () => { await terminer(fin!); setFin(null); }} />

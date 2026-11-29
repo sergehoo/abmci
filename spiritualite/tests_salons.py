@@ -414,3 +414,57 @@ class RefonteMobileTests(SalonsBase):
         awa = {x["id"]: x["statut"] for x in self.jwt(self.awa).get(url).json()}
         self.assertEqual(awa, {passe.pk: "termine", annule.pk: "annule"})
         self.assertNotIn(passe.pk, [x["id"] for x in self.jwt(intrus).get(url).json()])
+
+
+class SupervisionConsoleTests(SalonsBase):
+    """Console : supervision temps réel (métadonnées seulement), droits d'entrée, démarrage anticipé."""
+
+    def test_supervision_temps_reel_et_entree_jamais_invisible(self):
+        national = self.membre(role="admin_national")
+        public = SalonPriere.objects.get(pk=self.creer(self.awa, visibilite="tous").json()["id"])
+        prive = SalonPriere.objects.get(pk=self.creer(self.awa).json()["id"])
+        SalonPriere.objects.filter(pk__in=[public.pk, prive.pk]).update(statut=SalonPriere.Statut.EN_DIRECT)
+        brut = {"participants": [
+            {"identity": f"u{self.awa.pk}", "name": "Awa", "metadata": '{"role":"organisateur"}', "joined_at": "1764400000",
+             "attributes": {"q": "excellent"}, "tracks": [{"source": "MICROPHONE", "muted": False}]},
+            {"identity": "u99", "name": "Bob", "metadata": "{}", "joined_at": "1764400100",
+             "attributes": {"q": "poor", "main": "1"}, "tracks": [{"source": "MICROPHONE", "muted": True}]},
+        ]}
+        with mock.patch("spiritualite.livekit.service", return_value=brut) as service:
+            r = self.session(national).get(reverse("console:salons-direct"))
+        self.assertEqual(r.status_code, 200, r.content)
+        salons = {x["id"]: x for x in r.json()["salons"]}
+        d = salons[public.pk]
+        self.assertEqual((d["connectes"], d["micros_ouverts"], d["mains_levees"], d["qualite"], d["temps_reel"]), (2, 1, 1, "poor", True))
+        self.assertEqual(d["acces"], {"rejoindre": True, "animateur": False, "url": f"/portail/espace/salons/{public.pk}"})
+        self.assertEqual(salons[prive.pk]["acces"]["rejoindre"], False)  # privé : supervision sans entrée
+        self.assertIsNone(salons[prive.pk]["acces"]["url"])
+        self.assertEqual((salons[prive.pk]["participants"], salons[prive.pk]["participants_masques"], salons[prive.pk]["connectes"]), ([], True, 2))
+        self.assertEqual(service.call_args.args[0], "ListParticipants")
+        # Serveur de salle injoignable : présences des webhooks, signalées comme non temps réel
+        InscriptionSalon.objects.filter(salon=public, user=self.awa).update(connecte_depuis=timezone.now())
+        from spiritualite import livekit as lk
+        with mock.patch("spiritualite.livekit.service", side_effect=lk.ServiceIndisponible("x")):
+            d = {x["id"]: x for x in self.session(national).get(reverse("console:salons-direct")).json()["salons"]}[public.pk]
+        self.assertEqual((d["temps_reel"], d["connectes"], [p["nom"] for p in d["participants"]]), (False, 1, [self.awa.get_full_name() or self.awa.username]))
+        # Un responsable local ne voit pas les salons privés des membres
+        local = self.membre(role="admin_local")
+        with mock.patch("spiritualite.livekit.service", return_value={"participants": []}):
+            ids = [x["id"] for x in self.session(local).get(reverse("console:salons-direct")).json()["salons"]]
+        self.assertNotIn(prive.pk, ids)
+
+    @mock.patch(PUSH, return_value=(1, 0))
+    def test_demarrer_maintenant_previent_les_participants(self, push):
+        national = self.membre(role="admin_national")
+        s = SalonPriere.objects.get(pk=self.creer(self.awa, visibilite="tous", debut=(timezone.now() + timedelta(hours=3)).isoformat()).json()["id"])
+        bob = self.membre()
+        self.jwt(bob).post(reverse("spiritualite:salon-inscription", args=[s.pk]))
+        with self.captureOnCommitCallbacks(execute=True):
+            r = self.session(national).patch(reverse("console:salon", args=[s.pk]), {"demarrer": True}, format="json")
+        self.assertEqual(r.status_code, 200, r.content)
+        s.refresh_from_db()
+        self.assertLess(abs((s.debut - timezone.now()).total_seconds()), 10)
+        self.assertIn(bob.pk, push.call_args.args[0])
+        self.assertEqual(push.call_args.kwargs["data"]["action"], "demarrage")
+        SalonPriere.objects.filter(pk=s.pk).update(statut=SalonPriere.Statut.TERMINE)
+        self.assertEqual(self.session(national).patch(reverse("console:salon", args=[s.pk]), {"demarrer": True}, format="json").status_code, 400)
