@@ -1,6 +1,6 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import * as Menu from "@radix-ui/react-dropdown-menu";
-import { History, LogOut, Menu as MenuIcon, Monitor, Moon, Search, Sun, WifiOff } from "lucide-react";
+import { LogOut, Menu as MenuIcon, Monitor, Moon, Search, Sun, WifiOff } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, Outlet } from "react-router";
 import { Button } from "@/components/ui/button";
@@ -89,13 +89,6 @@ function UserMenu({ session }: { session: Session }) {
             ))}
           </Menu.RadioGroup>
           <Menu.Separator className="my-1 h-px bg-border" />
-          {session.navigation.some((m) => m.items.some((i) => i.kind === "legacy")) && (
-            <Menu.Item asChild className={item}>
-              <a href={session.legacy_backoffice_url}>
-                <History className="size-4" /> Ancienne interface
-              </a>
-            </Menu.Item>
-          )}
           <Menu.Item className={item} onSelect={() => logout.mutate()}>
             <LogOut className="size-4" /> Se déconnecter
           </Menu.Item>

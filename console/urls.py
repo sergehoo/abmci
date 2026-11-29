@@ -71,6 +71,8 @@ urlpatterns = [
          name="presences"),
     path("console/inscriptions/<int:pk>/", formations.InscriptionDetailView.as_view(), name="inscription"),
     # Pastorale
+    path("console/besoins/", pastorale.BesoinsListeView.as_view(), name="besoins"),
+    path("console/besoins/<int:pk>/", pastorale.BesoinDetailView.as_view(), name="besoin"),
     path("console/prieres/", pastorale.PrieresListeView.as_view(), name="prieres"),
     path("console/prieres/<int:pk>/", pastorale.PriereDetailView.as_view(), name="priere"),
     path("console/prieres/<int:pk>/commentaires/<int:commentaire>/", pastorale.CommentaireModerationView.as_view(),

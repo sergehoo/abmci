@@ -80,8 +80,7 @@ class ConnexionTests(TestCase):
         modules = {m["code"]: m for m in session["navigation"]}
         self.assertIn("fideles", modules)
         self.assertEqual(modules["fideles"]["items"][0], {"label": "Référentiel", "kind": "spa", "href": "/fideles"})
-        self.assertIn({"label": "Ancienne interface", "kind": "legacy", "href": reverse("membres")},
-                      modules["fideles"]["items"])
+        self.assertFalse([i for m in session["navigation"] for i in m["items"] if i["kind"] == "legacy"])
         token = self.client.cookies["csrftoken"].value if "csrftoken" in self.client.cookies else self._csrf()
         self.assertEqual(self.client.post(reverse("console:logout"), HTTP_X_CSRFTOKEN=token).status_code, 204)
         self.assertIn(self.client.get(reverse("console:session")).status_code, (401, 403))
@@ -121,7 +120,7 @@ class TableauDeBordTests(TestCase):
         self.assertNotIn("prieres", k)  # pas d'accès pastoral
         self.assertEqual([e["id"] for e in data["filters"]["eglises"]], [self.a.pk])
         self.assertEqual(k["effectif"]["href"], "/console/fideles")  # écran React (aucun lien vers l'ancien web)
-        self.assertIsNone(k["dons"].get("href"))  # module non migré : lien réservé au staff
+        self.assertEqual(k["dons"]["href"], "/console/finances/dons")  # page de la console (ancienne interface retirée)
         self.assertEqual(self.client.get(reverse("console:dashboard"), {"eglise": self.b.pk}).status_code, 403)
 
     def test_tresorier_et_pasteur(self):
@@ -204,10 +203,102 @@ class RacineConsoleTests(TestCase):
         self.assertEqual(r.status_code, 302)
         self.assertEqual(r["Location"], "/console/")
 
-    def test_ancien_back_office_sous_back_office(self):
+    def test_ancien_back_office_redirige_vers_la_console(self):
         self.assertEqual(reverse("home"), "/back-office/")
+        self.assertEqual(self.client.get("/back-office/")["Location"], "/console/")
+
+    @override_settings(ANCIENNE_INTERFACE=True)
+    def test_ancien_back_office_retabli_par_reglage(self):
         anonyme = self.client.get("/back-office/")
-        self.assertEqual(anonyme.status_code, 302)
         self.assertTrue(anonyme["Location"].startswith(reverse("account_login") + "?next="), anonyme["Location"])
         self.client.force_login(make_user("operateur-racine", staff=True))
         self.assertEqual(self.client.get("/back-office/").status_code, 200)
+
+
+
+class BesoinsConsoleTests(TestCase):
+    """Signalements de besoins traités dans la console (ex-ancienne interface) : portée pastorale, historique."""
+
+    def setUp(self):
+        from fidele.models import ProblemCategory, ProblemReport
+        self.PR = ProblemReport
+        self.cocody, self.yop = make_eglise("Cocody"), make_eglise("Yopougon")
+        self.pasteur = membre("pasteur-besoins", self.cocody)
+        attribuer(self.pasteur, "pasteur", self.cocody)
+        self.secretaire = membre("secretaire-besoins", self.cocody)
+        attribuer(self.secretaire, "secretaire", self.cocody)
+        self.fidele = fidele_of(membre("fidele-besoins", self.cocody))
+        self.diacre = fidele_of(membre("diacre-besoins", self.cocody))
+        self.autre = fidele_of(membre("fidele-yop", self.yop))
+        cat = ProblemCategory.objects.create(name="Maladie / Visite / Soutien")
+        self.b1 = ProblemReport.objects.create(eglise=self.cocody, reporter=self.fidele, category=cat,
+                                               title="Hospitalisation", description="Ma mère est hospitalisée")
+        ProblemReport.objects.create(eglise=self.yop, reporter=self.autre, title="Décès", description="Obsèques")
+        self.client.force_login(self.pasteur)
+
+    def test_liste_limitee_a_l_assemblee_du_pasteur(self):
+        r = self.client.get("/api/v2/console/besoins/")
+        self.assertEqual(r.status_code, 200, r.content)
+        d = r.json()
+        self.assertEqual([x["titre"] for x in d["results"]], ["Hospitalisation"])
+        self.assertEqual(d["compteurs"]["ouverts"], 1)
+        self.assertEqual(d["compteurs"]["non_assignes"], 1)
+
+    def test_traitement_historise_et_resolution_datee(self):
+        url = f"/api/v2/console/besoins/{self.b1.pk}/"
+        r = self.client.patch(url, {"assigne": self.diacre.pk, "statut": "WIP", "commentaire": "Visite prévue jeudi"},
+                              content_type="application/json")
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(r.json()["assigne"]["id"], self.diacre.pk)
+        self.assertEqual({a["type"] for a in r.json()["historique"]}, {"ASSIGN", "STATUS", "COMMENT"})
+        r = self.client.patch(url, {"statut": "DONE", "notes": "Visite faite"}, content_type="application/json")
+        self.b1.refresh_from_db()
+        self.assertEqual((self.b1.status, self.b1.resolution_notes), ("DONE", "Visite faite"))
+        self.assertIsNotNone(self.b1.resolved_at)
+
+    def test_assignation_hors_assemblee_refusee(self):
+        r = self.client.patch(f"/api/v2/console/besoins/{self.b1.pk}/", {"assigne": self.autre.pk},
+                              content_type="application/json")
+        self.assertEqual(r.status_code, 400)
+
+    def test_sans_droit_pastoral_aucun_acces(self):
+        self.client.force_login(self.secretaire)
+        self.assertEqual(self.client.get("/api/v2/console/besoins/").status_code, 403)
+        self.assertEqual(self.client.patch(f"/api/v2/console/besoins/{self.b1.pk}/", {"statut": "DONE"},
+                                           content_type="application/json").status_code, 403)
+
+
+class AncienneInterfaceRetireeTests(TestCase):
+    """L'ancienne interface d'administration redirige vers la console ; les pages publiques restent servies."""
+
+    def setUp(self):
+        self.staff = make_user("ancien-bo", staff=True)
+        self.client.force_login(self.staff)
+
+    def test_pages_de_gestion_redirigees_vers_la_console(self):
+        attendus = {
+            reverse("home"): "/console/",
+            reverse("membres"): "/console/fideles",
+            reverse("problemreport_list"): "/console/pastorale/besoins",
+            reverse("donation-list"): "/console/finances/dons",
+            reverse("event-calend"): "/console/evenements",
+            reverse("formations_index"): "/console/formations",
+            reverse("pastorale_permanences"): "/console/pastorale/disponibilites",
+            reverse("fiancailles-list"): "/console/pastorale/eden",
+            "/login/": "/console/connexion",
+        }
+        for ancienne, console in attendus.items():
+            with self.subTest(ancienne=ancienne):
+                r = self.client.get(ancienne)
+                self.assertEqual((r.status_code, r["Location"]), (302, console))
+
+    def test_anonyme_aussi_redirige_et_pages_publiques_intactes(self):
+        self.client.logout()
+        self.assertEqual(self.client.get(reverse("membres"))["Location"], "/console/fideles")
+        for publique in ("politique", "safety_policy"):
+            with self.subTest(publique=publique):
+                self.assertEqual(self.client.get(reverse(publique)).status_code, 200)
+
+    @override_settings(ANCIENNE_INTERFACE=True)
+    def test_retour_arriere_par_reglage(self):
+        self.assertEqual(self.client.get(reverse("membres")).status_code, 200)

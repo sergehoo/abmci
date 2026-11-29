@@ -56,8 +56,18 @@ class Dashboard:
             qs = qs.filter(departement_id=self.departement_id)
         return qs
 
+    # Destinations dans la console (l'ancienne interface n'est plus servie : ses adresses redirigent ici)
+    LIENS_CONSOLE = {
+        "donation-list": "/console/finances/dons",
+        "problemreport_list": "/console/pastorale/besoins?statut=ouverts",
+        "pastorale_rdv": "/console/pastorale/rendez-vous",
+        "pastorale_index": "/console/pastorale/rendez-vous",
+        "event-calend": "/console/evenements",
+        "formations_index": "/console/formations",
+    }
+
     def link(self, name, *args):
-        return _url(name, *args) if self.legacy_links else None
+        return self.LIENS_CONSOLE.get(name)
 
     # ---- filtres ------------------------------------------------------------
     def filters(self):

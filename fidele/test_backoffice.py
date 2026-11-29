@@ -24,6 +24,7 @@ def tearDownModule():
 
 
 @override_settings(MEDIA_ROOT=TEST_MEDIA_ROOT)
+@override_settings(ANCIENNE_INTERFACE=True)  # ancienne interface : testée en mode retour arrière
 class BackOfficeAccessTests(TestCase):
     def setUp(self):
         self.fidele_user = make_user("fidele_simple")
@@ -66,6 +67,7 @@ class BackOfficeAccessTests(TestCase):
 
 
 @override_settings(MEDIA_ROOT=TEST_MEDIA_ROOT)
+@override_settings(ANCIENNE_INTERFACE=True)  # ancienne interface : testée en mode retour arrière
 class XssTests(TestCase):
     def test_calendrier_echappe_les_donnees_des_evenements(self):
         staff = make_user("staff_cal", staff=True)
@@ -109,6 +111,7 @@ class CascadeTests(TestCase):
         self.assertTrue(Fidele.objects.filter(pk=f.pk).exists())
 
 
+@override_settings(ANCIENNE_INTERFACE=True)  # ancienne interface : testée en mode retour arrière
 class VuesRepareesTests(TestCase):
     def setUp(self):
         self.staff = make_user("staff_rep", staff=True)
@@ -191,6 +194,7 @@ class ProfileCompletionFormTests(TestCase):
             self.assertNotIn(champ, form.fields)
 
 
+@override_settings(ANCIENNE_INTERFACE=True)  # ancienne interface : testée en mode retour arrière
 class SuperuserSansStaffTests(TestCase):
     def test_superuser_non_staff_accede_et_page_403_explicite(self):
         su = make_user("super_sans_staff")

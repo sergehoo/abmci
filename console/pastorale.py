@@ -242,3 +242,133 @@ class MariagesListeView(EdenBase):
             "id": m.pk, "couple": [_fidele(f) for f in m.couple.all()], "date_mariage": m.date_mariage,
             "lieu_mariage": m.lieu_mariage, "officiant": _nom(m.officiant), "numero_acte": m.numero_acte,
             "temoins": m.temoins.count(), "notes": m.notes} for m in qs[:500]]})
+
+
+# ---- Signalements de besoins (ex-ancienne interface « problèmes ») ---------------------------------------------
+# Décès, maladie, voyage, aide sociale, conseil : signalés depuis l'application, traités par la pastorale
+# (accès confidentiel, droit pastorale.*). Mêmes règles que l'ancien back-office : assignation à un fidèle actif de
+# l'assemblée, date de résolution posée au passage à « Résolu », historique dans ProblemAction.
+from fidele.models import ProblemAction, ProblemCategory, ProblemReport  # noqa: E402
+
+OUVERTS = (ProblemReport.Status.OPEN, ProblemReport.Status.IN_PROGRESS, ProblemReport.Status.ON_HOLD)
+
+
+def _besoin(b, detail=False):
+    data = {"id": b.pk, "titre": b.title, "categorie": b.category.name if b.category_id else None,
+            "gravite": b.severity, "gravite_label": b.get_severity_display(),
+            "statut": b.status, "statut_label": b.get_status_display(),
+            "eglise": b.eglise.name if b.eglise_id else None, "auteur": _fidele(b.reporter),
+            "assigne": _fidele(b.assignee) if b.assignee_id else None,
+            "echeance": b.due_date, "en_retard": b.is_overdue, "date": b.created_at, "resolu_le": b.resolved_at}
+    if detail:
+        data["description"] = b.description
+        data["notes"] = b.resolution_notes or ""
+        data["historique"] = [
+            {"id": a.pk, "type": a.type, "type_label": a.get_type_display(), "auteur": _fidele(a.author),
+             "message": a.message, "meta": a.meta, "date": a.created_at}
+            for a in b.actions.select_related("author__user").order_by("-created_at")[:50]]
+    return data
+
+
+class BesoinSerializer(serializers.Serializer):
+    statut = serializers.ChoiceField(choices=ProblemReport.Status.choices, required=False)
+    notes = serializers.CharField(max_length=4000, required=False, allow_blank=True)
+    assigne = serializers.IntegerField(required=False, allow_null=True)
+    echeance = serializers.DateField(required=False, allow_null=True)
+    commentaire = serializers.CharField(max_length=2000, required=False, allow_blank=True)
+
+
+class BesoinsBase(PastoraleBase):
+    def visibles(self):
+        return self.request.grants.filter(ProblemReport.objects.filter(is_deleted=False), "pastorale.view", "eglise")
+
+
+class BesoinsListeView(BesoinsBase):
+    def get(self, request):
+        p = request.query_params
+        base = self.visibles()
+        qs = base.select_related("eglise", "category", "reporter__user", "reporter__eglise", "assignee__user",
+                                 "assignee__eglise")
+        if p.get("q"):
+            qs = qs.filter(Q(title__icontains=p["q"]) | Q(description__icontains=p["q"]))
+        if p.get("statut") == "ouverts":
+            qs = qs.filter(status__in=OUVERTS)
+        elif p.get("statut") in ProblemReport.Status.values:
+            qs = qs.filter(status=p["statut"])
+        if p.get("gravite") in ProblemReport.Severity.values:
+            qs = qs.filter(severity=p["gravite"])
+        if (p.get("categorie") or "").isdigit():
+            qs = qs.filter(category_id=int(p["categorie"]))
+        if p.get("retard") == "1":
+            qs = qs.filter(status__in=OUVERTS, due_date__lt=timezone.localdate())
+        if p.get("assigne") == "moi":
+            qs = qs.filter(assignee__user=request.user)
+        elif p.get("assigne") == "aucun":
+            qs = qs.filter(assignee__isnull=True)
+        qs = ordonner(qs, request, {"date": ("created_at",), "echeance": ("due_date",), "gravite": ("severity",)},
+                      "-date")
+        pagination = ConsolePagination()
+        page = pagination.paginate_queryset(qs, request, view=self)
+        resp = pagination.get_paginated_response([_besoin(x) for x in page])
+        resp.data["compteurs"] = {
+            "ouverts": base.filter(status__in=OUVERTS).count(),
+            "en_retard": base.filter(status__in=OUVERTS, due_date__lt=timezone.localdate()).count(),
+            "critiques": base.filter(status__in=OUVERTS, severity=ProblemReport.Severity.CRITICAL).count(),
+            "non_assignes": base.filter(status__in=OUVERTS, assignee__isnull=True).count(),
+        }
+        resp.data["statuts"] = [{"id": k, "name": v} for k, v in ProblemReport.Status.choices]
+        resp.data["gravites"] = [{"id": k, "name": v} for k, v in ProblemReport.Severity.choices]
+        resp.data["categories"] = [{"id": c.pk, "name": c.name}
+                                   for c in ProblemCategory.objects.filter(is_active=True).order_by("name")]
+        return resp
+
+
+class BesoinDetailView(BesoinsBase):
+    def objet(self, pk):
+        return get_object_or_404(self.visibles().select_related(
+            "eglise", "category", "reporter__user", "reporter__eglise", "assignee__user", "assignee__eglise"), pk=pk)
+
+    def get(self, request, pk):
+        b = self.objet(pk)
+        data = _besoin(b, detail=True)
+        data["droits"] = {"traiter": self.peut("update", b.eglise_id)}
+        return Response(data)
+
+    def patch(self, request, pk):
+        """Traitement : statut (et notes), assignation, échéance, commentaire. Chaque changement est historisé."""
+        b = self.objet(pk)
+        self.exiger("update", b.eglise_id)
+        ser = BesoinSerializer(data=request.data)
+        ser.is_valid(raise_exception=True)
+        d = ser.validated_data
+        auteur = Fidele.objects.filter(user=request.user).first()
+        champs = set()
+        if "assigne" in d and d["assigne"] != b.assignee_id:
+            cible = None
+            if d["assigne"] is not None:
+                cible = Fidele.objects.filter(pk=d["assigne"], eglise_id=b.eglise_id, user__is_active=True).first()
+                if cible is None:
+                    raise serializers.ValidationError({"assigne": "Choisissez un fidèle actif de cette assemblée."})
+            ProblemAction.objects.create(problem=b, author=auteur, type=ProblemAction.Type.ASSIGN,
+                                         meta={"old": b.assignee_id, "new": cible.pk if cible else None})
+            b.assignee = cible
+            champs.add("assignee")
+        if "echeance" in d and d["echeance"] != b.due_date:
+            b.due_date = d["echeance"]
+            champs.add("due_date")
+        if "notes" in d:
+            b.resolution_notes = d["notes"].strip() or None
+            champs.add("resolution_notes")
+        if "statut" in d and d["statut"] != b.status:
+            ProblemAction.objects.create(problem=b, author=auteur, type=ProblemAction.Type.STATUS,
+                                         meta={"old": b.status, "new": d["statut"]})
+            b.status = d["statut"]
+            b.resolved_at = timezone.now() if b.status == ProblemReport.Status.RESOLVED else None
+            champs |= {"status", "resolved_at"}
+        if (d.get("commentaire") or "").strip():
+            ProblemAction.objects.create(problem=b, author=auteur, type=ProblemAction.Type.COMMENT,
+                                         message=d["commentaire"].strip())
+        if champs:
+            b.save(update_fields=[*champs, "updated_at"])
+        tracer(request, "traitement_besoin", b, statut=b.status)
+        return self.get(request, pk)

@@ -120,6 +120,7 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "console.ancienne_interface.AncienneInterfaceMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "simple_history.middleware.HistoryRequestMiddleware",
@@ -218,6 +219,10 @@ REST_FRAMEWORK = {
 }
 
 # Salons de prière 2.0 (INN-12) : serveur LiveKit auto-hébergé (SFU WebRTC + TURN). Secrets hors dépôt.
+# Ancienne interface d'administration (Django Templates) : retirée, ses pages redirigent vers la console.
+# ANCIENNE_INTERFACE=1 la rétablit temporairement (retour arrière sans redéploiement).
+ANCIENNE_INTERFACE = env_bool("ANCIENNE_INTERFACE", False)
+
 LIVEKIT_URL = os.getenv("LIVEKIT_URL", "")  # wss://salons.exemple.org
 LIVEKIT_API_KEY = os.getenv("LIVEKIT_API_KEY", "")
 LIVEKIT_API_SECRET = os.getenv("LIVEKIT_API_SECRET", "")

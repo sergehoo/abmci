@@ -24,8 +24,6 @@ MODULES = [
         ("Rattachements", "spa", "/fideles/rattachements", None),
         ("Vérifier une carte Alliance ID", "spa", "/fideles/verifier-carte", None),
         ("Doublons", "spa", "/fideles/doublons", "fideles.update"),
-        ("Suivi des fidèles (ancienne interface)", "legacy", "suivie", None),
-        ("Ancienne interface", "legacy", "membres", None),
     ]),
     ("communaute", "Communauté", "messages-square", "communaute.view", "reseau_social", [
         ("Signalements", "spa", "/communaute/signalements", None),
@@ -35,22 +33,17 @@ MODULES = [
     ("pastorale", "Pastorale", "heart-handshake", "pastorale.view", None, [
         ("Rendez-vous", "spa", "/pastorale/rendez-vous", None),
         ("Disponibilités", "spa", "/pastorale/disponibilites", None),
+        ("Signalements de besoins", "spa", "/pastorale/besoins", None),
         ("Prières (modération)", "spa", "/pastorale/prieres", None),
         ("Eden — fiançailles et mariages", "spa", "/pastorale/eden", None),
         ("Mentorat et discipulat", "spa", "/pastorale/mentorat", None),
         ("Validation des plans de lecture", "spa", "/pastorale/plans-lecture", "pastorale.manage"),
-        ("Accompagnement (ancienne interface)", "legacy", "pastorale_index", None),
-        ("Rendez-vous (ancienne interface)", "legacy", "pastorale_rdv", None),
-        ("Visites (ancienne interface)", "legacy", "pastorale_visites", None),
-        ("Permanences (ancienne interface)", "legacy", "pastorale_permanences", None),
-        ("Signalements de besoins (ancienne interface)", "legacy", "problemreport_list", None),
     ]),
     ("evenements", "Événements", "calendar-days", "evenements.view", None, [
         ("Agenda", "spa", "/evenements", None),
         ("Nouvel événement", "spa", "/evenements/nouveau", "evenements.create"),
         ("Salons de prière", "spa", "/evenements/salons", None),
         ("Billetterie", "spa", "/evenements/billetterie", None),
-        ("Ancienne interface", "legacy", "event-calend", None),
     ]),
     ("mediatheque", "Médiathèque", "library", "mediatheque.view", None, [
         ("Contenus", "spa", "/mediatheque", None),
@@ -63,7 +56,6 @@ MODULES = [
         ("Alliance Academy", "spa", "/formations/academy", None),
         ("Quiz bibliques", "spa", "/formations/quiz", None),
         ("Alliance Kids", "spa", "/formations/kids", None),
-        ("Ancienne interface", "legacy", "formations_index", None),
     ]),
     ("communication", "Communication", "megaphone", "communication.view", None, [
         ("Connais ton Église", "spa", "/communication/eglise", None),

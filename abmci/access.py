@@ -33,4 +33,5 @@ def staff_required(view_func):
             raise PermissionDenied
         return view_func(request, *args, **kwargs)
 
+    _wrapped.back_office = True  # repéré par console.ancienne_interface (redirection vers la console)
     return _wrapped
