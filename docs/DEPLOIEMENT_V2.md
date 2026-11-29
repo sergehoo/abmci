@@ -74,3 +74,41 @@ identifiants du fournisseur cloud choisi), `IA_MODELE`, `IA_BUDGET_MENSUEL_USD`,
   `NSMicrophoneUsageDescription` et `NSSpeechRecognitionUsageDescription` ajoutés ; build signée via Xcode.
 - Compatibilité : les anciennes versions continuent de fonctionner (API inchangées, champs ajoutés seulement) ;
   `build_minimum` du paramétrage mobile permet d'imposer une mise à jour si nécessaire.
+
+## 6. Éditions bibliques du domaine public (Ostervald, King James, David Martin)
+
+Les fiches `OST`, `KJV` et `MAR` existent déjà en production (migration `bible 0003`, non publiées, sans texte).
+Fichiers à importer : dossier `imports_bible/` du poste de développement (non versionné), copié dans le dossier du
+projet sur le serveur, monté en `/app` dans le conteneur.
+
+| Édition | Fichier | Source | Licence | SHA-256 |
+|---|---|---|---|---|
+| OST — Ostervald | `fra_fob_usfm.zip` | ebible.org `fra_fob` (USFM, 30/10/2026) | Domaine public | `4631037b…d3ec` |
+| KJV — King James (1769) | `eng-kjv2006_usfm.zip` | ebible.org `eng-kjv2006` (USFM) | Domaine public (hors Royaume-Uni : lettres patentes) | `b6faa671…480b` |
+| MAR — David Martin (1744) | `MAR_martin1744_nettoye.json` | CrossWire `FreBDM1744` v2.0 (SWORD), converti et nettoyé | Domaine public | `aa5f0089…1152` |
+
+Empreintes complètes : `scripts/bible/empreintes_imports.txt`. Martin n'existe qu'au format SWORD. Il a été converti
+par `scripts/bible/sword_vers_json.py` (pysword, versification « Calvin »), puis corrigé par
+`scripts/bible/nettoyer_martin.py` : 7 versets fusionnés séparés (Psaumes 69, 102, 108, 140 ; Romains 3 et 8 ;
+1 Corinthiens 3), texte parasite d'un site web et séparateurs retirés, coquilles d'OCR corrigées. Les 153 corrections
+sont listées dans `scripts/bible/journal_nettoyage_martin.txt`. Contrôle local : 31 173 versets, 0 vide,
+0 discontinuité, 3 versets de référence sans équivalent (1 S 23:29, Ac 19:41, 2 Co 13:14 : numérotation française,
+comme Louis Segond) ; alignement avec Louis Segond vérifié.
+
+**Prérequis** : code contenant le correctif `2cb3b92` de `importer_bible` (sans lui, la commande importe puis se
+termine sur une erreur d'affichage).
+
+```bash
+# Depuis le poste de développement (remplacer l'utilisateur, l'hôte et le dossier du projet)
+scp imports_bible/* utilisateur@serveur:~/abmci/imports_bible/
+
+# Sur le serveur, dans le dossier du projet : import et contrôle d'intégrité (idempotent, environ 1 à 2 min chacun)
+docker compose exec abmciweb python manage.py importer_bible OST usfm /app/imports_bible/fra_fob_usfm.zip --integrite
+docker compose exec abmciweb python manage.py importer_bible KJV usfm /app/imports_bible/eng-kjv2006_usfm.zip --integrite
+docker compose exec abmciweb python manage.py importer_bible MAR json /app/imports_bible/MAR_martin1744_nettoye.json --integrite
+```
+
+Chaque commande doit afficher `Intégrité OK`. Ensuite, **console → Bible → Éditions → Publier** pour OST, KJV et MAR.
+La publication génère le fichier hors ligne téléchargé par l'application. Renseigner aussi la source de Martin dans sa
+fiche (`https://www.crosswire.org/sword/modules/ModInfo.jsp?modName=FreBDM1744`). Retour arrière : « Retirer » dans
+la console (le texte reste en base, invisible).

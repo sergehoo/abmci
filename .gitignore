@@ -25,3 +25,6 @@ secrets/
 
 # Fichiers privés (CV) — jamais versionnés
 private_media/
+
+# Fichiers sources des éditions bibliques à importer sur le serveur (domaine public, non versionnés)
+imports_bible/
