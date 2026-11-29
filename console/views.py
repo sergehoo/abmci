@@ -1,13 +1,14 @@
 """API v2 de l'administration React (session Django + CSRF, même origine) et service de la PWA.
 
-Coexistence : l'ancien back-office (Django Templates) reste servi tel quel ; la console React est
-servie sous /console/ et partage la session. L'API mobile (JWT) n'est pas modifiée."""
+Coexistence : la console React (servie sous /console/, vers laquelle redirige la racine) partage la session de
+l'ancien back-office (Django Templates), désormais sous /back-office/. L'API mobile (JWT) n'est pas modifiée."""
 import mimetypes
 from pathlib import Path
 
 from django.conf import settings
 from django.contrib.auth import authenticate, get_user_model, login, logout
 from django.http import FileResponse, Http404, HttpResponse
+from django.urls import reverse
 from django.utils.cache import add_never_cache_headers
 from django.utils.decorators import method_decorator
 from django.views.decorators.csrf import csrf_protect, ensure_csrf_cookie
@@ -51,7 +52,7 @@ def session_payload(request):
         "eglises": [{"id": e.pk, "name": e.name or f"Assemblée {e.pk}"} for e in eglises.order_by("name")],
         "flags": flags,
         "navigation": build_navigation(user, grants, flags),
-        "legacy_backoffice_url": "/",
+        "legacy_backoffice_url": reverse("home"),  # /back-office/ : la racine redirige vers la console
     }
 
 

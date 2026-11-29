@@ -25,7 +25,7 @@ from django.http import HttpResponse
 from django.template.defaulttags import url
 from django.urls import path, include, re_path
 from django.views.static import serve
-from django.views.generic import TemplateView
+from django.views.generic import RedirectView, TemplateView
 
 from api.views import schema_view, AccountDeletePerformWebhook
 from console.views import console_spa
@@ -131,7 +131,10 @@ urlpatterns = [
                   path('evenements/', include('event.urls')),
                   path('eden/', include('eden.urls')),
                   path('formations/', include('formation.urls')),
-                  path('', HomePageView.as_view(), name='home'),
+                  # La console React est l'administration par défaut ; l'ancien back-office reste servi sous
+                  # /back-office/ (même nom de route « home » : liens et redirections existants inchangés)
+                  path('', RedirectView.as_view(url='/console/', permanent=False), name='racine'),
+                  path('back-office/', HomePageView.as_view(), name='home'),
                   path('signup/', SignupView.as_view(template_name='account/signup.html'), name='account_signup'),
                   path('login/', LoginView.as_view(template_name='account/login.html'), name='account_login'),
                   path('logout/', LogoutView.as_view(template_name='account/logout.html'), name='account_logout'),

@@ -85,7 +85,7 @@ class HomePageView(StaffRequiredMixin, TemplateView):
     - Séries temporelles (12 derniers mois) pour les charts
     - Insights automatiques (analyse intelligente des données)
     """
-    login_url = 'login/'
+    login_url = reverse_lazy('account_login')  # absolu : l'accueil n'est plus à la racine
     form_class = LoginForm
     template_name = "home/index.html"
 

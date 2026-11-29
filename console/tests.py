@@ -76,6 +76,7 @@ class ConnexionTests(TestCase):
         self.client.force_login(staff)
         session = self.client.get(reverse("console:session")).json()
         self.assertTrue(session["legacy_access"])
+        self.assertEqual(session["legacy_backoffice_url"], "/back-office/")
         modules = {m["code"]: m for m in session["navigation"]}
         self.assertIn("fideles", modules)
         self.assertEqual(modules["fideles"]["items"][0], {"label": "Référentiel", "kind": "spa", "href": "/fideles"})
@@ -193,3 +194,20 @@ class PwaTests(TestCase):
     def test_build_absente(self):
         with override_settings(CONSOLE_DIST_DIR=self.dist / "absent"):
             self.assertEqual(self.client.get("/console/").status_code, 503)
+
+
+class RacineConsoleTests(TestCase):
+    """La console est l'administration par défaut : la racine y redirige ; l'ancien back-office reste servi."""
+
+    def test_racine_redirige_vers_la_console(self):
+        r = self.client.get("/")
+        self.assertEqual(r.status_code, 302)
+        self.assertEqual(r["Location"], "/console/")
+
+    def test_ancien_back_office_sous_back_office(self):
+        self.assertEqual(reverse("home"), "/back-office/")
+        anonyme = self.client.get("/back-office/")
+        self.assertEqual(anonyme.status_code, 302)
+        self.assertTrue(anonyme["Location"].startswith(reverse("account_login") + "?next="), anonyme["Location"])
+        self.client.force_login(make_user("operateur-racine", staff=True))
+        self.assertEqual(self.client.get("/back-office/").status_code, 200)
