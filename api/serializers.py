@@ -861,8 +861,47 @@ class ProblemReportSerializer(serializers.ModelSerializer):
 # ---------------------------------------------------------------------------
 # Profil du fidèle connecté : GET/PATCH /api/user/ (contrat de l'app : objet « fidele » imbriqué)
 # ---------------------------------------------------------------------------
+FORMATS_PHOTO = {"JPEG", "PNG", "WEBP"}
+PHOTO_COTE_MAX = 1600
+
+
+def photo_profil_propre(fichier):
+    """Photo de profil sûre : contenu réellement décodable (l'extension et le type annoncé ne suffisent pas),
+    format JPEG/PNG/WebP, pas d'image « bombe » ; orientation appliquée, 1 600 px au plus, réencodée en JPEG sans
+    aucune métadonnée (EXIF, position GPS…), nom de fichier aléatoire (aucune collision, cache rafraîchi partout)."""
+    import io
+    import uuid
+
+    from django.core.files.uploadedfile import InMemoryUploadedFile
+    from PIL import Image, ImageOps, UnidentifiedImageError
+
+    try:
+        fichier.seek(0)
+        with Image.open(fichier) as verif:
+            fmt = verif.format
+            verif.verify()
+        if fmt not in FORMATS_PHOTO:
+            raise serializers.ValidationError("Format de photo non pris en charge (JPEG, PNG ou WebP).")
+        fichier.seek(0)
+        with Image.open(fichier) as img:
+            img = ImageOps.exif_transpose(img)
+            img.thumbnail((PHOTO_COTE_MAX, PHOTO_COTE_MAX))
+            if img.mode not in ("RGB", "L"):
+                fond = Image.new("RGB", img.size, (255, 255, 255))
+                fond.paste(img.convert("RGBA"), mask=img.convert("RGBA").split()[-1])
+                img = fond
+            sortie = io.BytesIO()
+            img.convert("RGB").save(sortie, "JPEG", quality=85, optimize=True)
+    except serializers.ValidationError:
+        raise
+    except (UnidentifiedImageError, Image.DecompressionBombError, OSError, ValueError, SyntaxError) as e:
+        raise serializers.ValidationError("Ce fichier n'est pas une photo valide.") from e
+    sortie.seek(0)
+    return InMemoryUploadedFile(sortie, "photo", f"{uuid.uuid4().hex}.jpg", "image/jpeg", sortie.getbuffer().nbytes, None)
+
+
 class FideleSelfSerializer(CountryFieldMixin, serializers.ModelSerializer):
-    PHOTO_MAX_BYTES = 5 * 1024 * 1024
+    PHOTO_MAX_BYTES = 10 * 1024 * 1024  # l'application compresse avant l'envoi
 
     class Meta:
         model = Fidele
@@ -877,9 +916,11 @@ class FideleSelfSerializer(CountryFieldMixin, serializers.ModelSerializer):
         read_only_fields = ['id', 'type_membre', 'membre', 'departement', 'fonction', 'roles']
 
     def validate_photo(self, value):
-        if value and value.size > self.PHOTO_MAX_BYTES:
-            raise serializers.ValidationError("Photo trop volumineuse (5 Mo maximum).")
-        return value
+        if not value:
+            return value
+        if value.size > self.PHOTO_MAX_BYTES:
+            raise serializers.ValidationError("Photo trop volumineuse (10 Mo maximum).")
+        return photo_profil_propre(value)
 
 
 class UserProfileSerializer(serializers.ModelSerializer):
@@ -892,16 +933,28 @@ class UserProfileSerializer(serializers.ModelSerializer):
         read_only_fields = ['id', 'username', 'email']
 
     def update(self, instance, validated_data):
+        from django.db import transaction
+        with transaction.atomic():  # compte et fiche ensemble : jamais à moitié enregistrés
+            return self._mettre_a_jour(instance, validated_data)
+
+    def _mettre_a_jour(self, instance, validated_data):
         fidele_data = validated_data.pop('fidele', None)
         instance = super().update(instance, validated_data)
         if fidele_data:
             fidele, _ = Fidele.objects.get_or_create(user=instance)
+            ancienne = fidele.photo.name if fidele.photo and 'photo' in fidele_data else None
             many = {k: fidele_data.pop(k) for k in ('frere', 'soeur') if k in fidele_data}
             for attr, value in fidele_data.items():
                 setattr(fidele, attr, value)
-            fidele.save()
+            fidele.save()  # la nouvelle photo est écrite ici ; en cas d'échec, l'ancienne reste en place
             for attr, value in many.items():
                 getattr(fidele, attr).set(value)
+            if ancienne and fidele.photo.name != ancienne:
+                # Ancienne photo supprimée seulement après l'enregistrement réussi de la nouvelle
+                try:
+                    fidele.photo.storage.delete(ancienne)
+                except OSError:
+                    pass
             instance.fidele = fidele
         return instance
 

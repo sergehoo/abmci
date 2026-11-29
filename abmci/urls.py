@@ -153,3 +153,7 @@ urlpatterns += [
     re_path(r"^%s(?P<path>.*)$" % re.escape(settings.MEDIA_URL.lstrip("/")), serve,
             {"document_root": settings.MEDIA_ROOT}),
 ]
+
+
+# Erreur interne hors DRF : JSON pour l'API (jamais de page HTML dans l'application mobile)
+handler500 = "abmci.erreurs_api.erreur_serveur"

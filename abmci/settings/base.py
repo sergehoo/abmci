@@ -189,6 +189,8 @@ REST_FRAMEWORK = {
     "PAGE_SIZE": 100,
     # Limitation par portée : seules les vues qui déclarent un throttle_scope sont concernées
     # (dj_rest_auth : login, logout, reset/changement de mot de passe, inscription ; qr-scan).
+    # Jamais de page HTML ni de trace : JSON lisible avec une référence (voir abmci/erreurs_api.py)
+    "EXCEPTION_HANDLER": "abmci.erreurs_api.gestionnaire",
     "DEFAULT_THROTTLE_CLASSES": ["rest_framework.throttling.ScopedRateThrottle"],
     # Un seul proxy (Traefik) devant Django : le client est la dernière adresse de X-Forwarded-For. Sans ce réglage,
     # DRF identifie le client par l'en-tête entier, qu'un attaquant peut faire varier pour échapper aux limites.
