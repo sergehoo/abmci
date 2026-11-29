@@ -141,6 +141,7 @@ def salon(request, s, mes):
         # Salon de prière 2.0
         "mode": s.mode, "statut": "annule" if s.annule else s.statut,
         "organisateur": nom(s.organisateur) if s.organisateur_id else None, "animateur": animateur,
+        "organise": s.organisateur_id == request.user.pk,  # seul l'organisateur annule (les co-organisateurs non)
         "groupe": {"id": s.groupe_id, "nom": s.groupe.nom} if s.groupe_id else None,
         "video": s.video, "partage_ecran": s.partage_ecran, "discussion": s.discussion, "parole_libre": s.parole_libre,
         "capacite": s.capacite, "recurrence": s.recurrence, "serie": str(s.serie),

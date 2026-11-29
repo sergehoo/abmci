@@ -382,6 +382,8 @@ class RefonteMobileTests(SalonsBase):
         self.assertEqual((liste[s.pk]["connectes"], liste[s.pk]["rappel"]), (0, True))
         self.assertIn(f"/portail/espace/salons/{s.pk}", liste[s.pk]["partage"])
         self.assertIn("organisateur_photo", liste[s.pk])
+        self.assertEqual((liste[s.pk]["organise"], self.jwt(self.awa).get(reverse("spiritualite:salon", args=[s.pk])).json()["organise"]),
+                         (False, True))
         # Présence réelle : seules les connexions signalées par LiveKit comptent (pas les inscrits)
         SalonPriere.objects.filter(pk=s.pk).update(statut=SalonPriere.Statut.EN_DIRECT)
         InscriptionSalon.objects.filter(salon=s, user=bob).update(connecte_depuis=timezone.now())
