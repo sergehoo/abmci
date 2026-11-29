@@ -413,8 +413,17 @@ class PrayerCategoryViewSet(viewsets.ReadOnlyModelViewSet):
     permission_classes = [permissions.AllowAny]
 
 
+class PaginationPrieres(PageNumberPagination):
+    # L'application demande ?page_size=10 (fil + rafraîchissement toutes les 45 s) : elle recevait 100 demandes
+    # complètes à chaque fois. Sans paramètre, la taille par défaut reste 100 (clients déjà publiés).
+    page_size = 100
+    page_size_query_param = 'page_size'
+    max_page_size = 100
+
+
 class PrayerRequestViewSet(viewsets.ModelViewSet):
     serializer_class = PrayerRequestSerializer
+    pagination_class = PaginationPrieres
     permission_classes = [permissions.IsAuthenticated, IsOwnerOrReadOnly]
     parser_classes = [MultiPartParser, FormParser]  # pour audio
 

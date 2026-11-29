@@ -270,3 +270,19 @@ class NotificationCommentaireTests(TestCase):
                 self.captureOnCommitCallbacks(execute=True):
             c.post(f"/api/v2/communaute/publications/{p.pk}/commentaires/", {"texte": "Merci"}, format="json")
         push.assert_not_called()
+
+
+class PaginationPrieresTests(TestCase):
+    """Le fil de prière respecte ?page_size (borné à 100) ; sans paramètre, 100 par page comme avant."""
+
+    def test_page_size_respecte_et_borne(self):
+        u = make_user("pagination-prieres")
+        PrayerRequest.objects.bulk_create([PrayerRequest(user=u, title=f"P{i}", content="c") for i in range(105)])
+        c = APIClient()
+        c.force_authenticate(u)
+        self.assertEqual(len(c.get("/api/prayer-requests/?page=1&page_size=10").json()["results"]), 10)
+        page2 = c.get("/api/prayer-requests/?page=2&page_size=10").json()
+        self.assertEqual(len(page2["results"]), 10)
+        self.assertEqual(page2["count"], 105)
+        self.assertEqual(len(c.get("/api/prayer-requests/").json()["results"]), 100)
+        self.assertEqual(len(c.get("/api/prayer-requests/?page_size=500").json()["results"]), 100)
