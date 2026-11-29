@@ -367,3 +367,48 @@ class LiveBibleTests(SalonsBase):
             await org.disconnect()
 
         async_to_sync(scenario)()
+
+
+class RefonteMobileTests(SalonsBase):
+    """Écran mobile refondu : présence réelle, organisateur, partage, rappels désactivables, historique personnel."""
+
+    @mock.patch(PUSH, return_value=(1, 0))
+    def test_presence_reelle_partage_et_rappel_desactivable(self, push):
+        bob, carla = self.membre(), self.membre()
+        s = SalonPriere.objects.get(pk=self.creer(self.awa, visibilite="tous").json()["id"])
+        for u in (bob, carla):
+            self.jwt(u).post(reverse("spiritualite:salon-inscription", args=[s.pk]))
+        liste = {x["id"]: x for x in self.jwt(bob).get(reverse("spiritualite:salons")).json()}
+        self.assertEqual((liste[s.pk]["connectes"], liste[s.pk]["rappel"]), (0, True))
+        self.assertIn(f"/portail/espace/salons/{s.pk}", liste[s.pk]["partage"])
+        self.assertIn("organisateur_photo", liste[s.pk])
+        # Présence réelle : seules les connexions signalées par LiveKit comptent (pas les inscrits)
+        SalonPriere.objects.filter(pk=s.pk).update(statut=SalonPriere.Statut.EN_DIRECT)
+        InscriptionSalon.objects.filter(salon=s, user=bob).update(connecte_depuis=timezone.now())
+        self.assertEqual({x["id"]: x for x in self.jwt(carla).get(reverse("spiritualite:salons")).json()}[s.pk]["connectes"], 1)
+        self.assertEqual(self.jwt(carla).get(reverse("spiritualite:salon", args=[s.pk])).json()["connectes"], 1)
+        # Rappels : désactivés pour Bob seulement ; réservé aux inscrits
+        url = reverse("spiritualite:salon-inscription", args=[s.pk])
+        self.assertEqual(self.jwt(bob).patch(url, {"rappel": False}, format="json").json(), {"rappel": False})
+        self.assertEqual(self.jwt(bob).patch(url, {"rappel": "non"}, format="json").status_code, 400)
+        self.assertEqual(self.jwt(self.membre()).patch(url, {"rappel": False}, format="json").status_code, 400)
+        SalonPriere.objects.filter(pk=s.pk).update(debut=timezone.now() + timedelta(minutes=50), statut="programme")
+        with self.captureOnCommitCallbacks(execute=True):
+            rappels_salons()
+        destinataires = set().union(*(c.args[0] for c in push.call_args_list if c.kwargs["data"].get("action", "").startswith("rappel")))
+        self.assertEqual(destinataires, {self.awa.pk, carla.pk})
+
+    def test_historique_personnel_seulement(self):
+        bob, intrus = self.membre(), self.membre()
+        passe = SalonPriere.objects.get(pk=self.creer(self.awa, visibilite="tous").json()["id"])
+        self.jwt(bob).post(reverse("spiritualite:salon-inscription", args=[passe.pk]))
+        SalonPriere.objects.filter(pk=passe.pk).update(debut=timezone.now() - timedelta(hours=3), statut="termine")
+        annule = SalonPriere.objects.get(pk=self.creer(self.awa, debut=(timezone.now() + timedelta(days=1)).isoformat()).json()["id"])
+        self.jwt(self.awa).delete(reverse("spiritualite:salon", args=[annule.pk]))
+        autre = SalonPriere.objects.get(pk=self.creer(intrus, visibilite="tous").json()["id"])
+        SalonPriere.objects.filter(pk=autre.pk).update(debut=timezone.now() - timedelta(hours=2))
+        url = reverse("spiritualite:salons") + "?vue=historique"
+        self.assertEqual([x["id"] for x in self.jwt(bob).get(url).json()], [passe.pk])
+        awa = {x["id"]: x["statut"] for x in self.jwt(self.awa).get(url).json()}
+        self.assertEqual(awa, {passe.pk: "termine", annule.pk: "annule"})
+        self.assertNotIn(passe.pk, [x["id"] for x in self.jwt(intrus).get(url).json()])

@@ -67,7 +67,7 @@ def rappels_salons():
         code = next((c for c, avant, apres in FENETRES_SALON if s.debut - avant <= maintenant < s.debut - apres), None)
         if code is None:
             continue
-        for insc in s.inscriptions.filter(statut__in=["inscrit", "accepte"], exclu=False):
+        for insc in s.inscriptions.filter(statut__in=["inscrit", "accepte"], exclu=False, rappel_actif=True):
             with transaction.atomic():
                 verrou = InscriptionSalon.objects.select_for_update().get(pk=insc.pk)
                 if code in (verrou.rappels or []):

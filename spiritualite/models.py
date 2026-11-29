@@ -330,6 +330,7 @@ class InscriptionSalon(models.Model):
     present_le = models.DateTimeField(null=True, blank=True)
     duree_presence = models.PositiveIntegerField("secondes de présence", default=0)
     connecte_depuis = models.DateTimeField(null=True, blank=True)
+    rappel_actif = models.BooleanField("rappels de la séance", default=True)
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["salon", "user"], name="inscription_salon_unique")]

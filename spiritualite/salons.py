@@ -145,9 +145,24 @@ def salon(request, s, mes):
         "video": s.video, "partage_ecran": s.partage_ecran, "discussion": s.discussion, "parole_libre": s.parole_libre,
         "capacite": s.capacite, "recurrence": s.recurrence, "serie": str(s.serie),
         "mon_statut": insc.statut if insc else None,
+        # Refonte mobile : présence réelle (webhooks LiveKit), organisateur, partage, rappels, cycle de vie
+        "connectes": _connectes(s), "organisateur_photo": photo(s.organisateur) if s.organisateur_id else None,
+        "partage": lien_web(s) if s.mode == S.Mode.INTEGRE else None, "duree_minutes": s.duree_minutes,
+        "demarre_le": s.demarre_le, "termine_le": s.termine_le,
+        "rappel": insc.rappel_actif if insc and insc.participe else None,
         "salle_ouverte": s.mode == S.Mode.INTEGRE and fenetre(s, animateur) and (inscrit or animateur or (
             s.visibilite != S.Visibilite.PRIVE)),
     }
+
+
+def _connectes(s):
+    """Personnes réellement présentes dans la salle (participant_joined / participant_left), pas les inscrits."""
+    n = getattr(s, "nb_connectes", None)
+    if n is not None:
+        return n
+    if s.mode != S.Mode.INTEGRE or s.statut != S.Statut.EN_DIRECT:
+        return 0
+    return s.inscriptions.filter(connecte_depuis__isnull=False).count()
 
 
 def _mes(user, salons):
@@ -217,12 +232,34 @@ class SalonsView(SalonsBase):
 
     def get(self, request):
         maintenant = timezone.now()
+        if request.query_params.get("vue") == "historique":
+            return Response(self.historique(request, maintenant))
         qs = [s for s in self.visibles().filter(debut__gte=maintenant - timedelta(hours=6), debut__lte=maintenant + timedelta(days=60))
               .select_related("eglise", "groupe", "organisateur").prefetch_related("moderateurs")
               .annotate(nb_inscrits=Count("inscriptions", filter=Q(inscriptions__statut__in=["inscrit", "accepte"]),
-                                          distinct=True))
+                                          distinct=True),
+                        nb_connectes=Count("inscriptions", filter=Q(inscriptions__connecte_depuis__isnull=False),
+                                           distinct=True))
               if s.fin + (APRES_FIN if s.statut == S.Statut.EN_DIRECT else timedelta()) >= maintenant]
         return Response([salon(request, s, _mes(request.user, qs)) for s in qs[:100]])
+
+    def historique(self, request, maintenant):
+        """Séances passées ou annulées de l'utilisateur (organisées, co-animées ou suivies), 6 derniers mois.
+        Jamais les salons d'autrui auxquels il n'a pas pris part ; une exclusion reste une exclusion."""
+        u = request.user
+        participe = InscriptionSalon.objects.filter(
+            user=u, exclu=False, statut__in=[InscriptionSalon.Statut.INSCRIT, InscriptionSalon.Statut.ACCEPTE]
+        ).values("salon_id")
+        qs = (S.objects.filter(Q(organisateur=u) | Q(moderateurs=u) | Q(pk__in=participe),
+                               Q(debut__lte=maintenant) | Q(annule=True), debut__gte=maintenant - timedelta(days=183))
+              .exclude(pk__in=InscriptionSalon.objects.filter(user=u, exclu=True).values("salon_id"))
+              .select_related("eglise", "groupe", "organisateur").prefetch_related("moderateurs")
+              .annotate(nb_inscrits=Count("inscriptions", filter=Q(inscriptions__statut__in=["inscrit", "accepte"]),
+                                          distinct=True))
+              .distinct().order_by("-debut"))
+        passes = [s for s in qs[:200] if s.annule or s.statut == S.Statut.TERMINE or s.fin < maintenant][:50]
+        mes = _mes(u, passes)
+        return [salon(request, s, mes) | {"connectes": 0} for s in passes]
 
     def post(self, request):
         from communaute.models import Adhesion
@@ -355,6 +392,19 @@ class InscriptionSalonView(SalonsBase):
         s = self.visibles().select_related("eglise", "groupe", "organisateur").prefetch_related("moderateurs").annotate(
             nb_inscrits=Count("inscriptions")).get(pk=pk)
         return Response(salon(request, s, _mes(request.user, [s])), status=status.HTTP_201_CREATED)
+
+    def patch(self, request, pk):
+        """Rappels de la séance (veille, 1 h, 15 min, 5 min, début) : activés par défaut, désactivables."""
+        s = self.detail(pk)
+        rappel = request.data.get("rappel")
+        if not isinstance(rappel, bool):
+            return Response({"rappel": ["Valeur booléenne attendue."]}, status=400)
+        insc = InscriptionSalon.objects.filter(salon=s, user=request.user, exclu=False).first()
+        if insc is None or not insc.participe:
+            return Response({"detail": "Inscrivez-vous d'abord à la séance."}, status=400)
+        insc.rappel_actif = rappel
+        insc.save(update_fields=["rappel_actif"])
+        return Response({"rappel": rappel})
 
     def delete(self, request, pk):
         InscriptionSalon.objects.filter(salon_id=pk, user=request.user, exclu=False).delete()
