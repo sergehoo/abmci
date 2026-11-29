@@ -1,6 +1,7 @@
 # Salons de prière 2.0 — infrastructure LiveKit (INN-12)
 
-**État : préparé, non déployé, non testé en charge.** Aucune de ces étapes n'a été exécutée sur un serveur.
+**État : prêt à déployer (configuration vérifiée au démarrage, 29/11/2026), non testé en charge sur le serveur cible.**
+Mise en service : `bash scripts/deploy_livekit_prod.sh` sur le serveur, après création des deux enregistrements DNS.
 
 ## Architecture
 
@@ -21,21 +22,24 @@ LIVEKIT_API_KEY=<identifiant généré>
 LIVEKIT_API_SECRET=<secret de 32 caractères ou plus>
 ```
 
-## Mise en service (à faire valider avant exécution)
+## Mise en service
 
-1. DNS : `salons.abmci.com` et `turn.abmci.com` → IP publique du serveur.
-2. Pare-feu : ouvrir 7881/tcp, 3478/udp, 7882/udp (médias multiplexés sur un seul port ; tampons UDP du noyau à
-   relever : `net.core.rmem_max=5000000`, avertissement « UDP receive buffer is too small » sinon).
-3. Générer clé et secret, les placer dans `.env` (Django et LiveKit lisent les mêmes valeurs).
-4. `docker compose -f docker-compose.yml -f deploy/livekit/docker-compose.livekit.yml up -d abmcilivekit`
-5. Ajouter la cible Prometheus (le fichier `monitoring/prometheus.yml` du dépôt est vide aujourd'hui) :
-   ```yaml
-   scrape_configs:
-     - job_name: livekit
-       static_configs: [ { targets: [ "abmcilivekit:6789" ] } ]
-   ```
-6. Contrôles : `GET /api/v2/console/spiritualite/salons/statistiques/` doit indiquer `salle_integree_configuree: true` ;
-   créer un salon intégré, rejoindre depuis deux appareils, vérifier l'audio, la coupure de micro et la fin de séance.
+1. **DNS** (panneau de l'hébergeur, zone `abmci.com`) : enregistrements A `salons` et `turn` → IP publique du serveur.
+2. Sur le serveur, dans le dossier du dépôt à jour : `bash scripts/deploy_livekit_prod.sh`. Le script vérifie le DNS,
+   génère clé et secret dans `.env` (jamais affichés, copie de `.env` gardée), ajoute `LIVEKIT_URL` et
+   `COMPOSE_FILE` (toutes les commandes `docker compose` incluent alors LiveKit), relève les tampons UDP du noyau,
+   ouvre les ports si `ufw` est actif, démarre LiveKit, relance le web et Celery puis contrôle HTTPS, Django et l'API.
+3. Ports à ouvrir aussi dans le pare-feu du panneau de l'hébergeur s'il existe : 7881/tcp, 7882/udp, 3478/udp,
+   30000-30099/udp (relais TURN, plage bornée et publiée).
+4. Prometheus (facultatif) : cible `abmcilivekit:6789` dans `monitoring/prometheus.yml`.
+5. Recette : console → Événements → Salons de prière (le message « Salle intégrée non configurée » disparaît), créer
+   un salon intégré, rejoindre depuis deux appareils (Wi-Fi et 4G), vérifier audio, coupure de micro et fin de séance.
+
+**Configuration** : elle est passée par la variable `LIVEKIT_CONFIG` dans `docker-compose.livekit.yml`, et non par un
+fichier. LiveKit n'interprète pas les variables d'environnement dans son YAML : la référence `${LIVEKIT_API_KEY}` du
+webhook restait littérale et le serveur s'arrêtait au démarrage (« api_key is required to use webhooks »). Docker
+compose la remplace désormais à partir de `.env`. TURN/TLS : Traefik termine le TLS de `turn.abmci.com`
+(`external_tls: true`), le relais utilise la plage UDP 30000-30099.
 
 ## Tests de charge (à exécuter sur l'infrastructure cible — **non exécutés**)
 
