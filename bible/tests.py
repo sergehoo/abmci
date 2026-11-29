@@ -304,3 +304,21 @@ class ConsoleBibleTests(TestCase):
         self.assertEqual(vod.reference, "Jean 3:16")
         self.assertTrue(vod.text.startswith("Car Dieu a tant aimé"))
         FavoriBible  # noqa: B018 — import utilisé par d'autres scénarios
+
+
+class CommandeImportTests(TestCase):
+    """`importer_bible … --integrite` affiche le bilan sans planter (clé `versets_en_trop` disparue du rapport)."""
+
+    def test_import_json_avec_integrite(self):
+        from django.core.management import call_command
+        v = edition("MAR", publiee=False)
+        with tempfile.NamedTemporaryFile("w", suffix=".json", encoding="utf-8", delete=False) as f:
+            json.dump([{"book": "John", "chapter": 3, "verse": 16, "text": "Car Dieu a tant aimé le monde…"},
+                       {"book": "Gen", "chapter": 1, "verse": 1, "text": "Au commencement DIEU créa les cieux et la terre."}],
+                      f, ensure_ascii=False)
+        sortie = io.StringIO()
+        call_command("importer_bible", "MAR", "json", f.name, "--integrite", stdout=sortie)
+        texte = sortie.getvalue()
+        self.assertIn("MAR : ajoutes 2", texte)
+        self.assertIn("Intégrité À CORRIGER", texte)  # 2 versets : livres manquants signalés, pas d'exception
+        self.assertEqual(BibleVerse.objects.filter(version=v).count(), 2)

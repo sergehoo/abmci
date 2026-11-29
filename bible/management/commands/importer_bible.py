@@ -37,7 +37,11 @@ class Command(BaseCommand):
         if integrite:
             r = verifier_integrite(v)
             etat = "OK" if v.integrite_ok else "À CORRIGER : " + " ; ".join(r["erreurs"])
+            approches = r.get("livres_approches") or []
             self.stdout.write(f"Intégrité {etat} — {r['versets']} versets, {r['versets_manquants']} manquant(s), "
-                              f"{r['versets_en_trop']} en trop")
+                              f"{len(r.get('discontinuites') or [])} discontinuité(s), {r.get('vides', 0)} vide(s)"
+                              + (f", correspondance approchée : {', '.join(approches)}" if approches else ""))
+            for exemple in (r.get("exemples_manquants") or [])[:10]:
+                self.stdout.write(f"  manquant : {exemple}")
         if sqlite:
             self.stdout.write(f"Export hors ligne : {generer_sqlite(v)}")
