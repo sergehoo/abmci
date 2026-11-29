@@ -198,6 +198,7 @@ REST_FRAMEWORK = {
         "qr-scan": os.getenv("THROTTLE_QR_SCAN_RATE", "30/min"),
         "console-login": os.getenv("THROTTLE_CONSOLE_LOGIN_RATE", "10/min"),
         "communaute-ecriture": os.getenv("THROTTLE_COMMUNAUTE_RATE", "60/hour"),
+        "communaute-apercu": os.getenv("THROTTLE_COMMUNAUTE_APERCU_RATE", "120/hour"),
         "alliance-verification": os.getenv("THROTTLE_ALLIANCE_VERIF_RATE", "60/min"),
         "portail-public": os.getenv("THROTTLE_PORTAIL_PUBLIC_RATE", "120/min"),
         "portail-login": os.getenv("THROTTLE_PORTAIL_LOGIN_RATE", "10/min"),

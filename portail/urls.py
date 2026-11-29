@@ -58,6 +58,8 @@ urlpatterns = [
     path("portail/entraide/", solidarite.EntraideView.as_view(), name="entraide"),
     # Réseau social et messagerie : vues de l'API mobile en version « session » (mêmes règles, mêmes flags)
     path("portail/communaute/fil/", web(social.FilView).as_view(), name="fil"),
+    path("portail/communaute/fil/nouveautes/", web(social.FilNouveautesView).as_view(), name="fil-nouveautes"),
+    path("portail/communaute/apercu/", web(social.ApercuView).as_view(), name="apercu-lien"),
     path("portail/communaute/publications/<int:pk>/", web(social.PublicationView).as_view(), name="publication"),
     path("portail/communaute/publications/<int:pk>/reaction/", web(social.ReactionView).as_view(), name="reaction"),
     path("portail/communaute/publications/<int:pk>/commentaires/", web(social.CommentairesView).as_view(),

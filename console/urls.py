@@ -118,6 +118,8 @@ urlpatterns = [
     path("communaute/stories/<int:pk>/vue/", stories.StoryVueView.as_view(), name="story-vue"),
     # Réseau social (mobile, flag « reseau_social »)
     path("communaute/fil/", social.FilView.as_view(), name="fil"),
+    path("communaute/fil/nouveautes/", social.FilNouveautesView.as_view(), name="fil-nouveautes"),
+    path("communaute/apercu/", social.ApercuView.as_view(), name="apercu-lien"),
     path("communaute/publications/<int:pk>/", social.PublicationView.as_view(), name="publication"),
     path("communaute/publications/<int:pk>/reaction/", social.ReactionView.as_view(), name="reaction"),
     path("communaute/publications/<int:pk>/commentaires/", social.CommentairesView.as_view(), name="commentaires"),

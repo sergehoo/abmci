@@ -8,18 +8,52 @@ from django.db.models import Count, Prefetch, Q
 from django.shortcuts import get_object_or_404
 from rest_framework import serializers, status
 from rest_framework.exceptions import PermissionDenied
-from rest_framework.pagination import PageNumberPagination
+from django.conf import settings
+from rest_framework.pagination import CursorPagination, PageNumberPagination
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from rbac.services import flags_for
 
-from .models import Adhesion, Blocage, Commentaire, Groupe, Publication, PublicationImage, Reaction, Signalement
+from . import apercus
+from .models import (Adhesion, Blocage, Commentaire, Groupe, Publication, PublicationImage, PublicationMedia, Reaction,
+                     Signalement)
 
 MAX_IMAGES = 4
 MAX_IMAGE_OCTETS = 5 * 1024 * 1024
 FORMATS = {"jpeg", "jpg", "png", "webp"}
+MAX_MEDIAS = 1  # une vidéo, un audio ou un PDF par publication
+
+
+def _limite_mo(type_):
+    return {"video": getattr(settings, "COMMUNAUTE_VIDEO_MAX_MO", 50), "audio": getattr(settings, "COMMUNAUTE_AUDIO_MAX_MO", 20),
+            "pdf": getattr(settings, "COMMUNAUTE_PDF_MAX_MO", 15)}[type_]
+
+
+# Extension → (type, MIME) ; la signature binaire est vérifiée en plus (un fichier renommé est refusé)
+MEDIAS = {"mp4": ("video", "video/mp4"), "m4v": ("video", "video/mp4"), "mov": ("video", "video/quicktime"),
+          "webm": ("video", "video/webm"), "mp3": ("audio", "audio/mpeg"), "m4a": ("audio", "audio/mp4"),
+          "aac": ("audio", "audio/aac"), "ogg": ("audio", "audio/ogg"), "wav": ("audio", "audio/wav"), "pdf": ("pdf", "application/pdf")}
+
+
+def signature_valide(extension, entete):
+    """Contrôle des premiers octets du fichier envoyé selon son extension."""
+    if extension in ("mp4", "m4v", "mov", "m4a"):
+        return entete[4:8] == b"ftyp"
+    if extension == "webm":
+        return entete[:4] == b"\x1a\x45\xdf\xa3"
+    if extension == "mp3":
+        return entete[:3] == b"ID3" or (len(entete) > 1 and entete[0] == 0xFF and entete[1] & 0xE0 == 0xE0)
+    if extension == "aac":
+        return len(entete) > 1 and entete[0] == 0xFF and entete[1] & 0xF0 == 0xF0
+    if extension == "ogg":
+        return entete[:4] == b"OggS"
+    if extension == "wav":
+        return entete[:4] == b"RIFF" and entete[8:12] == b"WAVE"
+    if extension == "pdf":
+        return entete[:5] == b"%PDF-"
+    return False
 
 
 def _nom(u):
@@ -71,7 +105,12 @@ def _auteur(request, u):
             "eglise": f.eglise.name if f and f.eglise_id else None}
 
 
-def presenter(request, p):
+def lien_publication(p):
+    """Lien partageable (portail, espace membre : connexion requise, visibilité vérifiée)."""
+    return f"{getattr(settings, 'SITE_ORIGIN', '').rstrip('/')}/portail/espace/fil/{p.pk}"
+
+
+def presenter(request, p, liens=None):
     compteurs = {}
     ma_reaction = None
     for r in p.reactions.all():
@@ -85,13 +124,53 @@ def presenter(request, p):
         "visibilite": p.visibilite, "created_at": p.created_at, "reactions": compteurs, "ma_reaction": ma_reaction,
         "commentaires": getattr(p, "nb_commentaires", None), "est_auteur": p.auteur_id == request.user.pk,
         "masque": p.masque if p.auteur_id == request.user.pk else False,
+        # Fil modernisé : aperçus des liens du texte, pièces jointes, lien partageable
+        "liens": apercus.apercus_pour([p.texte])[p.texte] if liens is None else liens,
+        "medias": [{"type": m.type, "url": request.build_absolute_uri(m.fichier.url), "nom": m.nom, "taille": m.taille,
+                    "mime": m.mime} for m in p.medias.all()],
+        "lien": lien_publication(p),
     }
 
 
+def presenter_page(request, publications):
+    """Page du fil : aperçus de tous les liens en une seule requête."""
+    liens = apercus.apercus_pour([p.texte for p in publications])
+    return [presenter(request, p, liens[p.texte]) for p in publications]
+
+
 class FilPagination(PageNumberPagination):
+    """Pagination par numéro de page : versions publiées de l'application (ordre stable néanmoins)."""
     page_size = 20
     max_page_size = 50
     page_size_query_param = "page_size"
+
+
+class FilCurseur(CursorPagination):
+    """Défilement infini : curseur sur (created_at DESC, id DESC), aucun doublon ni saut quand le fil bouge."""
+    page_size = 20
+    max_page_size = 50
+    page_size_query_param = "page_size"
+    ordering = ("-created_at", "-id")
+
+
+def pagination_fil(request):
+    q = request.query_params
+    return FilCurseur() if "cursor" in q or q.get("pagination") == "curseur" else FilPagination()
+
+
+def _requete_fil(request, qs):
+    groupe = request.query_params.get("groupe")
+    if groupe and groupe.isdigit():
+        qs = qs.filter(groupe_id=int(groupe))
+    elif request.query_params.get("auteur", "").isdigit():
+        qs = qs.filter(auteur_id=int(request.query_params["auteur"]))
+    return qs
+
+
+def _avec_details(qs):
+    return (qs.select_related("auteur__fidele__eglise", "groupe")
+            .prefetch_related("images", "reactions", "medias")
+            .annotate(nb_commentaires=Count("commentaires", filter=Q(commentaires__masque=False), distinct=True)))
 
 
 class PublicationSerializer(serializers.Serializer):
@@ -102,6 +181,21 @@ class PublicationSerializer(serializers.Serializer):
                                                 allow_null=True)
     images = serializers.ListField(child=serializers.ImageField(), required=False, default=list,
                                    max_length=MAX_IMAGES)
+    medias = serializers.ListField(child=serializers.FileField(), required=False, default=list, max_length=MAX_MEDIAS)
+
+    def validate_medias(self, fichiers):
+        for f in fichiers:
+            extension = (f.name.rsplit(".", 1)[-1] if "." in f.name else "").lower()
+            if extension not in MEDIAS:
+                raise serializers.ValidationError("Formats acceptés : MP4, MOV, WebM, MP3, M4A, AAC, OGG, WAV, PDF.")
+            type_, _mime = MEDIAS[extension]
+            if f.size > _limite_mo(type_) * 1024 * 1024:
+                raise serializers.ValidationError(f"Fichier trop volumineux ({_limite_mo(type_)} Mo au plus).")
+            entete = f.read(16)
+            f.seek(0)
+            if not signature_valide(extension, entete):
+                raise serializers.ValidationError("Le contenu du fichier ne correspond pas à son format.")
+        return fichiers
 
     def validate_images(self, images):
         for img in images:
@@ -112,8 +206,8 @@ class PublicationSerializer(serializers.Serializer):
         return images
 
     def validate(self, data):
-        if not data.get("texte", "").strip() and not data.get("images"):
-            raise serializers.ValidationError("Écrivez un message ou ajoutez une photo.")
+        if not data.get("texte", "").strip() and not data.get("images") and not data.get("medias"):
+            raise serializers.ValidationError("Écrivez un message ou ajoutez une photo, une vidéo, un audio ou un PDF.")
         return data
 
 
@@ -124,25 +218,17 @@ class FilView(CommunauteView):
         return super().get_throttles() if self.request.method == "POST" else []
 
     def get(self, request):
-        qs = publications_visibles(request.user)
-        groupe = request.query_params.get("groupe")
-        if groupe and groupe.isdigit():
-            qs = qs.filter(groupe_id=int(groupe))
-        elif request.query_params.get("auteur", "").isdigit():
-            qs = qs.filter(auteur_id=int(request.query_params["auteur"]))
-        qs = (qs.select_related("auteur__fidele__eglise", "groupe")
-              .prefetch_related("images", "reactions")
-              .annotate(nb_commentaires=Count("commentaires", filter=Q(commentaires__masque=False), distinct=True))
-              .order_by("-created_at"))
-        pagination = FilPagination()
+        qs = _avec_details(_requete_fil(request, publications_visibles(request.user))).order_by("-created_at", "-id")
+        pagination = pagination_fil(request)
         page = pagination.paginate_queryset(qs, request, view=self)
-        return pagination.get_paginated_response([presenter(request, p) for p in page])
+        return pagination.get_paginated_response(presenter_page(request, page))
 
     def post(self, request):
         data = request.data.copy() if hasattr(request.data, "copy") else dict(request.data)
         images = request.FILES.getlist("images") if hasattr(request.FILES, "getlist") else []
+        medias = request.FILES.getlist("medias") if hasattr(request.FILES, "getlist") else []
         ser = PublicationSerializer(data={**{k: data.get(k) for k in ("texte", "visibilite", "groupe") if k in data},
-                                          "images": images})
+                                          "images": images, "medias": medias})
         ser.is_valid(raise_exception=True)
         v = ser.validated_data
         groupe = v.get("groupe")
@@ -155,14 +241,56 @@ class FilView(CommunauteView):
                                            visibilite=v["visibilite"], eglise_id=f.eglise_id if f else None)
             for i, img in enumerate(v["images"]):
                 PublicationImage.objects.create(publication=p, image=img, ordre=i)
-        p = Publication.objects.select_related("auteur__fidele__eglise", "groupe").prefetch_related(
-            "images", "reactions").annotate(nb_commentaires=Count("commentaires")).get(pk=p.pk)
+            for i, f in enumerate(v["medias"]):
+                type_, mime = MEDIAS[f.name.rsplit(".", 1)[-1].lower()]
+                PublicationMedia.objects.create(publication=p, type=type_, fichier=f, nom=f.name[:200], taille=f.size,
+                                                mime=mime, ordre=i)
+        p = _avec_details(Publication.objects.all()).get(pk=p.pk)
         return Response(presenter(request, p), status=status.HTTP_201_CREATED)
+
+
+class FilNouveautesView(CommunauteView):
+    """Nombre de publications plus récentes que `apres` (identifiant de la première publication affichée)."""
+
+    def get(self, request):
+        apres = request.query_params.get("apres", "")
+        if not apres.isdigit():
+            return Response({"apres": ["Identifiant attendu."]}, status=400)
+        qs = _requete_fil(request, publications_visibles(request.user))
+        ancre = Publication.objects.filter(pk=int(apres)).values("created_at", "id").first()
+        if ancre is None:
+            return Response({"nouvelles": 0})
+        n = qs.filter(Q(created_at__gt=ancre["created_at"]) | Q(created_at=ancre["created_at"], id__gt=ancre["id"])) \
+            .exclude(auteur=request.user).count()
+        return Response({"nouvelles": min(n, 99)})
+
+
+class ApercuView(CommunauteView):
+    """Aperçu d'un lien pendant la rédaction (récupération immédiate, mise en cache)."""
+    throttle_scope = "communaute-apercu"
+
+    def post(self, request):
+        from .models import ApercuLien
+        try:
+            url = apercus.normaliser(str(request.data.get("url") or "")[:2000])
+        except apercus.LienRefuse as e:
+            return Response({"url": [str(e)]}, status=400)
+        k = apercus.cle(url)
+        o, _ = ApercuLien.objects.get_or_create(cle=k, defaults={"url": url, "type": apercus.classer(url)["type"]})
+        if o.statut != ApercuLien.Statut.OK or apercus.a_rafraichir(o):
+            o = apercus.actualiser(k)
+        if o.statut != ApercuLien.Statut.OK:
+            return Response(apercus.provisoire(url, "erreur") | {"erreur": o.erreur})
+        return Response(apercus.depuis_modele(o))
 
 
 class PublicationView(CommunauteView):
     def objet(self, request, pk):
         return get_object_or_404(publications_visibles(request.user), pk=pk)
+
+    def get(self, request, pk):
+        """Publication seule (lien partagé, notification) : mêmes règles de visibilité que le fil."""
+        return Response(presenter(request, get_object_or_404(_avec_details(publications_visibles(request.user)), pk=pk)))
 
     def delete(self, request, pk):
         p = self.objet(request, pk)

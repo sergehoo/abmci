@@ -84,8 +84,9 @@ class Publication(Moderable):
     modifie_le = models.DateTimeField(auto_now=True)
 
     class Meta:
-        ordering = ("-created_at",)
-        indexes = [models.Index(fields=["groupe", "-created_at"]), models.Index(fields=["eglise", "-created_at"])]
+        ordering = ("-created_at", "-id")
+        indexes = [models.Index(fields=["groupe", "-created_at"]), models.Index(fields=["eglise", "-created_at"]),
+                   models.Index(fields=["-created_at", "-id"], name="publication_fil_curseur")]
 
 
 class PublicationImage(models.Model):
@@ -95,6 +96,61 @@ class PublicationImage(models.Model):
 
     class Meta:
         ordering = ("ordre", "pk")
+
+
+class PublicationMedia(models.Model):
+    """Pièce jointe vidéo (MP4), audio ou PDF d'une publication (les photos restent dans PublicationImage)."""
+
+    class Type(models.TextChoices):
+        VIDEO = "video", "Vidéo"
+        AUDIO = "audio", "Audio"
+        PDF = "pdf", "Document PDF"
+
+    publication = models.ForeignKey(Publication, on_delete=models.CASCADE, related_name="medias")
+    type = models.CharField(max_length=5, choices=Type.choices)
+    fichier = models.FileField(upload_to="communaute/medias/%Y/%m/")
+    nom = models.CharField(max_length=200, blank=True, default="")
+    taille = models.PositiveIntegerField(default=0)
+    mime = models.CharField(max_length=100, blank=True, default="")
+    ordre = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ("ordre", "pk")
+
+
+class ApercuLien(models.Model):
+    """Cache des métadonnées d'un lien publié (oEmbed / Open Graph), partagé par toutes les publications."""
+
+    class Statut(models.TextChoices):
+        EN_ATTENTE = "en_attente", "En attente"
+        OK = "ok", "Récupéré"
+        ERREUR = "erreur", "Erreur"
+
+    cle = models.CharField(max_length=64, unique=True)  # SHA-256 de l'URL normalisée
+    url = models.TextField()
+    type = models.CharField(max_length=12, default="page")
+    statut = models.CharField(max_length=10, choices=Statut.choices, default=Statut.EN_ATTENTE, db_index=True)
+    titre = models.CharField(max_length=300, blank=True, default="")
+    description = models.CharField(max_length=500, blank=True, default="")
+    image = models.TextField(blank=True, default="")
+    site = models.CharField(max_length=120, blank=True, default="")
+    fournisseur = models.CharField(max_length=60, blank=True, default="")
+    auteur = models.CharField(max_length=120, blank=True, default="")
+    duree = models.PositiveIntegerField(null=True, blank=True)
+    video_id = models.CharField(max_length=20, blank=True, default="")
+    vertical = models.BooleanField(default=False)
+    integrable = models.BooleanField(default=False)
+    depart = models.PositiveIntegerField(default=0)
+    media_url = models.TextField(blank=True, default="")
+    mime = models.CharField(max_length=100, blank=True, default="")
+    taille = models.BigIntegerField(null=True, blank=True)
+    erreur = models.CharField(max_length=200, blank=True, default="")
+    essais = models.PositiveSmallIntegerField(default=0)
+    recupere_le = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"{self.type} · {self.url[:80]}"
 
 
 class Reaction(models.Model):
