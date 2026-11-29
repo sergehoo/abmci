@@ -2,7 +2,7 @@ import * as Dialog from "@radix-ui/react-dialog";
 import * as Menu from "@radix-ui/react-dropdown-menu";
 import { History, LogOut, Menu as MenuIcon, Monitor, Moon, Search, Sun, WifiOff } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Outlet } from "react-router";
+import { Link, Outlet } from "react-router";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/primitives";
 import { useLogout } from "@/features/auth/session";
@@ -171,8 +171,21 @@ export function AppShell({ session }: { session: Session }) {
           )}
           {session.legacy_access && (
             <div role="note" className="border-b border-amber-200 bg-amber-50 px-5 py-2 text-sm text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/40 dark:text-amber-200">
-              Accès transitoire : vos droits reprennent ceux de l'ancien back-office. Demandez à un super-administrateur
-              de vous attribuer un rôle.
+              {session.user.is_superuser ? (
+                <>
+                  Accès transitoire : votre compte super-utilisateur n'a pas encore de rôle dans la console (seuls les
+                  modules de l'ancien back-office sont visibles).{" "}
+                  <Link to="/parametres/attributions" className="font-semibold underline underline-offset-2">
+                    Attribuez-vous un rôle
+                  </Link>{" "}
+                  : Administrateur national pour tous les modules, Pasteur (par assemblée) pour la pastorale.
+                </>
+              ) : (
+                <>
+                  Accès transitoire : vos droits reprennent ceux de l'ancien back-office. Demandez à un
+                  super-administrateur de vous attribuer un rôle.
+                </>
+              )}
             </div>
           )}
 

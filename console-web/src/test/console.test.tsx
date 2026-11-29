@@ -122,3 +122,32 @@ describe("déconnexion", () => {
     expect(screen.queryByText("1 284")).not.toBeInTheDocument();
   });
 });
+
+describe("accès transitoire", () => {
+  const sansRole = (is_superuser: boolean) => ({
+    ...session,
+    legacy_access: true,
+    user: { ...session.user, is_superuser },
+  });
+
+  it("un super-utilisateur sans rôle est guidé vers ses attributions", async () => {
+    mockApi((url) => {
+      if (url.endsWith("/console/session/")) return { body: sansRole(true) };
+      return { status: 404 };
+    });
+    renderRoutes(routes, "/");
+    const lien = await screen.findByRole("link", { name: "Attribuez-vous un rôle" });
+    expect(lien).toHaveAttribute("href", "/parametres/attributions");
+    expect(screen.queryByText(/Demandez à un super-administrateur/)).not.toBeInTheDocument();
+  });
+
+  it("un autre compte sans rôle est invité à le demander", async () => {
+    mockApi((url) => {
+      if (url.endsWith("/console/session/")) return { body: sansRole(false) };
+      return { status: 404 };
+    });
+    renderRoutes(routes, "/");
+    expect(await screen.findByText(/Demandez à un\s+super-administrateur/)).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Attribuez-vous un rôle" })).not.toBeInTheDocument();
+  });
+});
