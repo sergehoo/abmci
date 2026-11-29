@@ -130,7 +130,8 @@ PYCODE
 
 ensure_dirs_permissions() {
   mkdir -p /app/staticfiles /app/media
-  chmod -R u+rwX,go+rX /app/staticfiles /app/media || true
+  # Fichiers du volume média appartenant à un autre utilisateur : « Operation not permitted » sans conséquence, tu
+  chmod -R u+rwX,go+rX /app/staticfiles /app/media 2>/dev/null || true
 }
 
 create_superuser_if_needed() {
