@@ -73,6 +73,8 @@ class Publication(Moderable):
     class Visibilite(models.TextChoices):
         TOUS = "tous", "Toute la communauté"
         ASSEMBLEE = "assemblee", "Mon assemblée"
+        # Choix explicite de l'auteur : lisible par lien hors de l'application (non-inscrits compris)
+        PUBLIC = "public", "Public (lien ouvert à tous)"
 
     auteur = models.ForeignKey(User, on_delete=models.CASCADE, related_name="publications")
     texte = models.TextField(blank=True, default="")
@@ -82,6 +84,9 @@ class Publication(Moderable):
     visibilite = models.CharField(max_length=10, choices=Visibilite.choices, default=Visibilite.TOUS)
     created_at = models.DateTimeField(auto_now_add=True, db_index=True)
     modifie_le = models.DateTimeField(auto_now=True)
+    # Republication : publication d'origine (auteur et contenu conservés) ; texte = commentaire du republiant
+    origine = models.ForeignKey("self", on_delete=models.SET_NULL, null=True, blank=True, related_name="republications")
+    republication = models.BooleanField(default=False)  # conservé si l'origine est supprimée
 
     class Meta:
         ordering = ("-created_at", "-id")
@@ -116,6 +121,58 @@ class PublicationMedia(models.Model):
 
     class Meta:
         ordering = ("ordre", "pk")
+
+
+class PartagePublication(models.Model):
+    """Action de partage. Interne (republication, groupe, message) : effective. Externe : ouverture de l'application
+    choisie ou copie du lien — l'envoi réel hors d'Alliance Connect n'est pas mesurable et n'est pas présenté comme tel."""
+
+    class Canal(models.TextChoices):
+        REPUBLICATION = "republication", "Republication"
+        GROUPE = "groupe", "Partage dans un groupe"
+        MESSAGERIE = "messagerie", "Envoi en message"
+        WHATSAPP = "whatsapp", "WhatsApp"
+        FACEBOOK = "facebook", "Facebook"
+        TELEGRAM = "telegram", "Telegram"
+        SMS = "sms", "SMS"
+        COPIE = "copie", "Copie du lien"
+        NATIF = "natif", "Menu de partage du téléphone"
+
+    INTERNES = (Canal.REPUBLICATION, Canal.GROUPE, Canal.MESSAGERIE)
+
+    publication = models.ForeignKey(Publication, on_delete=models.CASCADE, related_name="partages")
+    user = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    canal = models.CharField(max_length=14, choices=Canal.choices)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        indexes = [models.Index(fields=["publication", "canal"])]
+
+
+class VuePublication(models.Model):
+    """Lecture d'une publication : un membre compte une fois ; un visiteur du lien public, une fois par session
+    (empreinte non réversible, aucune donnée personnelle)."""
+    publication = models.ForeignKey(Publication, on_delete=models.CASCADE, related_name="vues")
+    user = models.ForeignKey(User, on_delete=models.CASCADE, null=True, blank=True, related_name="+")
+    cle = models.CharField(max_length=64, blank=True, default="")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["publication", "user"], condition=models.Q(user__isnull=False), name="vue_unique_membre"),
+            models.UniqueConstraint(fields=["publication", "cle"], condition=models.Q(user__isnull=True), name="vue_unique_visiteur"),
+        ]
+
+
+class PreferencesCommunaute(models.Model):
+    """Notifications du réseau social choisies par le membre."""
+    user = models.OneToOneField(User, on_delete=models.CASCADE, related_name="preferences_communaute")
+    notif_republications = models.BooleanField("republications de mes publications", default=True)
+    notif_commentaires = models.BooleanField("commentaires sur mes publications", default=True)
+
+    @classmethod
+    def de(cls, user_id):
+        return cls.objects.filter(user_id=user_id).first() or cls(user_id=user_id)
 
 
 class ApercuLien(models.Model):

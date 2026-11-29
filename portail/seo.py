@@ -346,9 +346,42 @@ def meta_pour(request, chemin):
                     image=request.build_absolute_uri(e.banner.url) if e and e.banner else None,
                     corps=format_html("<h1>{}</h1><p>{}</p>", titre, description))
 
+    if tete == "p":
+        return _meta_publication(request, morceaux)
+
     if m := PRIVEES.match(chemin.strip("/")):
         return Meta(TITRES_PRIVES.get(m.group(1), "Mon espace"), indexable=False)
     return _introuvable()
+
+
+def _meta_publication(request, morceaux):
+    """Lien permanent d'une publication : aperçu riche seulement si l'auteur l'a rendue publique ; sinon un aperçu
+    générique, sans auteur ni contenu (réservée aux membres). Jamais indexé par les moteurs de recherche."""
+    from communaute import apercus
+    from communaute.api import publications_publiques, reseau_ouvert
+    pk = morceaux[1] if len(morceaux) == 2 and morceaux[1].isdigit() else None
+    p = (publications_publiques().select_related("auteur", "origine__auteur").prefetch_related("images")
+         .filter(pk=pk).first() if pk and reseau_ouvert() else None)
+    if p is None:
+        return Meta("Publication de la communauté", "Connectez-vous à Alliance Connect pour voir cette publication.",
+                    indexable=False, corps=format_html("<h1>{}</h1><p>{}</p>", "Publication réservée aux membres",
+                                                       "Connectez-vous à Alliance Connect pour la voir."))
+    nom = (p.auteur.get_full_name() or p.auteur.username).strip()
+    source = p.origine if p.republication and p.origine_id and publications_publiques().filter(pk=p.origine_id).exists() else None
+    texte = p.texte or (source.texte if source else "")
+    image = None
+    for pub in (p, source):
+        if pub is None or image:
+            continue
+        premiere = pub.images.first()
+        if premiere:
+            image = request.build_absolute_uri(premiere.image.url)
+        else:
+            liens = apercus.apercus_pour([pub.texte])[pub.texte]
+            image = next((l["image"] for l in liens if l.get("image")), None)
+    titre = f"{nom} sur Alliance Connect" + (" (republication)" if p.republication else "")
+    return Meta(titre, _court(texte, 200) or DESCRIPTION, image=image, type_og="article", indexable=False,
+                corps=format_html("<article><h1>{}</h1><p>{}</p></article>", titre, texte))
 
 
 def _tete(request, chemin, meta):

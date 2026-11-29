@@ -175,7 +175,7 @@ class FilTests(TestCase):
         lien = d["liens"][0]
         self.assertEqual((lien["type"], lien["video_id"], lien["statut"]), ("youtube", "5pr_hXqxhcs", "en_attente"))
         self.assertEqual(lien["image"], "https://i.ytimg.com/vi/5pr_hXqxhcs/hqdefault.jpg")  # jouable tout de suite
-        self.assertEqual(d["lien"], f"https://administration.abmci.com/portail/espace/fil/{p.pk}")
+        self.assertEqual(d["lien"], f"https://administration.abmci.com/portail/p/{p.pk}")
         cle = apercus.cle("https://youtu.be/5pr_hXqxhcs")
         tache.assert_called_once_with(cle)
         # Récupération (oEmbed + page de la vidéo), sans réseau
@@ -230,3 +230,137 @@ class FilTests(TestCase):
         self.assertEqual(self.c.get(f"/api/v2/communaute/publications/{p.pk}/").json()["texte"], "Annonce")
         Blocage.objects.create(bloqueur=self.autre, bloque=self.moi)
         self.assertEqual(self.c.get(f"/api/v2/communaute/publications/{p.pk}/").status_code, 404)
+
+
+@override_settings(SITE_ORIGIN="https://administration.abmci.com")
+class PartageTests(TestCase):
+    PUSH = "abmci.services.notifications.push_inapp_notification"
+
+    def setUp(self):
+        from abmci.factories import make_eglise
+        FeatureFlag.objects.filter(code="reseau_social").update(enabled=True)
+        self.cocody, self.yopougon = make_eglise("Cocody"), make_eglise("Yopougon")
+        self.awa, self.bob, self.carla = make_user("awa.partage"), make_user("bob.partage"), make_user("carla.partage")
+        self.awa.first_name, self.bob.first_name = "Awa", "Bob"
+        for u, e in ((self.awa, self.cocody), (self.bob, self.cocody), (self.carla, self.yopougon)):
+            u.save()
+            from fidele.models import Fidele
+            Fidele.objects.update_or_create(user=u, defaults={"eglise": e})
+        # Utilisateurs relus : la fiche Fidèle en cache (créée sans assemblée) serait périmée
+        self.c = {u.pk: self._client(type(u).objects.get(pk=u.pk)) for u in (self.awa, self.bob, self.carla)}
+
+    @staticmethod
+    def _client(u):
+        c = APIClient()
+        c.force_authenticate(u)
+        return c
+
+    def pub(self, **kw):
+        return Publication.objects.create(auteur=self.awa, eglise=self.cocody, **{"texte": "Témoignage de guérison", **kw})
+
+    def test_republication_auteur_conserve_compteurs_et_notification(self):
+        o = self.pub(visibilite="public")
+        with mock.patch(self.PUSH, return_value=(1, 0)) as push, self.captureOnCommitCallbacks(execute=True):
+            r = self.c[self.bob.pk].post(f"/api/v2/communaute/publications/{o.pk}/republier/", {"texte": "Gloire à Dieu !"}, format="json")
+        self.assertEqual(r.status_code, 201, r.content)
+        d = r.json()
+        self.assertEqual((d["texte"], d["auteur"]["nom"], d["origine"]["auteur"]["nom"], d["origine"]["texte"]),
+                         ("Gloire à Dieu !", "Bob", "Awa", "Témoignage de guérison"))
+        self.assertEqual((push.call_args.args[0], push.call_args.kwargs["data"]), ([self.awa.pk], {"type": "REPUBLICATION", "publication": o.pk}))
+        # Republier la republication : c'est l'original qui est republié (auteur d'origine conservé)
+        r2 = self.c[self.carla.pk].post(f"/api/v2/communaute/publications/{d['id']}/republier/", {}, format="json").json()
+        self.assertEqual(r2["origine"]["id"], o.pk)
+        c = self.c[self.awa.pk].get(f"/api/v2/communaute/publications/{o.pk}/").json()["compteurs"]
+        self.assertEqual((c["republications"], c["partages"]), (2, 2))
+        # Préférence désactivée : plus de notification ; republier sa propre publication non plus
+        self.c[self.awa.pk].patch("/api/v2/communaute/preferences/", {"notif_republications": False}, format="json")
+        with mock.patch(self.PUSH) as push, self.captureOnCommitCallbacks(execute=True):
+            self.c[self.bob.pk].post(f"/api/v2/communaute/publications/{o.pk}/republier/", {}, format="json")
+            self.c[self.awa.pk].post(f"/api/v2/communaute/publications/{o.pk}/republier/", {}, format="json")
+        push.assert_not_called()
+
+    def test_visibilite_jamais_elargie(self):
+        url = lambda o: f"/api/v2/communaute/publications/{o.pk}/republier/"  # noqa: E731
+        assemblee = self.pub(visibilite="assemblee")
+        self.assertEqual(self.c[self.carla.pk].post(url(assemblee), {}, format="json").status_code, 404)  # autre assemblée : invisible
+        r = self.c[self.bob.pk].post(url(assemblee), {"visibilite": "public"}, format="json")
+        self.assertEqual(r.status_code, 201, r.content)
+        r = r.json()
+        self.assertEqual(r["visibilite"], "assemblee")
+        membres = self.pub(visibilite="tous")
+        self.assertEqual(self.c[self.bob.pk].post(url(membres), {"visibilite": "public"}, format="json").json()["visibilite"], "tous")
+        from communaute.models import Adhesion, Groupe
+        prive = Groupe.objects.create(nom="Intercesseurs", visibilite="prive")
+        public = Groupe.objects.create(nom="Jeunesse", visibilite="public")
+        for g in (prive, public):
+            for u in (self.awa, self.bob):
+                Adhesion.objects.create(groupe=g, user=u, statut="actif")
+        dans_prive = self.pub(groupe=prive)
+        self.assertEqual(self.c[self.bob.pk].post(url(dans_prive), {}, format="json").status_code, 403)
+        self.assertEqual(self.c[self.bob.pk].post(url(dans_prive), {"groupe": public.pk}, format="json").status_code, 403)
+        self.assertEqual(self.c[self.bob.pk].post(url(dans_prive), {"groupe": prive.pk}, format="json").status_code, 201)
+        self.assertEqual(self.c[self.bob.pk].post(f"/api/v2/communaute/publications/{dans_prive.pk}/partage/", {"canal": "whatsapp"},
+                                                  format="json").status_code, 403)  # pas de partage externe
+        self.assertEqual(self.c[self.carla.pk].post(url(membres), {"groupe": prive.pk}, format="json").status_code, 403)  # non membre
+
+    def test_origine_masquee_ou_supprimee(self):
+        o = self.pub(visibilite="tous")
+        r = self.c[self.bob.pk].post(f"/api/v2/communaute/publications/{o.pk}/republier/", {"texte": "À lire"}, format="json").json()
+        Publication.objects.filter(pk=o.pk).update(masque=True)
+        d = self.c[self.carla.pk].get(f"/api/v2/communaute/publications/{r['id']}/").json()
+        self.assertEqual((d["origine"]["indisponible"], "texte" in d["origine"]), (True, False))
+        o.delete()
+        d = self.c[self.carla.pk].get(f"/api/v2/communaute/publications/{r['id']}/").json()
+        self.assertEqual(d["origine"], {"indisponible": True, "motif": "La publication d'origine a été supprimée."})
+
+    def test_partages_vues_et_canaux(self):
+        o = self.pub(visibilite="tous")
+        for canal, attendu in (("whatsapp", 201), ("copie", 201), ("messagerie", 201), ("pigeon", 400)):
+            self.assertEqual(self.c[self.bob.pk].post(f"/api/v2/communaute/publications/{o.pk}/partage/", {"canal": canal},
+                                                      format="json").status_code, attendu, canal)
+        for client in (self.c[self.bob.pk], self.c[self.bob.pk], self.c[self.carla.pk], self.c[self.awa.pk]):
+            client.post("/api/v2/communaute/vues/", {"ids": [o.pk, 999999]}, format="json")
+        c = self.c[self.awa.pk].get("/api/v2/communaute/fil/?pagination=curseur").json()["results"][0]["compteurs"]
+        self.assertEqual(c, {"vues": 2, "republications": 0, "partages": 3})  # l'auteur ne compte pas ses vues
+
+    def test_lecture_sans_compte_seulement_si_publique(self):
+        public = self.pub(visibilite="public", texte="Annonce : culte de louange samedi")
+        anonyme = APIClient()
+        r = anonyme.get(f"/api/v2/portail/publications/{public.pk}/", HTTP_X_VISITEUR="v" * 32)
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(set(r.json()["auteur"]), {"nom", "photo", "eglise"})
+        self.assertNotIn("est_auteur", r.json())
+        anonyme.get(f"/api/v2/portail/publications/{public.pk}/", HTTP_X_VISITEUR="v" * 32)  # même visiteur : une vue
+        self.assertEqual(anonyme.get(f"/api/v2/portail/publications/{public.pk}/").json()["compteurs"]["vues"], 1)
+        from communaute.models import Groupe
+        for o in (self.pub(visibilite="tous"), self.pub(visibilite="assemblee"), self.pub(visibilite="public", masque=True),
+                  self.pub(visibilite="public", groupe=Groupe.objects.create(nom="G", visibilite="public"))):
+            self.assertEqual(anonyme.get(f"/api/v2/portail/publications/{o.pk}/").status_code, 404, o.visibilite)
+        FeatureFlag.objects.filter(code="reseau_social").update(enabled=False)
+        self.assertEqual(anonyme.get(f"/api/v2/portail/publications/{public.pk}/").status_code, 404)
+
+    def test_open_graph_du_lien_permanent(self):
+        from django.test import RequestFactory
+
+        from portail.seo import meta_pour
+        public = self.pub(visibilite="public", texte="Louange : https://youtu.be/5pr_hXqxhcs")
+        reservee = self.pub(visibilite="tous", texte="Sujet très personnel")
+        req = RequestFactory().get("/")
+        with mock.patch("communaute.tasks.recuperer_apercu.delay"):
+            m = meta_pour(req, f"p/{public.pk}")
+        self.assertEqual((m.titre, m.indexable, m.type_og), ("Awa sur Alliance Connect", False, "article"))
+        self.assertIn("Louange", m.description)
+        self.assertEqual(m.image, "https://i.ytimg.com/vi/5pr_hXqxhcs/hqdefault.jpg")
+        m = meta_pour(req, f"p/{reservee.pk}")
+        self.assertNotIn("personnel", m.description + m.corps)
+        self.assertNotIn("Awa", m.titre + m.corps)
+        self.assertEqual(m.titre, "Publication de la communauté")
+
+    def test_commentaire_respecte_les_preferences(self):
+        o = self.pub(visibilite="tous")
+        self.c[self.awa.pk].patch("/api/v2/communaute/preferences/", {"notif_commentaires": False}, format="json")
+        self.assertEqual(self.c[self.awa.pk].get("/api/v2/communaute/preferences/").json(),
+                         {"notif_republications": True, "notif_commentaires": False})
+        with mock.patch(self.PUSH) as push, self.captureOnCommitCallbacks(execute=True):
+            self.c[self.bob.pk].post(f"/api/v2/communaute/publications/{o.pk}/commentaires/", {"texte": "Amen"}, format="json")
+        push.assert_not_called()

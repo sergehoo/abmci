@@ -4,7 +4,9 @@ Visibilité d'une publication : non masquée (sauf pour son auteur), auteur non 
 - hors groupe : « toute la communauté », ou « mon assemblée » si l'auteur et le lecteur partagent l'assemblée ;
 - dans un groupe : groupe public actif, ou groupe dont le lecteur est membre actif."""
 from django.db import transaction
-from django.db.models import Count, Prefetch, Q
+from django.db.models import Count, IntegerField, OuterRef, Prefetch, Q, Subquery
+from django.db.models.functions import Coalesce
+from django.http import Http404
 from django.shortcuts import get_object_or_404
 from rest_framework import serializers, status
 from rest_framework.exceptions import PermissionDenied
@@ -17,8 +19,8 @@ from rest_framework.views import APIView
 from rbac.services import flags_for
 
 from . import apercus
-from .models import (Adhesion, Blocage, Commentaire, Groupe, Publication, PublicationImage, PublicationMedia, Reaction,
-                     Signalement)
+from .models import (Adhesion, Blocage, Commentaire, Groupe, PartagePublication, PreferencesCommunaute, Publication,
+                     PublicationImage, PublicationMedia, Reaction, Signalement, VuePublication)
 
 MAX_IMAGES = 4
 MAX_IMAGE_OCTETS = 5 * 1024 * 1024
@@ -75,7 +77,7 @@ def groupes_de(user):
 def publications_visibles(user):
     f = getattr(user, "fidele", None)
     eglise = f.eglise_id if f else None
-    regles = (Q(groupe__isnull=True, visibilite=Publication.Visibilite.TOUS)
+    regles = (Q(groupe__isnull=True, visibilite__in=[Publication.Visibilite.TOUS, Publication.Visibilite.PUBLIC])
               | Q(groupe__visibilite=Groupe.Visibilite.PUBLIC, groupe__actif=True)
               | Q(groupe_id__in=groupes_de(user)))
     if eglise:
@@ -106,11 +108,43 @@ def _auteur(request, u):
 
 
 def lien_publication(p):
-    """Lien partageable (portail, espace membre : connexion requise, visibilité vérifiée)."""
-    return f"{getattr(settings, 'SITE_ORIGIN', '').rstrip('/')}/portail/espace/fil/{p.pk}"
+    """Lien permanent : ouvre l'application (lien d'application Android vérifié) ou, à défaut, le portail web —
+    lisible sans compte si la publication est publique, sinon après connexion (visibilité vérifiée)."""
+    return f"{getattr(settings, 'SITE_ORIGIN', '').rstrip('/')}/portail/p/{p.pk}"
 
 
-def presenter(request, p, liens=None):
+def reseau_ouvert():
+    from rbac.models import FeatureFlag
+    return FeatureFlag.objects.filter(code="reseau_social", enabled=True).exists()
+
+
+def publications_publiques():
+    """Lisibles sans compte : choix explicite « Public » de l'auteur, hors groupe, non masquées, auteur actif.
+    Jamais : « Toute la communauté » (membres), assemblée, groupes, demandes de prière."""
+    return Publication.objects.filter(visibilite=Publication.Visibilite.PUBLIC, groupe__isnull=True, masque=False,
+                                      auteur__is_active=True)
+
+
+def _compte(modele, **filtre):
+    return Coalesce(Subquery(modele.objects.filter(publication=OuterRef("pk"), **filtre).order_by().values("publication")
+                             .annotate(n=Count("pk")).values("n")[:1], output_field=IntegerField()), 0)
+
+
+def _origine(request, o, visibles):
+    """Publication d'origine d'une republication : présentée seulement si le lecteur peut la voir."""
+    if o is None:
+        return {"indisponible": True, "motif": "La publication d'origine a été supprimée."}
+    if o.pk not in visibles:
+        return {"indisponible": True, "motif": "La publication d'origine n'est pas visible pour vous."}
+    return {"id": o.pk, "auteur": _auteur(request, o.auteur), "texte": o.texte,
+            "images": [request.build_absolute_uri(i.image.url) for i in o.images.all()],
+            "medias": [{"type": m.type, "url": request.build_absolute_uri(m.fichier.url), "nom": m.nom, "taille": m.taille,
+                        "mime": m.mime} for m in o.medias.all()],
+            "liens": apercus.apercus_pour([o.texte])[o.texte], "created_at": o.created_at, "visibilite": o.visibilite,
+            "groupe": {"id": o.groupe_id, "nom": o.groupe.nom} if o.groupe_id else None, "lien": lien_publication(o)}
+
+
+def presenter(request, p, liens=None, origines=None, visibles=None):
     compteurs = {}
     ma_reaction = None
     for r in p.reactions.all():
@@ -129,13 +163,37 @@ def presenter(request, p, liens=None):
         "medias": [{"type": m.type, "url": request.build_absolute_uri(m.fichier.url), "nom": m.nom, "taille": m.taille,
                     "mime": m.mime} for m in p.medias.all()],
         "lien": lien_publication(p),
+        # Compteurs réels : vues (membres et visiteurs du lien public, une fois chacun), republications, actions de
+        # partage (internes effectives + ouvertures d'applications externes, dont l'envoi n'est pas mesurable)
+        "compteurs": {"vues": getattr(p, "nb_vues", 0), "republications": getattr(p, "nb_republications", 0),
+                      "partages": getattr(p, "nb_partages", 0)},
+        "partageable_public": p.visibilite == Publication.Visibilite.PUBLIC and not p.groupe_id,
+        "origine": (_origine(request, (_origines(request, [p]) if origines is None else origines).get(p.origine_id),
+                             _visibles_pour(request, [p]) if visibles is None else visibles)
+                    if p.republication else None),
     }
 
 
+def _origines(request, publications):
+    ids = {p.origine_id for p in publications if p.origine_id}
+    if not ids:
+        return {}
+    return {o.pk: o for o in _avec_details(Publication.objects.filter(pk__in=ids))}
+
+
+def _visibles_pour(request, publications):
+    ids = {p.origine_id for p in publications if p.origine_id}
+    if not ids or not request.user.is_authenticated:
+        return set(publications_publiques().filter(pk__in=ids).values_list("pk", flat=True)) if ids else set()
+    return set(publications_visibles(request.user).filter(pk__in=ids).values_list("pk", flat=True))
+
+
 def presenter_page(request, publications):
-    """Page du fil : aperçus de tous les liens en une seule requête."""
+    """Page du fil : aperçus des liens et publications d'origine en un minimum de requêtes."""
     liens = apercus.apercus_pour([p.texte for p in publications])
-    return [presenter(request, p, liens[p.texte]) for p in publications]
+    origines = _origines(request, publications)
+    visibles = _visibles_pour(request, publications)
+    return [presenter(request, p, liens[p.texte], origines, visibles) for p in publications]
 
 
 class FilPagination(PageNumberPagination):
@@ -170,7 +228,11 @@ def _requete_fil(request, qs):
 def _avec_details(qs):
     return (qs.select_related("auteur__fidele__eglise", "groupe")
             .prefetch_related("images", "reactions", "medias")
-            .annotate(nb_commentaires=Count("commentaires", filter=Q(commentaires__masque=False), distinct=True)))
+            .annotate(nb_commentaires=Count("commentaires", filter=Q(commentaires__masque=False), distinct=True),
+                      nb_vues=_compte(VuePublication), nb_partages=_compte(PartagePublication),
+                      nb_republications=Coalesce(Subquery(Publication.objects.filter(origine=OuterRef("pk"), masque=False)
+                                                          .order_by().values("origine").annotate(n=Count("pk")).values("n")[:1],
+                                                          output_field=IntegerField()), 0)))
 
 
 class PublicationSerializer(serializers.Serializer):
@@ -289,8 +351,12 @@ class PublicationView(CommunauteView):
         return get_object_or_404(publications_visibles(request.user), pk=pk)
 
     def get(self, request, pk):
-        """Publication seule (lien partagé, notification) : mêmes règles de visibilité que le fil."""
-        return Response(presenter(request, get_object_or_404(_avec_details(publications_visibles(request.user)), pk=pk)))
+        """Publication seule (lien partagé, notification) : mêmes règles de visibilité que le fil ; compte une vue."""
+        p = get_object_or_404(_avec_details(publications_visibles(request.user)), pk=pk)
+        if p.auteur_id != request.user.pk:
+            VuePublication.objects.get_or_create(publication=p, user=request.user)
+            p = _avec_details(Publication.objects.all()).get(pk=pk)
+        return Response(presenter(request, p))
 
     def delete(self, request, pk):
         p = self.objet(request, pk)
@@ -298,6 +364,138 @@ class PublicationView(CommunauteView):
             raise PermissionDenied("Seul l'auteur peut supprimer sa publication.")
         p.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+def notifier_republication(origine, auteur):
+    """L'auteur d'origine est prévenu d'une republication interne (prénom seulement), s'il ne l'a pas désactivé."""
+    from django.db import transaction
+
+    from abmci.services.notifications import push_inapp_notification
+    if origine.auteur_id == auteur.pk or not PreferencesCommunaute.de(origine.auteur_id).notif_republications:
+        return
+    prenom = (auteur.first_name or "Un membre").strip()
+
+    def envoyer():
+        try:
+            push_inapp_notification([origine.auteur_id], type="REPUBLICATION", title="Publication republiée",
+                                    body=f"{prenom} a republié votre publication.",
+                                    data={"type": "REPUBLICATION", "publication": origine.pk})
+        except Exception:  # la republication est enregistrée même si la notification échoue
+            pass
+    transaction.on_commit(envoyer)
+
+
+class RepublierView(PublicationView):
+    """Republier (avec ou sans commentaire), éventuellement dans un groupe. L'auteur et la publication d'origine sont
+    conservés ; la visibilité ne peut jamais être plus large que celle de l'original."""
+    throttle_scope = "communaute-ecriture"
+
+    def post(self, request, pk):
+        o = self.objet(request, pk)
+        o = o.origine if o.republication and o.origine_id else o  # republier une republication : l'original
+        if o.republication or o.masque:
+            raise PermissionDenied("Cette publication ne peut pas être republiée.")
+        texte = str(request.data.get("texte") or "").strip()[:5000]
+        groupe_id = request.data.get("groupe")
+        groupe = None
+        if groupe_id not in (None, "", 0, "0"):
+            groupe = get_object_or_404(Groupe, pk=groupe_id, actif=True)
+            if not Adhesion.objects.filter(groupe=groupe, user=request.user, statut=Adhesion.Statut.ACTIF).exists():
+                raise PermissionDenied("Rejoignez ce groupe pour y partager.")
+        visibilite = request.data.get("visibilite") or Publication.Visibilite.TOUS
+        if visibilite not in Publication.Visibilite.values:
+            return Response({"visibilite": ["Visibilité inconnue."]}, status=400)
+        f = getattr(request.user, "fidele", None)
+        eglise = f.eglise_id if f else None
+        # Règles : jamais plus large que l'original
+        if o.groupe_id and (o.groupe.visibilite != Groupe.Visibilite.PUBLIC or not o.groupe.actif):
+            if not groupe or groupe.pk != o.groupe_id:
+                raise PermissionDenied("Publication d'un groupe restreint : partage possible seulement dans ce groupe.")
+        if o.visibilite == Publication.Visibilite.ASSEMBLEE:
+            if groupe or o.eglise_id != eglise:
+                raise PermissionDenied("Publication réservée à son assemblée : republication possible seulement dans cette assemblée.")
+            visibilite = Publication.Visibilite.ASSEMBLEE
+        if visibilite == Publication.Visibilite.PUBLIC and (o.visibilite != Publication.Visibilite.PUBLIC or o.groupe_id):
+            visibilite = Publication.Visibilite.TOUS  # une publication réservée aux membres ne devient jamais publique
+        if groupe:
+            visibilite = Publication.Visibilite.TOUS
+        from django.db import transaction
+        with transaction.atomic():
+            r = Publication.objects.create(auteur=request.user, texte=texte, groupe=groupe, visibilite=visibilite,
+                                           eglise_id=eglise, origine=o, republication=True)
+            PartagePublication.objects.create(publication=o, user=request.user,
+                                              canal=PartagePublication.Canal.GROUPE if groupe else PartagePublication.Canal.REPUBLICATION)
+        notifier_republication(o, request.user)
+        return Response(presenter(request, _avec_details(Publication.objects.all()).get(pk=r.pk)), status=status.HTTP_201_CREATED)
+
+
+class PartageView(PublicationView):
+    """Action de partage (envoi en message, ou ouverture d'une application externe / copie du lien). L'envoi réel hors
+    d'Alliance Connect n'est pas confirmé : le compteur présente des actions de partage, pas des envois."""
+    throttle_scope = "communaute-partage"
+    EXTERNES = {"whatsapp", "facebook", "telegram", "sms", "copie", "natif"}
+
+    def post(self, request, pk):
+        o = self.objet(request, pk)
+        canal = str(request.data.get("canal") or "")
+        if canal not in self.EXTERNES | {"messagerie"}:
+            return Response({"canal": ["Canal inconnu."]}, status=400)
+        if canal in self.EXTERNES and o.groupe_id and o.groupe.visibilite != Groupe.Visibilite.PUBLIC:
+            raise PermissionDenied("Publication d'un groupe restreint : pas de partage hors de l'application.")
+        PartagePublication.objects.create(publication=o, user=request.user, canal=canal)
+        return Response({"partages": PartagePublication.objects.filter(publication=o).count()}, status=status.HTTP_201_CREATED)
+
+
+class VuesView(CommunauteView):
+    """Publications vues dans le fil (au moins une seconde à l'écran) : une vue par membre et par publication."""
+
+    def post(self, request):
+        ids = [int(i) for i in (request.data.get("ids") or [])[:50] if str(i).isdigit()]
+        visibles = publications_visibles(request.user).filter(pk__in=ids).exclude(auteur=request.user).values_list("pk", flat=True)
+        VuePublication.objects.bulk_create([VuePublication(publication_id=i, user=request.user) for i in visibles],
+                                           ignore_conflicts=True)
+        return Response({"enregistrees": len(visibles)})
+
+
+class PreferencesView(CommunauteView):
+    """Notifications du réseau social (republications, commentaires de mes publications)."""
+    CHAMPS = ("notif_republications", "notif_commentaires")
+
+    def get(self, request):
+        p = PreferencesCommunaute.de(request.user.pk)
+        return Response({c: getattr(p, c) for c in self.CHAMPS})
+
+    def patch(self, request):
+        p = PreferencesCommunaute.de(request.user.pk)
+        for c in self.CHAMPS:
+            if isinstance(request.data.get(c), bool):
+                setattr(p, c, request.data[c])
+        p.save()
+        return Response({c: getattr(p, c) for c in self.CHAMPS})
+
+
+class PublicationPubliqueView(APIView):
+    """Lien permanent ouvert sans compte : publications « Public » seulement (choix explicite de l'auteur). Les
+    autres répondent 404 sans rien révéler (ni auteur, ni existence)."""
+    permission_classes = []
+    authentication_classes = []
+    throttle_scope = "portail-public"
+
+    def get(self, request, pk):
+        if not reseau_ouvert():
+            raise Http404
+        p = get_object_or_404(_avec_details(publications_publiques()), pk=pk)
+        cle_ = (request.headers.get("X-Visiteur") or "")[:64]
+        if len(cle_) >= 16:  # identifiant aléatoire du navigateur (aucune donnée personnelle), une vue par visiteur
+            import hashlib
+            VuePublication.objects.get_or_create(publication=p, user=None,
+                                                 cle=hashlib.sha256(f"{p.pk}:{cle_}".encode()).hexdigest())
+            p = _avec_details(publications_publiques()).get(pk=pk)
+        d = presenter(request, p)
+        for prive in ("ma_reaction", "est_auteur", "masque"):
+            d.pop(prive, None)
+        d["auteur"] = {k: d["auteur"][k] for k in ("nom", "photo", "eglise")}
+        return Response(d)
 
 
 class ReactionView(PublicationView):
@@ -322,6 +520,8 @@ def notifier_commentaire(publication, auteur):
     from abmci.services.notifications import push_inapp_notification
 
     prenom = (auteur.first_name or "Un membre").strip()
+    if not PreferencesCommunaute.de(publication.auteur_id).notif_commentaires:
+        return
 
     def envoyer():
         try:
