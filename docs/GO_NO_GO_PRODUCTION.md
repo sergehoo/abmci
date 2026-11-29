@@ -1,20 +1,24 @@
 # Décision GO / NO-GO — mise en production d'Alliance Connect 2.0
 
-Date de l'évaluation : 28 novembre 2026, mise à jour le soir après la refonte du Salon de prière et du guide de prière et la recette E2E associée (contrôle final GO / NO-GO, détail et scores par composant dans [`PRODUCTION_READINESS.md`](PRODUCTION_READINESS.md)). Périmètre : lots 00 à 10 et innovations INN-01 à INN-32 (backend Django, console React, portail web, application Flutter 1.12.0+30). Rien n'a été déployé ni publié ; aucune donnée de production n'a été lue ni modifiée.
+Date de l'évaluation : 28 novembre 2026, mise à jour le **29 novembre 2026** après le déploiement du backend V2 en production par l'équipe et la recette de l'application sur la production ([`RECETTE_PRODUCTION.md`](RECETTE_PRODUCTION.md) ; contrôle final, détail et scores par composant dans [`PRODUCTION_READINESS.md`](PRODUCTION_READINESS.md)). Périmètre : lots 00 à 10 et innovations INN-01 à INN-32 (backend Django, console React, portail web, application Flutter 1.12.0+30).
 
 ## Décision
 
-**NO-GO pour la production à ce jour. GO pour un staging isolé**, puis réévaluation après levée des blocages
-ci-dessous. Le code est prêt (tests verts, migrations vérifiées) ; ce sont les validations en conditions réelles qui
-manquent.
+**Backend** : la branche `v2/lot10` (`0a854bb`) tourne en production depuis le 28/11 au soir. L'équipe l'a
+déployée elle-même ; toutes les migrations sont appliquées et les nouveaux modules restent fermés par drapeau.
+Deux correctifs issus de la recette (`377debb`, `6234ccb`) sont **à déployer**.
+**Application Android** : **NO-GO pour une publication en production sur le Play Store aujourd'hui, GO pour une
+piste de test interne** avec un AAB construit depuis le dernier commit Flutter (7 corrections de recette). La 4G, les
+notifications push réelles et la build release restent à valider.
+**Salons LiveKit, IA, Paystack et iOS** : toujours bloqués (voir ci-dessous).
 
 ## Critères et état
 
 | Critère | État | Preuve / commentaire |
 |---|---|---|
-| Tests backend | ✅ 327/327 | Suite complète séquentielle sous **Django 5.2.19 LTS** ; 14 erreurs de tests corrigées le 28/11 au soir (tests IA et quiz recréant l'édition LSG déjà fournie par la migration `bible 0003`, aucun défaut applicatif) (Django 4.2 en fin de support depuis avril 2026) ; 8 tests de non-régression des correctifs du contrôle final (`api/test_go_no_go.py`) |
+| Tests backend | ✅ 329/329 (29/11) | Suite complète séquentielle sous **Django 5.2.19 LTS** ; 14 erreurs de tests corrigées le 28/11 au soir (tests IA et quiz recréant l'édition LSG déjà fournie par la migration `bible 0003`, aucun défaut applicatif) (Django 4.2 en fin de support depuis avril 2026) ; 8 tests de non-régression des correctifs du contrôle final (`api/test_go_no_go.py`) |
 | Tests console / portail | ✅ | Console : 16 fichiers, 41 tests ; portail : 13 fichiers, 52 tests ; builds Vite OK (délais de test adaptés à l'exécution parallèle) |
-| Tests Flutter | ✅ 87/87 | `flutter analyze` sans erreur ni avertissement, `flutter test` vert ; mot de passe plus mémorisé, sauvegarde cloud désactivée |
+| Tests Flutter | ✅ 100/100 (29/11) | `flutter test` vert, dont un **balayage des 44 routes nommées** (aucune exception de rendu) et des tests pour chaque anomalie de la recette production ; mot de passe plus mémorisé, sauvegarde cloud désactivée |
 | Recette E2E finale | ✅ | Mobile, backend, console (37 pages SPA + IA + transitoires), portail (13 pages publiques, 20 pages membre, inscription, mot de passe oublié) ; **8 chaînes / 43 étapes** par HTTP réel (`scripts/recette/chaines_e2e.py`, rejouable sur le staging) ; paiement **simulé** par webhook signé |
 | Balayage des routes GET | ✅ | 7 profils (anonyme → national), > 250 routes, aucune erreur 500 (`api/test_lot10.py`) |
 | Migrations | ✅ | Base vierge (`migrate --check`) et base à l'état de production (`origin/main`, formation en 0001) migrées sans perte |
@@ -27,7 +31,7 @@ manquent.
 | Staging HTTPS isolé | ❌ **Bloquant** | Fichiers prêts (`docker-compose.staging.yml`, `.env.staging.example`) ; serveur, DNS et certificat à fournir |
 | Paystack sandbox | ⚠️ Partiel | Mode test **réel** : initialisation et vérification OK (domaine test, XOF, montants) ; paiement complet, webhook et remboursement à rejouer sur le staging une fois l'URL de webhook du mode test pointée vers lui |
 | Firebase de test | ❌ **Bloquant** | Projet de test et fichier `firebase-staging.json` à créer ; push app fermée / arrière-plan à valider sur appareil |
-| Recette appareil | ✅ Samsung | 28 fonctionnalités ouvertes sans erreur sur la build finale ; réaction, commentaire, story, prière privée créés depuis l'appareil ; hors ligne et reprise ; « Mes dons » + reçu PDF (téléchargement, partage, contenu) ; centre de notifications : chaque type présenté et ouvert au bon écran. Appui sur une **push** réelle non testable sans Firebase de test (même code, couvert par les tests) |
+| Recette appareil (local) | ✅ Samsung | 28 fonctionnalités ouvertes sans erreur sur la build finale ; réaction, commentaire, story, prière privée créés depuis l'appareil ; hors ligne et reprise ; « Mes dons » + reçu PDF (téléchargement, partage, contenu) ; centre de notifications : chaque type présenté et ouvert au bon écran. Appui sur une **push** réelle non testable sans Firebase de test (même code, couvert par les tests) |
 | WebSockets (messagerie temps réel) | ✅ | Servis par Uvicorn : `websockets` ajouté à `requirements.txt` (sous WSGI la connexion renvoyait 404) — reconstruire l'image (`up -d --build`, déjà prévu) |
 | Liens des e-mails (domaine) | ⚠️ À vérifier | Confirmation et réinitialisation utilisent l'enregistrement `Site` (`example.com` en local) : vérifier qu'il vaut `administration.abmci.com` en production (lecture seule, **[VALIDATION]**) : `docker compose exec abmciweb python manage.py shell -c "from django.contrib.sites.models import Site; print(Site.objects.get_current().domain)"` ; les liens codés en dur vers la production ont été supprimés (staging isolé) |
 | Build Android | ⏳ | APK profil 1.12.0 compilé et installé sur le Samsung ; AAB de publication reporté à la fin des corrections (à la demande) |
@@ -37,11 +41,12 @@ manquent.
 | Reconnexion à la mise en production | ⚠️ À annoncer | Les jetons émis avant le contrôle de révocation sont refusés : chaque utilisateur se reconnecte une fois (vérifié sur appareil : retour propre à la connexion) |
 | Salon de prière (INN-12) — interface | ✅ | Refonte immersive validée en réel (serveur LiveKit local, 4 participants : Samsung + navigateur organisateur + 2 navigateurs) : photos, rôles, halo vocal sur événements LiveKit réels, modes galerie/intervenant/conférence, thème clair, panneaux, réactions, discussion dans les deux sens, mini-lecteur (application et portail), reconnexion après coupure du serveur (web ≈ 10 s, Samsung ≈ 60 s), promotion co-organisateur immédiate ; captures `docs/captures/refonte-salon/` |
 | Live Bible (INN-12) | ✅ | Affichage automatique (y compris arrivée en cours), navigation et surlignage synchronisés web ↔ Samsung, confier → accepter → surligner depuis le Samsung → reprendre, action non autorisée refusée par le serveur, projection |
-| Serveur LiveKit | ⚠️ | **v1.8.4 incompatible** avec livekit-client web 2.25 (boucle « negotiation timed out » toutes les 15 s) : épingle passée à **v1.9.1** dans `deploy/livekit` (validée localement, non déployée). TURN/TLS, UDP mobile et `lk load-test` du serveur média : **BLOQUÉ** (pas de staging ; local en TCP via USB) |
-| Charge Django des salons | ✅ 500 / ⚠️ 2 500 | 10 salons × 50 : 500/500 jetons (p95 1,7 s), 500 WebSockets, 2 500 diffusions Live Bible (p95 0,84 s), 0 erreur au 2e passage (5 authentifications hors délai à froid au 1er). 50 × 50 : 2 500/2 500 jetons (p95 1,1 s), 2 500 WebSockets (ouverture p95 10,7 s), 7 500 diffusions sans erreur mais **p95 6,3 s, max 12,8 s** ; Uvicorn CPU max 75 %, mémoire max 261 Mo. Mesuré sur un seul processus avec la couche de canaux en mémoire (Mac de développement) : à remesurer avec Redis (`channels_redis`, prévu en production) et plusieurs workers — **NO-GO à 2 500 simultanés tant que non remesuré** |
+| Serveur LiveKit | ⚠️ | Épingle passée à **v1.13.1** avec médias UDP multiplexés sur un port (`7882/udp`, `deploy/livekit`), validée localement, non déployée (la v1.8.4 boucle avec livekit-client web 2.25). `lk load-test` local : 3 salles × 40 pistes reçues, 0 % de perte ; un essai plus large échoue à la signalisation sur le Mac saturé (non concluant). TURN/TLS, UDP mobile sans USB, 4G et Bluetooth : **BLOQUÉ** sans serveur LiveKit joignable depuis Internet |
+| Charge Django des salons | ⚠️ 500 / ❌ 2 500 | **28/11 soir, Redis + 4 workers Uvicorn** (`--timeout-worker-healthcheck 30`, exécuteur Live Bible borné, `CONN_MAX_AGE=0`) : 10 salons × 50, 500/500 jetons, 500 WebSockets ; diffusion Live Bible en régime établi **p50 127 à 470 ms, p95 3,2 à 5,4 s**, 0 à 1 erreur selon le passage. **L'objectif p95 < 500 ms n'est pas atteint** sur le Mac de développement, saturé par les 4 workers, Redis, PostgreSQL et le générateur de charge. À 2 500, le test a été interrompu (non concluant). `CONN_MAX_AGE > 0` sous ASGI épuise PostgreSQL (« too many clients ») : prévoir PgBouncer. **À remesurer sur un serveur dédié** |
 | Guide de prière (INN-07) | ✅ | Temps guidé Lire → Méditer → Prier (minuteur) → Réfléchir → Appliquer → Noter, célébration, couvertures et frise : testé sur Samsung (jour marqué lu puis rétabli) et navigateur (desktop et 390 px) |
 | Second participant Flutter (émulateur) | ⏳ Non fait | Les participants supplémentaires étaient des navigateurs (portail) ; un 2e appareil Flutter réel ou émulé reste à faire sur le staging |
-| Production | ⏳ Validation | Toute action sur le serveur passe par `DEPLOIEMENT_V2.md` étape par étape, après accord écrit |
+| Recette production (application) | ⚠️ Partielle | 29/11, Samsung sur `administration.abmci.com`, Wi-Fi : mise à jour sans perte de session, 67 routes de l'application présentes, modules V2 masqués par drapeau ; **7 anomalies Flutter corrigées et testées** (en-tête des prières, rafraîchissement hors écran, messages techniques, faux « à jour » des notifications, carte et paysage des signalements, erreurs non gérées sur 404) ; Wi-Fi local dégradé ; 4G et push **à faire** ([`RECETTE_PRODUCTION.md`](RECETTE_PRODUCTION.md)) |
+| Production | ✅ Déployée (backend) | `v2/lot10` `0a854bb` déployée par l'équipe le 28/11 ; correctifs `377debb` (tableau de bord) et `6234ccb` (pagination des prières) **à déployer** ; éditions bibliques du domaine public à importer ; sauvegardes d'avant déploiement à confirmer |
 
 ## Conditions pour passer à GO
 
@@ -57,17 +62,17 @@ manquent.
    rotation des secrets confirmée), rôles RBAC attribués puis `RBAC_LEGACY_STAFF_FALLBACK=False`, utilisateurs prévenus de la
    reconnexion unique.
 
-## Verdict par composant (28 novembre 2026, soir)
+## Verdict par composant (29 novembre 2026)
 
 | Composant | Verdict | Motif |
 |---|---|---|
-| Backend Django (API, WebSocket, migrations, RBAC) | GO staging | 327/327 tests, balayage des routes, migrations vérifiées |
+| Backend Django (API, WebSocket, migrations, RBAC) | En production | 329/329 tests ; déployé le 28/11 ; 2 correctifs à déployer |
 | Portail web (PWA) | GO staging | 52/52 tests, recette réelle salle + guide (desktop et mobile), fragments périmés rechargés après publication |
 | Console | GO staging | 41/41 tests, « Terminer pour tous » confirmé |
-| Application Android | GO staging | 87/87 tests, recette Samsung (salle, Bible, guide, reconnexion) ; AAB non construit (à la demande) |
+| Application Android | GO piste interne / NO-GO Play production | 100/100 tests, recette production partielle (7 corrections) ; 4G, push et AAB release à valider |
 | Application iOS | NO-GO | Identifiant de bundle par défaut, non compilée |
-| Salons LiveKit | NO-GO production | Serveur v1.9.1 requis ; TURN/TLS, UDP mobile, charge média et multi-nœuds **BLOQUÉ** sans staging |
+| Salons LiveKit | NO-GO production | Serveur v1.13.1 prêt, non déployé ; TURN/TLS, UDP mobile, 4G et charge média **BLOQUÉ** ; objectif de charge Django non atteint en local |
 | Notifications Firebase réelles | BLOQUÉ | Projet de test à créer ; jamais validé par simulation seule |
 | IA réelle | BLOQUÉ | Aucune clé de test |
 | Paystack sandbox | Partiel | Initialisation/vérification réelles OK ; paiement complet, webhook et remboursement à rejouer sur le staging |
-| **Production** | **NO-GO** | Conditions ci-dessus ; aucune action sans accord écrit |
+| **Production (nouveaux modules, Play Store)** | **NO-GO** | Conditions ci-dessus ; aucune action sans accord écrit |
