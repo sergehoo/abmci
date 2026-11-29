@@ -3,7 +3,7 @@
 # À lancer SUR LE SERVEUR, depuis le dossier du dépôt (monté en /app) :
 #   bash scripts/mise_a_jour_prod.sh            # branche main
 #   bash scripts/mise_a_jour_prod.sh v2/lot10   # autre branche
-# Étapes : point de retour + sauvegarde de la base, mise à jour git (avance rapide uniquement), reconstruction
+# Étapes : point de retour + sauvegarde de la base, mise à jour git (avance rapide uniquement), fronts, reconstruction
 # et redémarrage (migrations et collectstatic par l'entrypoint), contrôles. Aucun secret affiché ; arrêt au moindre
 # conflit, sans rien écraser.
 set -euo pipefail
@@ -37,11 +37,19 @@ fi
 git merge --ff-only "origin/$CIBLE" || ko "Avance rapide impossible : la copie du serveur a divergé. Rien n'a été écrasé."
 ok "Déployé : $(git log --oneline -1)"
 
-etape "3. Reconstruction et redémarrage"
+etape "3. Fronts (console et portail) : compilation Vite"
+# Le Dockerfile ne compile pas les fronts : Django sert console-web/dist et portail-web/dist (relus à chaque requête)
+for app in console-web portail-web; do
+  docker run --rm -v "$PWD/$app":/app -w /app node:22-alpine sh -c "npm ci --no-audit --no-fund --loglevel=error && npm run build" \
+    > "/tmp/build_$app.log" 2>&1 || ko "Compilation de $app en échec : voir /tmp/build_$app.log"
+  ok "$app compilé : $(grep -oE 'assets/index-[^\"]+\.js' "$app/dist/index.html" | head -1)"
+done
+
+etape "4. Reconstruction et redémarrage"
 docker compose up -d --build
 ok "Conteneurs relancés"
 
-etape "4. Contrôles"
+etape "5. Contrôles"
 for i in $(seq 1 30); do
   curl -fsS -o /dev/null "$DOMAINE/healthz/profond" && break
   sleep 4
