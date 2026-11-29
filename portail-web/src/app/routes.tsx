@@ -89,6 +89,7 @@ export const routes: RouteObject[] = [
         children: [
           { index: true, ...page(() => import("@/features/espace/EspacePage")) },
           { path: "fil", ...page(() => import("@/features/espace/FilPage")) },
+          { path: "fil/:id", ...page(() => import("@/features/espace/PublicationPage")) },
           { path: "prieres", ...page(() => import("@/features/espace/PrieresPage")) },
           { path: "messages", ...page(() => import("@/features/espace/MessagesPage")) },
           { path: "messages/:id", ...page(() => import("@/features/espace/MessagesPage")) },

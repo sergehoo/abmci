@@ -172,7 +172,32 @@ export type Publication = {
   commentaires: number | null;
   est_auteur: boolean;
   masque: boolean;
+  /** Aperçus des liens du texte (absent sur un serveur antérieur : calculés localement) */
+  liens?: LienApercu[];
+  medias?: MediaPublication[];
+  /** Lien partageable de la publication */
+  lien?: string | null;
 };
+export type LienApercu = {
+  url: string;
+  type: string;
+  statut: string;
+  titre: string;
+  description: string;
+  image: string | null;
+  site: string;
+  fournisseur: string;
+  auteur: string;
+  duree: number | null;
+  video_id: string | null;
+  vertical: boolean;
+  integrable: boolean;
+  media_url: string | null;
+  mime: string;
+  taille: number | null;
+  depart: number;
+};
+export type MediaPublication = { type: "video" | "audio" | "pdf"; url: string; nom: string; taille: number; mime: string };
 export type CommentaireSocial = { id: number; auteur: Auteur; texte: string; created_at: string; supprimable: boolean };
 export type Groupe = {
   id: number;

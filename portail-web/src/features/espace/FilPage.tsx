@@ -1,6 +1,6 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Flag, ImagePlus, MessageSquare, Send, Trash2, UserX, Users, X } from "lucide-react";
-import { useState } from "react";
+import { ArrowUp, Flag, ImagePlus, Link2, MessageSquare, Paperclip, Send, Share2, Trash2, UserX, Users, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Avatar } from "@/components/Avatar";
 import { Etat } from "@/components/Etat";
 import { Button } from "@/components/ui/button";
@@ -9,9 +9,11 @@ import { EmptyState, ErrorState } from "@/components/ui/states";
 import { useToast } from "@/components/ui/toast";
 import { api, apiForm, ensureCsrf } from "@/lib/api";
 import { useTitre } from "@/lib/queries";
-import type { CommentaireSocial, Groupe, Publication } from "@/lib/types";
+import { extraireUrls } from "@/lib/liens";
+import type { CommentaireSocial, Groupe, LienApercu, Publication } from "@/lib/types";
 import { cn, ilYa } from "@/lib/utils";
 import { EspaceFerme, useEspaceOuvert } from "./EspaceLayout";
+import { ApercuLien, apercuLocal, autoplayActif, definirAutoplay, liensDe, MediasPublication, TexteLie } from "./fil/Apercus";
 
 const BASE = "/portail/communaute";
 const REACTIONS = [
@@ -28,8 +30,21 @@ const MOTIFS = [
   ["autre", "Autre"],
 ] as const;
 const MAX_PHOTOS = 4;
+const MEDIAS = ".mp4,.mov,.m4v,.webm,.mp3,.m4a,.aac,.ogg,.wav,.pdf";
 
-type PageFil = { count: number; next: string | null; results: Publication[] };
+type PageFil = { count?: number; next: string | null; results: Publication[] };
+
+/** Chemin d'API relatif (sans /api/v2) d'une URL « next » : curseur ou numéro de page selon le serveur */
+export function cheminSuivant(next: string | null): string | undefined {
+  if (!next) return undefined;
+  try {
+    const u = new URL(next, window.location.origin);
+    const i = u.pathname.indexOf("/api/v2/");
+    return `${i >= 0 ? u.pathname.slice(i + 7) : u.pathname}${u.search}`;
+  } catch {
+    return undefined;
+  }
+}
 
 async function ecrire<T>(chemin: string, method: "POST" | "DELETE", body?: unknown) {
   await ensureCsrf();
@@ -43,6 +58,30 @@ function Composer({ groupes, groupe }: { groupes: Groupe[]; groupe: number | nul
   const [visibilite, setVisibilite] = useState("tous");
   const [cible, setCible] = useState<string>(groupe ? String(groupe) : "");
   const [photos, setPhotos] = useState<File[]>([]);
+  const [media, setMedia] = useState<File | null>(null);
+  const [apercu, setApercu] = useState<LienApercu | null>(null);
+  const url = useMemo(() => extraireUrls(texte, 1)[0] ?? null, [texte]);
+  useEffect(() => {
+    if (!url) {
+      setApercu(null);
+      return;
+    }
+    let annule = false;
+    const minuteur = setTimeout(async () => {
+      setApercu(apercuLocal(url));
+      try {
+        await ensureCsrf();
+        const a = await api<LienApercu>(`${BASE}/apercu/`, { method: "POST", body: { url } });
+        if (!annule) setApercu(a);
+      } catch {
+        /* serveur antérieur ou lien refusé : aperçu local conservé */
+      }
+    }, 700);
+    return () => {
+      annule = true;
+      clearTimeout(minuteur);
+    };
+  }, [url]);
   const publier = useMutation({
     mutationFn: async () => {
       await ensureCsrf();
@@ -51,11 +90,13 @@ function Composer({ groupes, groupe }: { groupes: Groupe[]; groupe: number | nul
       f.append("visibilite", visibilite);
       if (cible) f.append("groupe", cible);
       photos.forEach((p) => f.append("images", p));
+      if (media) f.append("medias", media);
       return apiForm<Publication>(`${BASE}/fil/`, f);
     },
     onSuccess: () => {
       setTexte("");
       setPhotos([]);
+      setMedia(null);
       qc.invalidateQueries({ queryKey: ["fil"] });
       notifier("Publication partagée");
     },
@@ -81,6 +122,17 @@ function Composer({ groupes, groupe }: { groupes: Groupe[]; groupe: number | nul
         onChange={(e) => setTexte(e.target.value)}
         className="w-full resize-y rounded-lg border border-border bg-surface px-3 py-2 text-sm text-foreground"
       />
+      {apercu && (
+        <div aria-label="Aperçu du lien" className="pointer-events-none">
+          <ApercuLien l={apercu} />
+        </div>
+      )}
+      {media && (
+        <p className="flex items-center gap-2 rounded-lg bg-surface-muted px-3 py-2 text-sm">
+          <Paperclip className="size-4" aria-hidden /> <span className="min-w-0 flex-1 truncate">{media.name}</span>
+          <button type="button" aria-label={`Retirer ${media.name}`} onClick={() => setMedia(null)}><X className="size-4" /></button>
+        </p>
+      )}
       {photos.length > 0 && (
         <ul className="flex flex-wrap gap-2" aria-label="Photos jointes">
           {photos.map((p, i) => (
@@ -104,6 +156,10 @@ function Composer({ groupes, groupe }: { groupes: Groupe[]; groupe: number | nul
             onChange={(e) => setPhotos([...photos, ...Array.from(e.target.files ?? [])].slice(0, MAX_PHOTOS))}
           />
         </label>
+        <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm hover:bg-surface-muted">
+          <Paperclip className="size-4" aria-hidden /> Vidéo, audio, PDF
+          <input type="file" accept={MEDIAS} className="sr-only" onChange={(e) => setMedia(e.target.files?.[0] ?? null)} />
+        </label>
         <Select aria-label="Visibilité" value={visibilite} onChange={(e) => setVisibilite(e.target.value)} disabled={Boolean(cible)}>
           <option value="tous">Toute la communauté</option>
           <option value="assemblee">Mon assemblée</option>
@@ -118,7 +174,7 @@ function Composer({ groupes, groupe }: { groupes: Groupe[]; groupe: number | nul
             ))}
           </Select>
         )}
-        <Button type="submit" className="ml-auto" disabled={publier.isPending || (!texte.trim() && !photos.length)}>
+        <Button type="submit" className="ml-auto" disabled={publier.isPending || (!texte.trim() && !photos.length && !media)}>
           <Send /> Publier
         </Button>
       </div>
@@ -195,7 +251,7 @@ function Commentaires({ p }: { p: Publication }) {
   );
 }
 
-function CartePublication({ p }: { p: Publication }) {
+export function CartePublication({ p }: { p: Publication }) {
   const qc = useQueryClient();
   const notifier = useToast();
   const [commentaires, setCommentaires] = useState(false);
@@ -217,6 +273,28 @@ function CartePublication({ p }: { p: Publication }) {
       notifier(r.detail);
     },
   });
+  const lien = p.lien ?? liensDe(p)[0]?.url ?? "";
+  const partager = async () => {
+    const texte = [p.texte.length > 300 ? `${p.texte.slice(0, 300).trimEnd()}…` : p.texte, `— ${p.auteur.nom} sur Alliance Connect`].filter(Boolean).join("\n\n");
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: "Alliance Connect", text: texte, url: lien || undefined });
+        return;
+      }
+    } catch {
+      return; // partage annulé
+    }
+    await copier();
+  };
+  const copier = async () => {
+    if (!lien) return;
+    try {
+      await navigator.clipboard.writeText(lien);
+      notifier("Lien copié");
+    } catch {
+      notifier("Copie impossible : sélectionnez le lien manuellement.");
+    }
+  };
   const bloquer = useMutation({
     mutationFn: () => ecrire<{ detail: string }>(`${BASE}/blocages/`, "POST", { utilisateur: p.auteur.id }),
     onSuccess: (r) => {
@@ -242,14 +320,8 @@ function CartePublication({ p }: { p: Publication }) {
         )}
         {p.masque && <Badge className="bg-warning/15 text-warning">Masquée par la modération</Badge>}
       </header>
-      {p.texte && <p className="whitespace-pre-line text-foreground">{p.texte}</p>}
-      {p.images.length > 0 && (
-        <div className={cn("grid gap-2", p.images.length > 1 && "grid-cols-2")}>
-          {p.images.map((src) => (
-            <img key={src} src={src} alt="" loading="lazy" className="max-h-96 w-full rounded-lg object-cover" />
-          ))}
-        </div>
-      )}
+      {p.texte && <TexteLie texte={p.texte} courts={new Set(liensDe(p).filter((l) => l.type !== "page").map((l) => l.url))} />}
+      <MediasPublication p={p} />
       <div className="flex flex-wrap items-center gap-1.5">
         {REACTIONS.map((r) => (
           <button
@@ -275,6 +347,14 @@ function CartePublication({ p }: { p: Publication }) {
           <MessageSquare className="size-4" aria-hidden /> {p.commentaires ?? 0} commentaire{(p.commentaires ?? 0) > 1 ? "s" : ""}
         </button>
         <span className="ml-auto flex gap-1">
+          <Button variant="ghost" size="icon" aria-label="Partager la publication" onClick={partager}>
+            <Share2 />
+          </Button>
+          {lien && (
+            <Button variant="ghost" size="icon" aria-label="Copier le lien" onClick={copier}>
+              <Link2 />
+            </Button>
+          )}
           {p.est_auteur ? (
             <Button variant="ghost" size="icon" aria-label="Supprimer la publication" onClick={() => supprimer.mutate()}>
               <Trash2 />
@@ -372,32 +452,77 @@ export default function FilPage() {
   });
   const fil = useInfiniteQuery({
     queryKey: ["fil", groupe],
-    queryFn: ({ pageParam }) => api<PageFil>(`${BASE}/fil/?page=${pageParam}${groupe ? `&groupe=${groupe}` : ""}`),
-    initialPageParam: 1,
-    getNextPageParam: (dernier, pages) => (dernier.next ? pages.length + 1 : undefined),
+    // Curseur demandé ; un serveur antérieur pagine par numéro : le lien « next » reste valable dans les deux cas
+    queryFn: ({ pageParam }) => api<PageFil>(pageParam ?? `${BASE}/fil/?pagination=curseur&page_size=15${groupe ? `&groupe=${groupe}` : ""}`),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (dernier) => cheminSuivant(dernier.next),
     enabled: ouvert,
   });
+  // Déduplication (une publication parue pendant le défilement décale un serveur paginé par numéro)
+  const publications = useMemo(() => {
+    const vues = new Set<number>();
+    return (fil.data?.pages.flatMap((p) => p.results) ?? []).filter((p) => !vues.has(p.id) && vues.add(p.id));
+  }, [fil.data]);
+  const premier = publications[0]?.id;
+  const nouveautes = useQuery({
+    queryKey: ["fil-nouveautes", groupe, premier],
+    queryFn: () => api<{ nouvelles: number }>(`${BASE}/fil/nouveautes/?apres=${premier}${groupe ? `&groupe=${groupe}` : ""}`).catch(() => ({ nouvelles: 0 })),
+    enabled: ouvert && Boolean(premier),
+    refetchInterval: 60_000,
+    refetchIntervalInBackground: false,
+  });
+  const sentinelle = useRef<HTMLDivElement>(null);
+  const { hasNextPage, isFetchingNextPage, fetchNextPage, isError } = fil;
+  useEffect(() => {
+    const el = sentinelle.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const o = new IntersectionObserver(([e]) => {
+      if (e.isIntersecting && hasNextPage && !isFetchingNextPage && !isError) void fetchNextPage();
+    }, { rootMargin: "1200px 0px" });
+    o.observe(el);
+    return () => o.disconnect();
+  }, [hasNextPage, isFetchingNextPage, fetchNextPage, isError, publications.length]);
+  const [auto, setAuto] = useState(autoplayActif);
   if (!ouvert)
     return <EspaceFerme titre="Le fil communautaire n'est pas encore ouvert">Il sera disponible ici dès son ouverture pour votre assemblée.</EspaceFerme>;
-  const publications = fil.data?.pages.flatMap((p) => p.results) ?? [];
+  const nouvelles = nouveautes.data?.nouvelles ?? 0;
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_18rem]">
       <div className="space-y-4">
         <Composer groupes={groupes.data ?? []} groupe={groupe} key={groupe ?? "tous"} />
+        <label className="flex items-center justify-end gap-2 text-xs text-muted">
+          <input type="checkbox" checked={auto} onChange={(e) => { setAuto(e.target.checked); definirAutoplay(e.target.checked); }} />
+          Lecture automatique des vidéos (sans le son)
+        </label>
+        {nouvelles > 0 && (
+          <div className="sticky top-2 z-10 flex justify-center">
+            <Button size="sm" className="rounded-full shadow-lg" onClick={async () => { await fil.refetch(); window.scrollTo({ top: 0, behavior: "smooth" }); }}>
+              <ArrowUp /> {nouvelles === 1 ? "1 nouvelle publication" : `${nouvelles} nouvelles publications`}
+            </Button>
+          </div>
+        )}
         {fil.isPending ? (
           <Skeleton className="h-40 w-full" />
-        ) : fil.isError ? (
+        ) : fil.isError && !publications.length ? (
           <ErrorState message={(fil.error as Error).message} onRetry={() => fil.refetch()} />
         ) : publications.length ? (
           <>
             {publications.map((p) => (
               <CartePublication key={p.id} p={p} />
             ))}
-            {fil.hasNextPage && (
-              <Button variant="outline" className="w-full" onClick={() => fil.fetchNextPage()} disabled={fil.isFetchingNextPage}>
+            <div ref={sentinelle} aria-hidden />
+            {fil.isFetchingNextPage && <Skeleton className="h-40 w-full" />}
+            {fil.isFetchNextPageError && (
+              <div role="alert" className="text-center text-sm text-muted">
+                Impossible de charger la suite. <Button variant="ghost" size="sm" onClick={() => fil.fetchNextPage()}>Réessayer</Button>
+              </div>
+            )}
+            {fil.hasNextPage && !fil.isFetchingNextPage && !fil.isFetchNextPageError && (
+              <Button variant="outline" className="w-full" onClick={() => fil.fetchNextPage()}>
                 Voir plus
               </Button>
             )}
+            {!fil.hasNextPage && <p className="py-4 text-center text-sm text-subtle">Vous êtes à jour 🙏</p>}
           </>
         ) : (
           <EmptyState title="Aucune publication pour l'instant">Soyez le premier à partager un message.</EmptyState>
