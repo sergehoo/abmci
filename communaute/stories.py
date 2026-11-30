@@ -14,6 +14,7 @@ from rest_framework.views import APIView
 
 from rbac.services import flags_for
 
+from . import partage_universel
 from .api import MAX_IMAGE_OCTETS, FORMATS, _auteur, bloques_de
 from .models import Reaction, Story, StoryVue
 
@@ -45,7 +46,9 @@ def _story(request, s, vues_moi):
     return {"id": s.pk, "image": request.build_absolute_uri(s.image.url) if s.image else None, "texte": s.texte,
             "couleur": s.couleur, "created_at": s.created_at.isoformat(), "expire_le": s.expire_le.isoformat(),
             "vue": vue is not None, "ma_reaction": (vue.reaction or None) if vue else None,
-            "masque": s.masque if s.auteur_id == request.user.pk else False}
+            "masque": s.masque if s.auteur_id == request.user.pk else False,
+            # Partage universel : carte du contenu partagé (verset, prédication…), selon les droits du lecteur
+            "contenu": partage_universel.carte(request, s.contenu) if s.contenu else None}
 
 
 class StoriesView(StoriesBase):

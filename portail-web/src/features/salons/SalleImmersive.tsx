@@ -9,6 +9,7 @@ import { useToast } from "@/components/ui/toast";
 import { api, ensureCsrf } from "@/lib/api";
 import { cn, initiales } from "@/lib/utils";
 import { LiveBiblePanel } from "./LiveBiblePanel";
+import { CarteContenuPartage } from "@/features/partage/CarteContenu";
 import { chrono, photoDe, roleDe, uid, useSalle, type ModeAffichage } from "./salle";
 
 export const REACTIONS = ["🙏", "🙌", "❤️", "🔥", "Amen"];
@@ -540,7 +541,8 @@ function PanneauDiscussion() {
             <div className={cn("max-w-[80%] rounded-2xl px-3 py-2 text-sm",
               m.verset ? "border border-amber-400/40 bg-amber-400/10 font-serif italic" : m.moi ? "rounded-br-sm bg-primary text-primary-fg" : "rounded-bl-sm bg-foreground/10")}>
               {!m.moi && <p className="text-[11px] font-semibold not-italic opacity-80">{m.auteur}</p>}
-              {m.verset && <BookOpen className="mr-1 inline size-3.5 text-amber-500" aria-hidden />}{m.texte}
+              {m.verset && <BookOpen className="mr-1 inline size-3.5 text-amber-500" aria-hidden />}{m.carte?.type === "verset" ? null : m.texte}
+              {m.carte && <div className="mt-1 min-w-60 not-italic"><CarteContenuPartage carte={m.carte} commentaire={m.carte.type === "verset" ? m.texte : undefined} /></div>}
             </div>
           </li>
         ))}

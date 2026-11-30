@@ -43,6 +43,7 @@ class EditionSerializer(serializers.ModelSerializer):
     class Meta:
         model = BibleVersion
         fields = ["id", "code", "name", "language", "edition", "licence", "licence_label", "licence_detail",
+                  "partage_autorise", "partage_max_versets", "mention_partage",
                   "source_url", "versification", "ordre", "telechargeable", "publiee", "total_verses", "integrite",
                   "integrite_ok", "api_historique", "fichier_sqlite_taille", "updated_at"]
         read_only_fields = ["id", "publiee", "total_verses", "integrite", "integrite_ok", "api_historique",
@@ -59,6 +60,17 @@ class EditionSerializer(serializers.ModelSerializer):
         if licence == BibleVersion.Licence.LICENCE_ACCORDEE and len((detail or "").strip()) < 20:
             raise serializers.ValidationError({"licence_detail": "Référence de l'accord de licence et conditions "
                                                                  "d'usage obligatoires pour une édition sous droits."})
+        # Partage de versets (cartes bibliques) d'une édition sous droits : seulement si le contrat le permet, avec la
+        # mention exigée par l'éditeur ; sans objet pour le domaine public (toujours permis) ou sans licence (aucun texte)
+        partage = attrs.get("partage_autorise", getattr(self.instance, "partage_autorise", False))
+        mention = attrs.get("mention_partage", getattr(self.instance, "mention_partage", ""))
+        maximum = attrs.get("partage_max_versets", getattr(self.instance, "partage_max_versets", 5))
+        if partage and licence != BibleVersion.Licence.LICENCE_ACCORDEE:
+            attrs["partage_autorise"] = False
+        elif partage and len((mention or "").strip()) < 5:
+            raise serializers.ValidationError({"mention_partage": "Mention exigée par l'éditeur obligatoire pour autoriser le partage."})
+        if not 1 <= int(maximum or 0) <= 20:
+            raise serializers.ValidationError({"partage_max_versets": "Entre 1 et 20 versets par partage."})
         return attrs
 
 

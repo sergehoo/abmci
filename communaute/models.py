@@ -87,6 +87,9 @@ class Publication(Moderable):
     # Republication : publication d'origine (auteur et contenu conservés) ; texte = commentaire du republiant
     origine = models.ForeignKey("self", on_delete=models.SET_NULL, null=True, blank=True, related_name="republications")
     republication = models.BooleanField(default=False)  # conservé si l'origine est supprimée
+    # Partage universel : référence structurée au contenu source (type, identifiant, options), jamais une copie —
+    # la carte est recalculée pour chaque lecteur avec ses propres droits (voir communaute.partage_universel)
+    contenu = models.JSONField(null=True, blank=True)
 
     class Meta:
         ordering = ("-created_at", "-id")
@@ -137,8 +140,10 @@ class PartagePublication(models.Model):
         SMS = "sms", "SMS"
         COPIE = "copie", "Copie du lien"
         NATIF = "natif", "Menu de partage du téléphone"
+        STORY = "story", "Partage en story"
+        SALON = "salon", "Discussion d'un salon de prière"
 
-    INTERNES = (Canal.REPUBLICATION, Canal.GROUPE, Canal.MESSAGERIE)
+    INTERNES = (Canal.REPUBLICATION, Canal.GROUPE, Canal.MESSAGERIE, Canal.STORY, Canal.SALON)
 
     publication = models.ForeignKey(Publication, on_delete=models.CASCADE, related_name="partages")
     user = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
@@ -147,6 +152,19 @@ class PartagePublication(models.Model):
 
     class Meta:
         indexes = [models.Index(fields=["publication", "canal"])]
+
+
+class PartageContenu(models.Model):
+    """Partage d'un contenu autre qu'une publication (verset, prédication, événement, salon…) : compteur réel par
+    contenu et par canal. Interne : effectif ; externe : ouverture de l'application choisie (envoi non mesurable)."""
+    type = models.CharField(max_length=20)
+    ident = models.CharField(max_length=80)
+    user = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    canal = models.CharField(max_length=14)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        indexes = [models.Index(fields=["type", "ident"])]
 
 
 class VuePublication(models.Model):
@@ -308,6 +326,7 @@ class Story(Moderable):
     image = models.ImageField(upload_to="stories/%Y/%m/", blank=True)
     texte = models.CharField(max_length=300, blank=True, default="")
     couleur = models.CharField(max_length=7, default="#3730A3")  # fond d'une story texte
+    contenu = models.JSONField(null=True, blank=True)  # contenu partagé (référence structurée)
     audience = models.CharField(max_length=10, choices=Audience.choices, default=Audience.TOUS)
     eglise = models.ForeignKey("fidele.Eglise", on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
     created_at = models.DateTimeField(auto_now_add=True)

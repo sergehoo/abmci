@@ -4,6 +4,7 @@ from django.urls import path
 from alliance_id import api as alliance
 from communaute import api as social
 from communaute import stories
+from communaute import partage_api
 from messagerie import api as messagerie
 
 from . import communaute as moderation
@@ -118,6 +119,10 @@ urlpatterns = [
     path("communaute/stories/<int:pk>/vue/", stories.StoryVueView.as_view(), name="story-vue"),
     # Réseau social (mobile, flag « reseau_social »)
     path("communaute/fil/", social.FilView.as_view(), name="fil"),
+    # Partage universel (références structurées : publications, prédications, versets…)
+    path("partage/", partage_api.PartagerView.as_view(), name="partage-universel"),
+    path("partage/carte/", partage_api.CarteView.as_view(), name="partage-carte"),
+    path("partage/destinations/", partage_api.DestinationsView.as_view(), name="partage-destinations"),
     path("communaute/fil/nouveautes/", social.FilNouveautesView.as_view(), name="fil-nouveautes"),
     path("communaute/apercu/", social.ApercuView.as_view(), name="apercu-lien"),
     path("communaute/publications/<int:pk>/", social.PublicationView.as_view(), name="publication"),

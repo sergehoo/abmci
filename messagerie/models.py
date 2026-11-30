@@ -64,6 +64,7 @@ class Message(models.Model):
     nom_fichier = models.CharField(max_length=200, blank=True, default="")
     created_at = models.DateTimeField(auto_now_add=True, db_index=True)
     supprime = models.BooleanField(default=False)  # « message supprimé » : contenu effacé, trace conservée
+    contenu = models.JSONField(null=True, blank=True)  # contenu partagé (référence structurée, carte recalculée)
 
     class Meta:
         ordering = ("created_at", "pk")

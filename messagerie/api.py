@@ -46,7 +46,14 @@ def presenter_message(request, m):
         "fichier": request.build_absolute_uri(m.fichier.url) if m.fichier and not m.supprime else None,
         "nom_fichier": "" if m.supprime else m.nom_fichier,
         "created_at": m.created_at.isoformat(), "supprime": m.supprime,
+        # Partage universel : carte du contenu partagé, recalculée avec les droits du lecteur
+        "contenu": None if m.supprime or not m.contenu else _carte(request, m.contenu),
     }
+
+
+def _carte(request, ref):
+    from communaute.partage_universel import carte
+    return carte(request, ref)
 
 
 def _apercu(m):
@@ -56,6 +63,8 @@ def _apercu(m):
         texte = "Message supprimé"
     else:
         texte = {"image": "Photo", "audio": "Message vocal", "fichier": m.nom_fichier or "Fichier"}.get(m.type, m.texte)
+        if m.contenu and not m.texte:
+            texte = "Contenu partagé"
     return {"texte": texte[:120], "auteur_id": m.auteur_id, "created_at": m.created_at.isoformat()}
 
 

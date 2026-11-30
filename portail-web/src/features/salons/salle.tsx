@@ -8,7 +8,9 @@ import { useLiveBible } from "./liveBible";
  *  naviguer ailleurs (mini-lecteur) sans quitter la séance. Micro et caméra : activés seulement par l'utilisateur. */
 export type EtatSalle = "connexion" | "connecte" | "reconnexion" | "deconnecte";
 export type ModeAffichage = "galerie" | "intervenant" | "conference";
-export type Message = { auteur: string; texte: string; verset?: boolean; moi?: boolean; photo?: string };
+export type Message = { auteur: string; texte: string; verset?: boolean; moi?: boolean; photo?: string;
+  /** Partage universel diffusé par le serveur (carte d'un verset, d'une prédication…) */
+  carte?: import("@/features/partage/partage").CarteContenu };
 export type Reaction = { id: number; texte: string; auteur: string };
 export type Qualite = "excellent" | "good" | "poor" | "lost" | "unknown";
 
@@ -136,7 +138,18 @@ export function SalleProvider({ children }: { children: ReactNode }) {
         const texte = new TextDecoder().decode(payload);
         const auteur = p?.name || "Participant";
         if (topic === "reaction") bulle(texte, auteur);
-        else if (topic === "chat" || topic === "verset") {
+        else if (topic === "partage") {
+          // Diffusé par le serveur (aucun participant émetteur) : {de, commentaire, carte}
+          try {
+            const d = JSON.parse(texte) as { de?: string; commentaire?: string; carte?: import("@/features/partage/partage").CarteContenu };
+            if (d.carte) {
+              setMessages((m) => [...m, { auteur: d.de ?? "Un participant", texte: d.commentaire ?? "", carte: d.carte }]);
+              setNonLus((n) => n + 1);
+            }
+          } catch {
+            /* charge illisible : ignorée */
+          }
+        } else if (topic === "chat" || topic === "verset") {
           setMessages((m) => [...m, { auteur, texte, verset: topic === "verset", photo: p ? photoDe(p) : undefined }]);
           setNonLus((n) => n + 1);
         }

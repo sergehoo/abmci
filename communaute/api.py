@@ -18,7 +18,7 @@ from rest_framework.views import APIView
 
 from rbac.services import flags_for
 
-from . import apercus
+from . import apercus, partage_universel
 from .models import (Adhesion, Blocage, Commentaire, Groupe, PartagePublication, PreferencesCommunaute, Publication,
                      PublicationImage, PublicationMedia, Reaction, ReactionCommentaire, Signalement, VuePublication)
 
@@ -168,6 +168,8 @@ def presenter(request, p, liens=None, origines=None, visibles=None):
         "compteurs": {"vues": getattr(p, "nb_vues", 0), "republications": getattr(p, "nb_republications", 0),
                       "partages": getattr(p, "nb_partages", 0)},
         "partageable_public": p.visibilite == Publication.Visibilite.PUBLIC and not p.groupe_id,
+        # Partage universel : carte du contenu partagé, recalculée avec les droits du lecteur
+        "contenu": partage_universel.carte(request, p.contenu) if p.contenu else None,
         "origine": (_origine(request, (_origines(request, [p]) if origines is None else origines).get(p.origine_id),
                              _visibles_pour(request, [p]) if visibles is None else visibles)
                     if p.republication else None),
@@ -385,51 +387,60 @@ def notifier_republication(origine, auteur):
     transaction.on_commit(envoyer)
 
 
+def republier(user, o, texte="", groupe=None, visibilite=None, compter=True):
+    """Republication de `o` par `user` (avec commentaire, éventuellement dans un groupe). L'auteur et la publication
+    d'origine sont conservés ; la visibilité ne peut jamais être plus large que celle de l'original. Lève
+    PermissionDenied (règle non respectée) ; renvoie la republication créée."""
+    if o.republication and o.origine_id:
+        # Republier une republication : l'original, à condition que le lecteur puisse le voir lui-même
+        o = publications_visibles(user).filter(pk=o.origine_id).select_related("groupe").first()
+        if o is None:
+            raise PermissionDenied("La publication d'origine n'est pas disponible.")
+    if o.republication or o.masque:
+        raise PermissionDenied("Cette publication ne peut pas être republiée.")
+    if groupe is not None and not Adhesion.objects.filter(groupe=groupe, user=user, statut=Adhesion.Statut.ACTIF).exists():
+        raise PermissionDenied("Rejoignez ce groupe pour y partager.")
+    visibilite = visibilite or Publication.Visibilite.TOUS
+    f = getattr(user, "fidele", None)
+    eglise = f.eglise_id if f else None
+    # Règles : jamais plus large que l'original
+    if o.groupe_id and (o.groupe.visibilite != Groupe.Visibilite.PUBLIC or not o.groupe.actif):
+        if not groupe or groupe.pk != o.groupe_id:
+            raise PermissionDenied("Publication d'un groupe restreint : partage possible seulement dans ce groupe.")
+    if o.visibilite == Publication.Visibilite.ASSEMBLEE:
+        if groupe or o.eglise_id != eglise:
+            raise PermissionDenied("Publication réservée à son assemblée : republication possible seulement dans cette assemblée.")
+        visibilite = Publication.Visibilite.ASSEMBLEE
+    if visibilite == Publication.Visibilite.PUBLIC and (o.visibilite != Publication.Visibilite.PUBLIC or o.groupe_id):
+        visibilite = Publication.Visibilite.TOUS  # une publication réservée aux membres ne devient jamais publique
+    if groupe:
+        visibilite = Publication.Visibilite.TOUS
+    from django.db import transaction
+    with transaction.atomic():
+        r = Publication.objects.create(auteur=user, texte=texte, groupe=groupe, visibilite=visibilite,
+                                       eglise_id=eglise, origine=o, republication=True)
+        if compter:
+            PartagePublication.objects.create(publication=o, user=user,
+                                              canal=PartagePublication.Canal.GROUPE if groupe else PartagePublication.Canal.REPUBLICATION)
+    notifier_republication(o, user)
+    return r
+
+
 class RepublierView(PublicationView):
-    """Republier (avec ou sans commentaire), éventuellement dans un groupe. L'auteur et la publication d'origine sont
-    conservés ; la visibilité ne peut jamais être plus large que celle de l'original."""
+    """Republier (avec ou sans commentaire), éventuellement dans un groupe (voir `republier`)."""
     throttle_scope = "communaute-ecriture"
 
     def post(self, request, pk):
         o = self.objet(request, pk)
-        if o.republication and o.origine_id:
-            # Republier une republication : l'original, à condition que le lecteur puisse le voir lui-même
-            o = publications_visibles(request.user).filter(pk=o.origine_id).select_related("groupe").first()
-            if o is None:
-                raise PermissionDenied("La publication d'origine n'est pas disponible.")
-        if o.republication or o.masque:
-            raise PermissionDenied("Cette publication ne peut pas être republiée.")
         texte = str(request.data.get("texte") or "").strip()[:5000]
         groupe_id = request.data.get("groupe")
         groupe = None
         if groupe_id not in (None, "", 0, "0"):
             groupe = get_object_or_404(Groupe, pk=groupe_id, actif=True)
-            if not Adhesion.objects.filter(groupe=groupe, user=request.user, statut=Adhesion.Statut.ACTIF).exists():
-                raise PermissionDenied("Rejoignez ce groupe pour y partager.")
         visibilite = request.data.get("visibilite") or Publication.Visibilite.TOUS
         if visibilite not in Publication.Visibilite.values:
             return Response({"visibilite": ["Visibilité inconnue."]}, status=400)
-        f = getattr(request.user, "fidele", None)
-        eglise = f.eglise_id if f else None
-        # Règles : jamais plus large que l'original
-        if o.groupe_id and (o.groupe.visibilite != Groupe.Visibilite.PUBLIC or not o.groupe.actif):
-            if not groupe or groupe.pk != o.groupe_id:
-                raise PermissionDenied("Publication d'un groupe restreint : partage possible seulement dans ce groupe.")
-        if o.visibilite == Publication.Visibilite.ASSEMBLEE:
-            if groupe or o.eglise_id != eglise:
-                raise PermissionDenied("Publication réservée à son assemblée : republication possible seulement dans cette assemblée.")
-            visibilite = Publication.Visibilite.ASSEMBLEE
-        if visibilite == Publication.Visibilite.PUBLIC and (o.visibilite != Publication.Visibilite.PUBLIC or o.groupe_id):
-            visibilite = Publication.Visibilite.TOUS  # une publication réservée aux membres ne devient jamais publique
-        if groupe:
-            visibilite = Publication.Visibilite.TOUS
-        from django.db import transaction
-        with transaction.atomic():
-            r = Publication.objects.create(auteur=request.user, texte=texte, groupe=groupe, visibilite=visibilite,
-                                           eglise_id=eglise, origine=o, republication=True)
-            PartagePublication.objects.create(publication=o, user=request.user,
-                                              canal=PartagePublication.Canal.GROUPE if groupe else PartagePublication.Canal.REPUBLICATION)
-        notifier_republication(o, request.user)
+        r = republier(request.user, o, texte, groupe, visibilite)
         return Response(presenter(request, _avec_details(Publication.objects.all()).get(pk=r.pk)), status=status.HTTP_201_CREATED)
 
 

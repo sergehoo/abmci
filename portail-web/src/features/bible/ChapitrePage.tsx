@@ -23,6 +23,8 @@ import {
   useEtatPerso,
   useSynchroniser,
 } from "./bible2";
+import { CarteBibliqueEditeur } from "@/features/partage/CarteBibliqueEditeur";
+import { plages } from "@/features/partage/partage";
 import { cheminChapitre, memoriser } from "./lecture";
 
 /** Actions sur un verset : copier, partager, références croisées ; pour les membres : surligner, favori, note. */
@@ -33,10 +35,12 @@ function ActionsVerset({
   surlignage,
   favori,
   onFermer,
+  onCarte,
 }: {
   c: Chapitre2;
   numero: number;
   connecte: boolean;
+  onCarte: () => void;
   surlignage?: { uuid: string; couleur: string };
   favori?: { uuid: string };
   onFermer: () => void;
@@ -80,6 +84,7 @@ function ActionsVerset({
         <Button
           variant="outline"
           onClick={async () => {
+            if (connecte) return onCarte(); // carte biblique puis panneau de partage universel
             const url = urlAbsolue(`/portail${cheminChapitre({ version: c.version, livre: c.nom, chapitre: c.chapitre })}#v${numero}`);
             if ((await partager({ titre: reference, texte: `« ${verset.texte.trim()} » ${reference}`, url })) === "copie") notifier("Lien copié");
           }}
@@ -207,14 +212,17 @@ export default function ChapitrePage() {
   const connecte = !!membre.data;
   const perso = useEtatPerso(connecte);
   const [taille, setTaille] = useState(tailleLue);
-  const [selection, setSelection] = useState<number | null>(null);
+  // Versets choisis (un clic ajoute ou retire) : actions d'un verset, ou carte biblique de plusieurs versets
+  const [selection, setSelection] = useState<number[]>([]);
+  const [carte, setCarte] = useState(false);
+  const basculer = (n: number) => setSelection((s) => (s.includes(n) ? s.filter((x) => x !== n) : [...s, n]));
   const titre = requete.data ? `${requete.data.nom} ${chapitre} (${version})` : `${livre} ${chapitre} (${version})`;
   useTitre(titre);
   useEffect(() => {
     if (requete.data) memoriser({ version, livre, chapitre });
     if (requete.data && window.location.hash) document.getElementById(window.location.hash.slice(1))?.scrollIntoView({ block: "center" });
   }, [requete.data, version, livre, chapitre]);
-  useEffect(() => setSelection(null), [version, livre, chapitre]);
+  useEffect(() => setSelection([]), [version, livre, chapitre]);
   const marques = useMemo(() => {
     const code = requete.data?.livre;
     const dans = <T extends { livre: string; chapitre: number; version: string; supprime: boolean }>(l?: T[]) =>
@@ -331,11 +339,12 @@ export default function ChapitrePage() {
                     <p
                       key={v.numero}
                       id={`v${v.numero}`}
-                      className={`scroll-mt-24 cursor-pointer rounded-lg px-1 py-0.5 target:bg-accent ${selection === v.numero ? "ring-2 ring-primary/50" : ""}`}
+                      className={`scroll-mt-24 cursor-pointer rounded-lg px-1 py-0.5 target:bg-accent ${selection.includes(v.numero) ? "ring-2 ring-primary/50" : ""}`}
                       style={s ? { background: COULEURS[s.couleur] } : undefined}
-                      onClick={() => setSelection(selection === v.numero ? null : v.numero)}
-                      onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && setSelection(v.numero)}
+                      onClick={() => basculer(v.numero)}
+                      onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && basculer(v.numero)}
                       tabIndex={0}
+                      aria-pressed={selection.includes(v.numero)}
                       aria-label={`Verset ${v.numero}`}
                     >
                       <sup className="mr-1 text-xs font-semibold text-primary">{v.numero}</sup>
@@ -352,14 +361,39 @@ export default function ChapitrePage() {
                 })}
               </div>
             )}
-            {selection !== null && !comparer && (
+            {selection.length === 1 && !comparer && (
               <ActionsVerset
                 c={c}
-                numero={selection}
+                numero={selection[0]}
                 connecte={connecte}
-                surlignage={marques.surlignages.get(selection)}
-                favori={marques.favoris.get(selection)}
-                onFermer={() => setSelection(null)}
+                surlignage={marques.surlignages.get(selection[0])}
+                favori={marques.favoris.get(selection[0])}
+                onFermer={() => setSelection([])}
+                onCarte={() => setCarte(true)}
+              />
+            )}
+            {selection.length > 1 && !comparer && (
+              <div role="region" aria-label="Versets choisis" className="sticky bottom-4 z-20 flex flex-wrap items-center gap-2 rounded-2xl border border-border bg-surface p-3 shadow-xl">
+                <p className="flex-1 font-semibold text-foreground">{selection.length} versets · {c.nom} {c.chapitre}:{plages(selection)}</p>
+                <Button variant="outline" onClick={async () => {
+                  const choisis = c.versets.filter((v) => selection.includes(v.numero));
+                  await navigator.clipboard.writeText(`« ${choisis.map((v) => v.texte.trim()).join(" ")} » ${c.nom} ${c.chapitre}:${plages(selection)} (${c.version})`);
+                  setSelection([]);
+                }}><Copy /> Copier</Button>
+                {connecte && <Button onClick={() => setCarte(true)}><Share2 /> Partager</Button>}
+                <Button variant="ghost" size="icon" aria-label="Annuler la sélection" onClick={() => setSelection([])}><X /></Button>
+              </div>
+            )}
+            {carte && selection.length > 0 && (
+              <CarteBibliqueEditeur
+                version={c.version}
+                versionNom={(editions.data ?? []).find((e) => e.code === c.version)?.nom ?? c.version}
+                livre={c.livre}
+                nomLivre={c.nom}
+                chapitre={c.chapitre}
+                versets={c.versets.filter((v) => selection.includes(v.numero))}
+                lienChapitre={urlAbsolue(`/portail${cheminChapitre({ version: c.version, livre: c.nom, chapitre: c.chapitre })}#v${Math.min(...selection)}`)}
+                onFermer={() => { setCarte(false); setSelection([]); }}
               />
             )}
             <nav aria-label="Chapitres" className="flex items-center justify-between gap-3 border-t border-border pt-4">

@@ -12,6 +12,7 @@ import { useMembre, useTitre } from "@/lib/queries";
 import type { ContactMessagerie, Conversation, Message, PageMessages } from "@/lib/types";
 import { cn, formatHeure, ilYa } from "@/lib/utils";
 import { EspaceFerme, useEspaceOuvert } from "./EspaceLayout";
+import { CarteContenuPartage } from "@/features/partage/CarteContenu";
 import { useMessagerieTempsReel } from "./tempsReel";
 
 const BASE = "/portail/messagerie";
@@ -125,7 +126,12 @@ function Bulle({ m, moi, lu, onSupprimer }: { m: Message; moi: boolean; lu: bool
                 <FileText className="size-4" aria-hidden /> {m.nom_fichier || "Document"}
               </a>
             )}
-            {m.texte && <p className="whitespace-pre-line break-words">{m.texte}</p>}
+            {m.texte && !(m.contenu?.type === "verset") && <p className="whitespace-pre-line break-words">{m.texte}</p>}
+            {m.contenu && (
+              <div className="min-w-64 text-left">
+                <CarteContenuPartage carte={m.contenu} commentaire={m.contenu.type === "verset" ? m.texte : undefined} />
+              </div>
+            )}
           </>
         )}
         <p className="flex items-center justify-end gap-2 text-[11px] opacity-70">

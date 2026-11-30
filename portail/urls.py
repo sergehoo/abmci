@@ -2,6 +2,7 @@
 from django.urls import path
 
 from communaute import api as social
+from communaute import partage_api
 from console.views import CsrfView
 from messagerie import api as messagerie
 from pastorale import api as rendez_vous
@@ -58,6 +59,9 @@ urlpatterns = [
     path("portail/entraide/", solidarite.EntraideView.as_view(), name="entraide"),
     # Réseau social et messagerie : vues de l'API mobile en version « session » (mêmes règles, mêmes flags)
     path("portail/communaute/fil/", web(social.FilView).as_view(), name="fil"),
+    path("portail/partage/", web(partage_api.PartagerView).as_view(), name="partage-universel"),
+    path("portail/partage/carte/", web(partage_api.CarteView).as_view(), name="partage-carte"),
+    path("portail/partage/destinations/", web(partage_api.DestinationsView).as_view(), name="partage-destinations"),
     path("portail/communaute/fil/nouveautes/", web(social.FilNouveautesView).as_view(), name="fil-nouveautes"),
     path("portail/communaute/apercu/", web(social.ApercuView).as_view(), name="apercu-lien"),
     path("portail/communaute/publications/<int:pk>/", web(social.PublicationView).as_view(), name="publication"),

@@ -177,6 +177,8 @@ export type Publication = {
   medias?: MediaPublication[];
   /** Lien partageable de la publication */
   lien?: string | null;
+  /** Partage universel : carte du contenu partagé, calculée avec les droits du lecteur */
+  contenu?: import("@/features/partage/partage").CarteContenu | null;
 };
 export type LienApercu = {
   url: string;
@@ -234,6 +236,7 @@ export type Message = {
   nom_fichier: string;
   created_at: string;
   supprime: boolean;
+  contenu?: import("@/features/partage/partage").CarteContenu | null;
 };
 export type PageMessages = { messages: Message[]; plus_anciens: boolean; lectures: { user: number; dernier_lu: number | null }[] };
 export type ContactMessagerie = { id: number; nom: string; photo: string | null; eglise: string | null };

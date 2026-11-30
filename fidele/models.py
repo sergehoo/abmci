@@ -921,6 +921,11 @@ class BibleVersion(models.Model):
                                       help_text="Référence du contrat, conditions d'usage, mention obligatoire")
     source_url = models.URLField("source", max_length=300, blank=True, default="")
     versification = models.CharField(max_length=2, choices=Versification.choices, default=Versification.FRANCAISE)
+    # Partage de versets (cartes bibliques) : toujours permis pour le domaine public ; pour une édition sous licence,
+    # seulement si le contrat l'autorise, dans la limite indiquée et avec la mention exigée par l'éditeur
+    partage_autorise = models.BooleanField("partage du texte autorisé par la licence", default=False)
+    partage_max_versets = models.PositiveSmallIntegerField("versets par partage (licence)", default=5)
+    mention_partage = models.CharField("mention obligatoire au partage", max_length=200, blank=True, default="")
     publiee = models.BooleanField("publiée", default=False)
     telechargeable = models.BooleanField("téléchargeable hors ligne", default=False)
     ordre = models.PositiveSmallIntegerField(default=100)

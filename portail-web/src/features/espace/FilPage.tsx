@@ -13,6 +13,8 @@ import { extraireUrls } from "@/lib/liens";
 import type { CommentaireSocial, Groupe, LienApercu, Publication } from "@/lib/types";
 import { cn, ilYa } from "@/lib/utils";
 import { EspaceFerme, useEspaceOuvert } from "./EspaceLayout";
+import { CarteContenuPartage } from "@/features/partage/CarteContenu";
+import { PanneauPartage } from "@/features/partage/PanneauPartage";
 import { ApercuLien, apercuLocal, autoplayActif, definirAutoplay, liensDe, MediasPublication, TexteLie } from "./fil/Apercus";
 
 const BASE = "/portail/communaute";
@@ -274,18 +276,9 @@ export function CartePublication({ p }: { p: Publication }) {
     },
   });
   const lien = p.lien ?? liensDe(p)[0]?.url ?? "";
-  const partager = async () => {
-    const texte = [p.texte.length > 300 ? `${p.texte.slice(0, 300).trimEnd()}…` : p.texte, `— ${p.auteur.nom} sur Alliance Connect`].filter(Boolean).join("\n\n");
-    try {
-      if (navigator.share) {
-        await navigator.share({ title: "Alliance Connect", text: texte, url: lien || undefined });
-        return;
-      }
-    } catch {
-      return; // partage annulé
-    }
-    await copier();
-  };
+  // Panneau de partage universel : fil (republication), story, message, groupe, salon, applications externes
+  const [panneau, setPanneau] = useState(false);
+  const partager = () => setPanneau(true);
   const copier = async () => {
     if (!lien) return;
     try {
@@ -321,7 +314,9 @@ export function CartePublication({ p }: { p: Publication }) {
         {p.masque && <Badge className="bg-warning/15 text-warning">Masquée par la modération</Badge>}
       </header>
       {p.texte && <TexteLie texte={p.texte} courts={new Set(liensDe(p).filter((l) => l.type !== "page").map((l) => l.url))} />}
+      {p.contenu && <CarteContenuPartage carte={p.contenu} />}
       <MediasPublication p={p} />
+      {panneau && <PanneauPartage reference={{ type: "publication", id: String(p.id) }} onFermer={() => setPanneau(false)} />}
       <div className="flex flex-wrap items-center gap-1.5">
         {REACTIONS.map((r) => (
           <button

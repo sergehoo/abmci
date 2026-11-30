@@ -27,6 +27,9 @@ type Edition = {
   licence: "domaine_public" | "licence_accordee" | "licence_requise";
   licence_label: string;
   licence_detail: string;
+  partage_autorise?: boolean;
+  partage_max_versets?: number;
+  mention_partage?: string;
   source_url: string;
   versification: string;
   ordre: number;
@@ -76,7 +79,7 @@ function EditionDialog({ e, licences, onClose }: { e: Partial<Edition>; licences
   const enregistrer = async () => {
     setErreurs({});
     try {
-      const corps = { code: f.code, name: f.name, language: f.language, edition: f.edition ?? "", licence: f.licence, licence_detail: f.licence_detail ?? "", source_url: f.source_url ?? "", versification: f.versification, ordre: f.ordre, telechargeable: f.telechargeable };
+      const corps = { code: f.code, name: f.name, language: f.language, edition: f.edition ?? "", licence: f.licence, licence_detail: f.licence_detail ?? "", partage_autorise: !!f.partage_autorise, partage_max_versets: f.partage_max_versets ?? 5, mention_partage: f.mention_partage ?? "", source_url: f.source_url ?? "", versification: f.versification, ordre: f.ordre, telechargeable: f.telechargeable };
       await api(e.id ? `/console/bible/editions/${e.id}/` : "/console/bible/editions/", { method: e.id ? "PATCH" : "POST", body: corps });
       await qc.invalidateQueries({ queryKey: ["bible-console"] });
       toast.success("Édition enregistrée.");
@@ -137,6 +140,24 @@ function EditionDialog({ e, licences, onClose }: { e: Partial<Edition>; licences
         <Field label="Conditions de licence" error={erreurs.licence_detail} hint="Référence de l'accord, usages autorisés, mention obligatoire" className="sm:col-span-2">
           {(p) => <Textarea {...p} rows={3} value={f.licence_detail ?? ""} onChange={(x) => setF({ ...f, licence_detail: x.target.value })} />}
         </Field>
+        {f.licence === "licence_accordee" && (
+          <>
+            <div className="flex items-center gap-3 pt-6 text-sm sm:col-span-2">
+              <Switch checked={!!f.partage_autorise} onChange={(v) => setF({ ...f, partage_autorise: v })} label="Partage de versets autorisé par la licence" />
+              Partage de versets autorisé par la licence (cartes bibliques)
+            </div>
+            {f.partage_autorise && (
+              <>
+                <Field label="Versets par partage" error={erreurs.partage_max_versets} hint="Limite fixée par le contrat (1 à 20)">
+                  {(p) => <Input {...p} type="number" min={1} max={20} value={f.partage_max_versets ?? 5} onChange={(x) => setF({ ...f, partage_max_versets: Number(x.target.value) || 1 })} />}
+                </Field>
+                <Field label="Mention obligatoire" error={erreurs.mention_partage} hint="Affichée sur chaque carte partagée">
+                  {(p) => <Input {...p} value={f.mention_partage ?? ""} onChange={(x) => setF({ ...f, mention_partage: x.target.value })} />}
+                </Field>
+              </>
+            )}
+          </>
+        )}
         <Field label="Ordre d'affichage" error={erreurs.ordre}>
           {(p) => <Input {...p} type="number" min={0} value={f.ordre ?? 100} onChange={(x) => setF({ ...f, ordre: Number(x.target.value) || 0 })} />}
         </Field>
