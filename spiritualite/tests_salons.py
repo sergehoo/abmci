@@ -466,5 +466,11 @@ class SupervisionConsoleTests(SalonsBase):
         self.assertLess(abs((s.debut - timezone.now()).total_seconds()), 10)
         self.assertIn(bob.pk, push.call_args.args[0])
         self.assertEqual(push.call_args.kwargs["data"]["action"], "demarrage")
+        # Aucun rappel « debut » en double juste après le démarrage anticipé
+        from spiritualite.tasks import rappels_salons
+        push.reset_mock()
+        with self.captureOnCommitCallbacks(execute=True):
+            rappels_salons()
+        push.assert_not_called()
         SalonPriere.objects.filter(pk=s.pk).update(statut=SalonPriere.Statut.TERMINE)
         self.assertEqual(self.session(national).patch(reverse("console:salon", args=[s.pk]), {"demarrer": True}, format="json").status_code, 400)

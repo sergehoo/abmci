@@ -67,6 +67,8 @@ export const routes: RouteObject[] = [
       { path: "eglise", ...page(() => import("@/features/eglise/EglisePage")) },
       { path: "eglise/:code", ...page(() => import("@/features/eglise/RubriquePage")) },
       { path: "i/:jeton", ...page(() => import("@/features/invitation/InvitationPage")) },
+      // Lien permanent d'une publication (partage) : public sans compte, sinon espace membre
+      { path: "p/:id", ...page(() => import("@/features/espace/PublicationPubliquePage")) },
       { path: "connexion", ...page(() => import("@/features/espace/ConnexionPage")) },
       { path: "inscription", ...page(() => import("@/features/espace/InscriptionPage")) },
       { path: "mot-de-passe-oublie", ...page(() => import("@/features/espace/MotDePasseOubliePage")) },

@@ -52,7 +52,8 @@ class PhotoProfilTests(TestCase):
             self.assertEqual(img.size, (1600, 1200))  # réorientée (EXIF 6) puis réduite à 1 600 px
             self.assertFalse(img.getexif())  # aucune métadonnée (ni GPS)
         self.assertEqual(r.json()["fidele"]["phone"], "+2250709862000")
-        r = self.envoyer(_jpeg(800, 600, gps=False))
+        with self.captureOnCommitCallbacks(execute=True):  # suppression après validation de la transaction
+            r = self.envoyer(_jpeg(800, 600, gps=False))
         self.assertEqual(r.status_code, 200, r.content)
         self.f.refresh_from_db()
         self.assertNotEqual(self.f.photo.name, premiere)

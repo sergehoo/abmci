@@ -303,6 +303,29 @@ class PartageTests(TestCase):
                                                   format="json").status_code, 403)  # pas de partage externe
         self.assertEqual(self.c[self.carla.pk].post(url(membres), {"groupe": prive.pk}, format="json").status_code, 403)  # non membre
 
+    def test_republier_une_republication_exige_de_voir_l_original(self):
+        from communaute.models import Blocage
+        o = self.pub(visibilite="tous")
+        r = self.c[self.bob.pk].post(f"/api/v2/communaute/publications/{o.pk}/republier/", {}, format="json").json()
+        Blocage.objects.create(bloqueur=self.awa, bloque=self.carla)  # Carla ne voit plus les publications d'Awa
+        rep = self.c[self.carla.pk].post(f"/api/v2/communaute/publications/{r['id']}/republier/", {}, format="json")
+        self.assertEqual(rep.status_code, 403, rep.content)
+        self.assertFalse(Publication.objects.filter(auteur=self.carla, origine=o).exists())
+
+    def test_lien_public_sans_identifiant_d_auteur(self):
+        from rbac.models import FeatureFlag
+        FeatureFlag.objects.update_or_create(code="reseau_social", defaults={"enabled": True})
+        o = self.pub(visibilite="public")
+        r = self.c[self.bob.pk].post(f"/api/v2/communaute/publications/{o.pk}/republier/", {"visibilite": "public"}, format="json").json()
+        d = APIClient().get(f"/api/v2/portail/publications/{r['id']}/").json()
+        self.assertEqual((set(d["auteur"]), set(d["origine"]["auteur"])), ({"nom", "photo", "eglise"}, {"nom", "photo", "eglise"}))
+
+    def test_vues_liste_attendue(self):
+        o = self.pub(visibilite="tous")
+        r = self.c[self.bob.pk].post("/api/v2/communaute/vues/", {"ids": str(o.pk)}, format="json")
+        self.assertEqual(r.json()["enregistrees"], 0)  # chaîne refusée (jamais lue caractère par caractère)
+        self.assertEqual(self.c[self.bob.pk].post("/api/v2/communaute/vues/", {"ids": [o.pk]}, format="json").json()["enregistrees"], 1)
+
     def test_origine_masquee_ou_supprimee(self):
         o = self.pub(visibilite="tous")
         r = self.c[self.bob.pk].post(f"/api/v2/communaute/publications/{o.pk}/republier/", {"texte": "À lire"}, format="json").json()

@@ -58,4 +58,17 @@ describe("fil multimédia du portail", () => {
     expect(await screen.findByText("Témoignage de guérison", {}, { timeout: 3000 })).toBeInTheDocument();
     await waitFor(() => expect(appels.some((a) => a.startsWith("POST") && a.includes("/communaute/apercu/"))).toBe(true));
   });
+  it("lien permanent /p/:id : publication publique lisible sans compte, sinon espace membre", async () => {
+    mockApi((url) => {
+      if (url.endsWith("/portail/publications/8/"))
+        return { body: { ...pub(8, "Culte de louange ce dimanche"), auteur: { nom: "SERGE ogah", photo: null, eglise: "ABMCI Cathedrale" }, origine: null } };
+      if (url.endsWith("/portail/publications/9/")) return { status: 404, body: { detail: "Introuvable." } };
+      return undefined;
+    });
+    renderRoutes(routes, "/p/8");
+    expect(await screen.findByText("Culte de louange ce dimanche")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Se connecter pour réagir et commenter" })).toHaveAttribute("href", "/espace/fil/8");
+    const { router } = renderRoutes(routes, "/p/9");
+    await waitFor(() => expect(router.state.location.pathname).not.toBe("/p/9")); // réservée aux membres : espace (connexion)
+  });
 });

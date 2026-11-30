@@ -950,11 +950,16 @@ class UserProfileSerializer(serializers.ModelSerializer):
             for attr, value in many.items():
                 getattr(fidele, attr).set(value)
             if ancienne and fidele.photo.name != ancienne:
-                # Ancienne photo supprimée seulement après l'enregistrement réussi de la nouvelle
-                try:
-                    fidele.photo.storage.delete(ancienne)
-                except OSError:
-                    pass
+                # Ancienne photo supprimée seulement après la validation de la transaction (nouvelle photo enregistrée)
+                from django.db import transaction
+                stockage = fidele.photo.storage
+
+                def supprimer():
+                    try:
+                        stockage.delete(ancienne)
+                    except OSError:
+                        pass
+                transaction.on_commit(supprimer)
             instance.fidele = fidele
         return instance
 

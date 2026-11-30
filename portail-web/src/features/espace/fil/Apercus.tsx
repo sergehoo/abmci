@@ -114,7 +114,10 @@ function CarteYoutube({ l }: { l: LienApercu }) {
   const lecteur = useRef<Lecteur>({ pause: () => commande("pauseVideo") });
   useEffect(() => () => liberer(lecteur.current), []);
   const ref = useVisibilite<HTMLDivElement>((f) => {
-    if (lecture && f < 0.35) commande("pauseVideo");
+    if (lecture && f < 0.35) {
+      commande("pauseVideo");
+      liberer(lecteur.current); // un autre lecteur peut reprendre la lecture automatique
+    }
     if (!lecture && f >= 0.8 && autoplayActif() && actif === null) {
       setMuet(true);
       setLecture(true);
@@ -181,7 +184,12 @@ function Media({ type, url, titre }: { type: "video" | "audio"; url: string; tit
       void m.play().catch(() => undefined);
     }
   });
-  const props = { ref: el, src: url, controls: true, preload: "metadata" as const, onPlay: () => activer(lecteur.current), "aria-label": titre };
+  const props = {
+    ref: el, src: url, controls: true, preload: "metadata" as const, "aria-label": titre,
+    onPlay: () => activer(lecteur.current),
+    onPause: () => liberer(lecteur.current),
+    onEnded: () => liberer(lecteur.current),
+  };
   return (
     <div ref={ref} className="overflow-hidden rounded-xl border border-border bg-black">
       {type === "video" ? <video {...props} playsInline className="max-h-[32rem] w-full" /> : <audio {...props} className="w-full" />}
@@ -234,6 +242,12 @@ export function ApercuLien({ l }: { l: LienApercu }) {
 export function Galerie({ images }: { images: string[] }) {
   const [ouverte, setOuverte] = useState<number | null>(null);
   const n = Math.min(images.length, 4);
+  useEffect(() => {
+    if (ouverte === null) return;
+    const touche = (e: KeyboardEvent) => e.key === "Escape" && setOuverte(null);
+    window.addEventListener("keydown", touche);
+    return () => window.removeEventListener("keydown", touche);
+  }, [ouverte]);
   return (
     <>
       <div className={cn("grid gap-1 overflow-hidden rounded-xl", n === 1 ? "grid-cols-1" : "grid-cols-2", n === 3 && "grid-rows-2")}>
@@ -245,8 +259,7 @@ export function Galerie({ images }: { images: string[] }) {
         ))}
       </div>
       {ouverte !== null && (
-        <div role="dialog" aria-modal aria-label="Photo" className="fixed inset-0 z-50 grid place-items-center bg-black/90 p-4" onClick={() => setOuverte(null)}
-          onKeyDown={(e) => e.key === "Escape" && setOuverte(null)}>
+        <div role="dialog" aria-modal aria-label="Photo" className="fixed inset-0 z-50 grid place-items-center bg-black/90 p-4" onClick={() => setOuverte(null)}>
           <button type="button" aria-label="Fermer" className="absolute right-4 top-4 rounded-full bg-white/10 p-2 text-white" onClick={() => setOuverte(null)}>
             <X className="size-5" />
           </button>

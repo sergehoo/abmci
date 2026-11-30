@@ -438,14 +438,16 @@ class SalonView(SalonsBase):
         if "sujets" in request.data:
             s.sujets = str(request.data["sujets"] or "")[:5000]
         if request.data.get("demarrer"):
-            # Avance le début à maintenant (salle intégrée programmée) : participants prévenus, rappels réarmés
+            # Avance le début à maintenant (salle intégrée programmée) : participants prévenus une seule fois
             if s.mode != SalonPriere.Mode.INTEGRE or s.statut != SalonPriere.Statut.PROGRAMME or s.annule:
                 return Response({"detail": "Seule une séance intégrée programmée peut être démarrée."}, status=400)
             if s.debut > timezone.now():
                 from spiritualite.models import InscriptionSalon
                 from spiritualite.salons import notifier, participants_ids
+                from spiritualite.tasks import FENETRES_SALON
                 s.debut = timezone.now()
-                InscriptionSalon.objects.filter(salon=s).update(rappels=[], rappel_envoye=False)
+                # Participants prévenus ci-dessous : aucun rappel (dont « debut ») ne doit plus partir pour cette séance
+                InscriptionSalon.objects.filter(salon=s).update(rappels=[c for c, _a, _b in FENETRES_SALON], rappel_envoye=True)
                 notifier(participants_ids(s) - {request.user.pk}, f"Salon de prière : {s.titre}", "La séance commence maintenant.",
                          {"type": "SALON_PRIERE", "salon_id": str(s.pk), "action": "demarrage"})
         if request.data.get("terminer") and s.mode == SalonPriere.Mode.INTEGRE:

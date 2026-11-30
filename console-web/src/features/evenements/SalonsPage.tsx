@@ -283,7 +283,9 @@ export function SalonsPage() {
                 {/* commandes organisateur : mêmes libellés que dans la salle (portail et application) */}
                 <span className="flex flex-wrap items-center gap-1">
                   {s.acces?.rejoindre && s.acces.url && s.statut === "en_direct" && <Button size="sm" onClick={() => ouvrirSalle(s.acces!.url!)}><DoorOpen /> Rejoindre</Button>}
-                  {s.acces?.animateur && s.statut === "programme" && !s.annule && (
+                  {/* plus d'une heure avant : avance du début (droit de modification requis) ; sinon la salle est ouverte */}
+                  {s.acces?.animateur && s.statut === "programme" && !s.annule &&
+                    (s.droits.update || new Date(s.debut).getTime() - Date.now() <= 60 * 60 * 1000) && (
                     <Button size="sm" onClick={() => (new Date(s.debut).getTime() - Date.now() > 60 * 60 * 1000 ? demarrer(s) : ouvrirSalle(s.acces!.url!))}><Play /> Démarrer</Button>
                   )}
                   {s.statut === "en_direct" && <Button variant="outline" size="sm" onClick={() => setSupervise(s.id)}><Activity /> Superviser</Button>}

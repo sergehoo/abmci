@@ -392,7 +392,11 @@ class RepublierView(PublicationView):
 
     def post(self, request, pk):
         o = self.objet(request, pk)
-        o = o.origine if o.republication and o.origine_id else o  # republier une republication : l'original
+        if o.republication and o.origine_id:
+            # Republier une republication : l'original, à condition que le lecteur puisse le voir lui-même
+            o = publications_visibles(request.user).filter(pk=o.origine_id).select_related("groupe").first()
+            if o is None:
+                raise PermissionDenied("La publication d'origine n'est pas disponible.")
         if o.republication or o.masque:
             raise PermissionDenied("Cette publication ne peut pas être republiée.")
         texte = str(request.data.get("texte") or "").strip()[:5000]
@@ -450,7 +454,8 @@ class VuesView(CommunauteView):
     """Publications vues dans le fil (au moins une seconde à l'écran) : une vue par membre et par publication."""
 
     def post(self, request):
-        ids = [int(i) for i in (request.data.get("ids") or [])[:50] if str(i).isdigit()]
+        brut = request.data.get("ids")
+        ids = [int(i) for i in (brut if isinstance(brut, list) else [])[:50] if str(i).isdigit()]
         visibles = publications_visibles(request.user).filter(pk__in=ids).exclude(auteur=request.user).values_list("pk", flat=True)
         VuePublication.objects.bulk_create([VuePublication(publication_id=i, user=request.user) for i in visibles],
                                            ignore_conflicts=True)
@@ -495,6 +500,8 @@ class PublicationPubliqueView(APIView):
         for prive in ("ma_reaction", "est_auteur", "masque"):
             d.pop(prive, None)
         d["auteur"] = {k: d["auteur"][k] for k in ("nom", "photo", "eglise")}
+        if isinstance(d.get("origine"), dict) and "auteur" in d["origine"]:
+            d["origine"]["auteur"] = {k: d["origine"]["auteur"][k] for k in ("nom", "photo", "eglise")}
         return Response(d)
 
 
