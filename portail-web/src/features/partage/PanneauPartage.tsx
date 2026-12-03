@@ -10,7 +10,7 @@ import { Input, Skeleton } from "@/components/ui/primitives";
 import { useToast } from "@/components/ui/toast";
 import { api } from "@/lib/api";
 import { CarteContenuPartage } from "./CarteContenu";
-import { chargerCarte, chargerDestinations, envoyer, texteExterne, type Reference } from "./partage";
+import { chargerCarte, chargerDestinations, copierTexte, envoyer, texteExterne, type Reference } from "./partage";
 
 type Contact = { id: number; nom: string; photo: string | null; eglise: string | null };
 
@@ -36,6 +36,7 @@ export function PanneauPartage({ reference, commentaireInitial = "", externeAuto
   const [enCours, setEnCours] = useState<string | null>(null);
   const [choix, setChoix] = useState<Choix>(null);
   const [partages, setPartages] = useState<number | null>(null);
+  const [manuel, setManuel] = useState<string | null>(null); // copie automatique refusée : lien à copier à la main
   const fermer = useRef<HTMLButtonElement>(null);
   const carte = useQuery({ queryKey: ["partage", "carte", reference], queryFn: () => chargerCarte(reference), retry: false });
   const destinations = useQuery({ queryKey: ["partage", "destinations"], queryFn: chargerDestinations, retry: false });
@@ -78,16 +79,19 @@ export function PanneauPartage({ reference, commentaireInitial = "", externeAuto
     const texte = c ? texteExterne(c, mot.trim()) : mot;
     if (canal === "whatsapp") window.open(`https://wa.me/?text=${encodeURIComponent(`${texte}\n${lien}`)}`, "_blank", "noopener");
     if (canal === "facebook") window.open(`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(lien)}`, "_blank", "noopener");
-    if (canal === "copie") {
-      await navigator.clipboard.writeText(lien || texte);
-      notifier("Lien copié");
-    }
+    const copier = async () => {
+      if (await copierTexte(lien || texte)) {
+        setManuel(null);
+        notifier(lien ? "Lien copié" : "Texte copié");
+      } else {
+        setManuel(lien || texte);
+        notifier("Copie automatique impossible : sélectionnez le lien affiché.");
+      }
+    };
+    if (canal === "copie") await copier();
     if (canal === "natif") {
       if (typeof navigator.share === "function") await navigator.share({ title: c?.titre, text: texte, url: lien || undefined }).catch(() => undefined);
-      else {
-        await navigator.clipboard.writeText(lien || texte);
-        notifier("Lien copié");
-      }
+      else await copier();
     }
   };
 
@@ -168,6 +172,12 @@ export function PanneauPartage({ reference, commentaireInitial = "", externeAuto
             </div>
           )}
         </section>
+        {manuel && (
+          <label className="block space-y-1">
+            <span className="text-xs text-muted">Copie automatique impossible : sélectionnez le lien et copiez-le.</span>
+            <Input readOnly value={manuel} onFocus={(e) => e.currentTarget.select()} autoFocus aria-label="Lien à copier" />
+          </label>
+        )}
         <Button variant="outline" className="w-full" onClick={onFermer}>Terminer</Button>
       </div>
     </div>

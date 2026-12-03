@@ -64,6 +64,30 @@ export function cheminInterne(lien?: string | null) {
   }
 }
 
+/** Copie dans le presse-papiers ; repli si la permission est refusée (navigateur intégré, contexte non sécurisé).
+ * Renvoie false si aucune méthode n'a fonctionné : l'interface propose alors une copie manuelle. */
+export async function copierTexte(texte: string) {
+  try {
+    await navigator.clipboard.writeText(texte);
+    return true;
+  } catch {
+    /* permission refusée : repli ci-dessous */
+  }
+  try {
+    const zone = document.createElement("textarea");
+    zone.value = texte;
+    zone.setAttribute("readonly", "");
+    Object.assign(zone.style, { position: "fixed", top: "0", left: "0", opacity: "0" });
+    document.body.appendChild(zone);
+    zone.select();
+    const ok = document.execCommand("copy");
+    zone.remove();
+    return ok;
+  } catch {
+    return false;
+  }
+}
+
 export function texteExterne(c: CarteContenu, mot = "") {
   const corps =
     c.type === "verset"

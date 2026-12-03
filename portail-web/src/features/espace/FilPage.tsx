@@ -22,6 +22,7 @@ const REACTIONS = [
   { type: "amen", label: "Amen", emoji: "🙏" },
   { type: "coeur", label: "J'aime", emoji: "❤️" },
   { type: "priere", label: "Je prie", emoji: "🕊️" },
+  { type: "clap", label: "Acclamer", emoji: "👏" }, // type technique CLAP (mêmes quatre réactions que l'application)
 ] as const;
 const MOTIFS = [
   ["spam", "Spam ou publicité"],

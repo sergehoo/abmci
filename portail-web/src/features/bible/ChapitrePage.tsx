@@ -24,7 +24,7 @@ import {
   useSynchroniser,
 } from "./bible2";
 import { CarteBibliqueEditeur } from "@/features/partage/CarteBibliqueEditeur";
-import { plages } from "@/features/partage/partage";
+import { copierTexte, plages } from "@/features/partage/partage";
 import { cheminChapitre, memoriser } from "./lecture";
 
 /** Actions sur un verset : copier, partager, références croisées ; pour les membres : surligner, favori, note. */
@@ -75,8 +75,8 @@ function ActionsVerset({
         <Button
           variant="outline"
           onClick={async () => {
-            await navigator.clipboard.writeText(`« ${verset.texte.trim()} » ${reference} (${c.version})`);
-            notifier("Verset copié");
+            const ok = await copierTexte(`« ${verset.texte.trim()} » ${reference} (${c.version})`);
+            notifier(ok ? "Verset copié" : "Copie impossible dans ce navigateur.");
           }}
         >
           <Copy /> Copier
@@ -209,6 +209,7 @@ export default function ChapitrePage() {
     enabled: !!comparer,
   });
   const membre = useMembre();
+  const notifier = useToast();
   const connecte = !!membre.data;
   const perso = useEtatPerso(connecte);
   const [taille, setTaille] = useState(tailleLue);
@@ -377,8 +378,9 @@ export default function ChapitrePage() {
                 <p className="flex-1 font-semibold text-foreground">{selection.length} versets · {c.nom} {c.chapitre}:{plages(selection)}</p>
                 <Button variant="outline" onClick={async () => {
                   const choisis = c.versets.filter((v) => selection.includes(v.numero));
-                  await navigator.clipboard.writeText(`« ${choisis.map((v) => v.texte.trim()).join(" ")} » ${c.nom} ${c.chapitre}:${plages(selection)} (${c.version})`);
-                  setSelection([]);
+                  const ok = await copierTexte(`« ${choisis.map((v) => v.texte.trim()).join(" ")} » ${c.nom} ${c.chapitre}:${plages(selection)} (${c.version})`);
+                  notifier(ok ? "Versets copiés" : "Copie impossible dans ce navigateur.");
+                  if (ok) setSelection([]);
                 }}><Copy /> Copier</Button>
                 {connecte && <Button onClick={() => setCarte(true)}><Share2 /> Partager</Button>}
                 <Button variant="ghost" size="icon" aria-label="Annuler la sélection" onClick={() => setSelection([])}><X /></Button>
