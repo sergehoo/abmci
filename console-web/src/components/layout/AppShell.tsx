@@ -98,6 +98,12 @@ function UserMenu({ session }: { session: Session }) {
   );
 }
 
+/** Droits limités au tableau de bord et au paramétrage : rien d'autre à administrer dans la console. */
+export function techniqueSeulement(session: Session) {
+  const codes = Object.keys(session.permissions);
+  return codes.length > 0 && codes.every((p) => p.startsWith("dashboard.") || p.startsWith("parametres."));
+}
+
 export function AppShell({ session }: { session: Session }) {
   const [collapsed, setCollapsed] = useSidebarCollapsed();
   const [drawer, setDrawer] = useState(false);
@@ -178,6 +184,25 @@ export function AppShell({ session }: { session: Session }) {
                   Accès transitoire : vos droits reprennent ceux de l'ancien back-office. Demandez à un
                   super-administrateur de vous attribuer un rôle.
                 </>
+              )}
+            </div>
+          )}
+
+          {!session.legacy_access && techniqueSeulement(session) && (
+            // Rôle « Super administrateur » seul : paramétrage technique uniquement (séparation des accès, §7.3) —
+            // sans ce message la console paraît vide
+            <div role="note" className="border-b border-amber-200 bg-amber-50 px-5 py-2 text-sm text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/40 dark:text-amber-200">
+              Votre rôle ne donne accès qu'au paramétrage technique (le rôle « Super administrateur » n'ouvre ni les
+              fidèles, ni la pastorale, ni les finances).{" "}
+              {session.permissions["parametres.view"] ? (
+                <>
+                  <Link to="/parametres/attributions" className="font-semibold underline underline-offset-2">
+                    Ajoutez-vous un rôle d'administration
+                  </Link>{" "}
+                  : Administrateur national pour tous les modules, Pasteur (par assemblée) pour la pastorale.
+                </>
+              ) : (
+                <>Demandez à un super-administrateur de vous attribuer un rôle d'administration.</>
               )}
             </div>
           )}

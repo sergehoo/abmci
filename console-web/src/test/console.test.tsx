@@ -141,6 +141,19 @@ describe("accès transitoire", () => {
     expect(screen.queryByText(/Demandez à un super-administrateur/)).not.toBeInTheDocument();
   });
 
+  it("rôle « Super administrateur » seul : explication et lien vers les attributions (jamais une console vide)", async () => {
+    mockApi((url) => {
+      if (url.endsWith("/console/session/"))
+        return { body: { ...session, legacy_access: false, user: { ...session.user, is_superuser: true },
+          permissions: { "dashboard.view": "all", "parametres.view": "all", "parametres.manage": "all" } } };
+      return { status: 404 };
+    });
+    renderRoutes(routes, "/");
+    const lien = await screen.findByRole("link", { name: "Ajoutez-vous un rôle d'administration" });
+    expect(lien).toHaveAttribute("href", "/parametres/attributions");
+    expect(screen.getByText(/n'ouvre ni les\s+fidèles, ni la pastorale, ni les finances/)).toBeInTheDocument();
+  });
+
   it("un autre compte sans rôle est invité à le demander", async () => {
     mockApi((url) => {
       if (url.endsWith("/console/session/")) return { body: sansRole(false) };
