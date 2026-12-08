@@ -70,6 +70,15 @@ def update_daily_verses_for_all_eglisess(version_code="LSG", language="fr"):
     Tâche planifiée (via django-celery-beat) qui sélectionne et enregistre
     un verset pour chaque église (variation déterministe + anti-répétition).
     """
+    # Moteur de la Parole du jour (Vision spirituelle) : verset programmé > fête > temps fort > thème > référentiel.
+    # L'ancienne sélection (qui ignorait le verset programmé) ne sert plus qu'en secours.
+    try:
+        from vision.moteur import synchroniser_eglises
+        n = synchroniser_eglises(timezone.localdate())
+        if n or not Eglise.objects.exists():
+            return n
+    except Exception as ex:
+        print(f"[VOD] moteur Vision indisponible : {ex!r}")
     count = 0
     today = timezone.localdate()
     for e in Eglise.objects.all():
@@ -442,13 +451,14 @@ def send_daily_vod(self, when_date: str | None = None, dry_run: bool = False):
             continue
         try:
             # Envoi via ton helper (topic = eglise_{id})
-            send_verse_to_eglise_topic(
-                vod.eglise_id,
-                reference=vod.reference,
-                text=vod.text,
-                date_str=str(vod.date),
-                version=vod.version,
-                lang=vod.language,
+            # Les applications qui gèrent l'heure personnelle (thème « parole_perso ») reçoivent la Parole du jour
+            # individuellement (vision.tasks.notifier_paroles) : exclues ici pour éviter le doublon.
+            from abmci.notifications.fcm import send_condition, verse_body, verse_data_payload, verse_title
+            send_condition(
+                f"'eglise_{vod.eglise_id}' in topics && !('parole_perso' in topics)",
+                verse_title(), verse_body(vod.reference, vod.text),
+                verse_data_payload(vod.reference, vod.text, date_str=str(vod.date), version=vod.version,
+                                   lang=vod.language),
                 dry_run=dry_run,
             )
             # Marque comme notifié (idempotence)

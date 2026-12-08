@@ -9,7 +9,7 @@ from messagerie import api as messagerie
 
 from . import communaute as moderation
 from . import (evenements, fideles, formations, mediatheque, mobile, organisation, parametres, pastorale, portail,
-               rapports, rendez_vous, spiritualite, views)
+               rapports, rendez_vous, spiritualite, views, vision)
 from . import benevolat as benevolat_console
 from . import financement as financement_console
 from . import solidarite as solidarite_console
@@ -189,6 +189,22 @@ urlpatterns = [
          name="programme-item"),
     path("console/evenements/<int:pk>/participants/<int:participation>/attestation/",
          evenements.AttestationConsoleView.as_view(), name="attestation"),
+    path("console/vision/codes/", vision.CodesView.as_view(), name="vision-codes"),
+    path("console/vision/apercu/", vision.ApercuView.as_view(), name="vision-apercu"),
+    path("console/vision/themes/", vision.ThemesView.as_view(), name="vision-themes"),
+    path("console/vision/themes/<int:pk>/", vision.ThemeView.as_view(), name="vision-theme"),
+    path("console/vision/themes/<int:pk>/statut/", vision.StatutThemeView.as_view(), name="vision-theme-statut"),
+    path("console/vision/themes/<int:pk>/lancer/", vision.LancementThemeView.as_view(), name="vision-theme-lancer"),
+    path("console/vision/calendrier/", vision.CalendrierView.as_view(), name="vision-calendrier"),
+    path("console/vision/programmes/", vision.ProgrammesView.as_view(), name="vision-programmes"),
+    path("console/vision/programmes/<int:pk>/", vision.ProgrammeView.as_view(), name="vision-programme"),
+    path("console/vision/historique/", vision.HistoriqueView.as_view(), name="vision-historique"),
+    path("console/vision/temps-forts/", vision.TempsFortsView.as_view(), name="vision-temps-forts"),
+    path("console/vision/temps-forts/<int:pk>/", vision.TempsFortView.as_view(), name="vision-temps-fort"),
+    path("console/vision/referentiel/", vision.ReferentielView.as_view(), name="vision-referentiel"),
+    path("console/vision/referentiel/<int:pk>/", vision.ReferentielElementView.as_view(), name="vision-referentiel-element"),
+    path("console/vision/referentiel/actions/<str:action>/", vision.ReferentielActionsView.as_view(),
+         name="vision-referentiel-actions"),
     path("console/spiritualite/plans/", spiritualite.PlansView.as_view(), name="plans"),
     path("console/spiritualite/plans/<int:pk>/", spiritualite.PlanView.as_view(), name="plan"),
     path("console/spiritualite/plans/<int:pk>/jours/<int:numero>/", spiritualite.JourView.as_view(), name="plan-jour"),

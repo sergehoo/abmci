@@ -46,7 +46,7 @@ def _nom(u):
 
 def _public_ok(ref, o):
     """La source est-elle lisible hors connexion ? (une publication « Public » ne peut partager qu'un tel contenu)"""
-    if ref["type"] in ("verset", "media", "formation", "plan"):
+    if ref["type"] in ("verset", "media", "formation", "plan", "vision"):
         return True
     if ref["type"] == "evenement":
         return bool(o and (o.public or (o.parent_id and o.parent.public)))

@@ -11,6 +11,7 @@ MODULES = {
     "fideles": "Fidèles",
     "communaute": "Communauté",
     "pastorale": "Pastorale",
+    "vision": "Vision spirituelle",
     "evenements": "Événements",
     "mediatheque": "Médiathèque",
     "formation": "Formation",

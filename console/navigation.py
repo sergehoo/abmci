@@ -39,6 +39,13 @@ MODULES = [
         ("Mentorat et discipulat", "spa", "/pastorale/mentorat", None),
         ("Validation des plans de lecture", "spa", "/pastorale/plans-lecture", "pastorale.manage"),
     ]),
+    ("vision", "Vision spirituelle", "sun", "vision.view", None, [
+        ("Thèmes, exhortations et credos", "spa", "/vision/themes", None),
+        ("Parole du jour : calendrier", "spa", "/vision/parole", None),
+        ("Temps forts de l'agenda", "spa", "/vision/temps-forts", None),
+        ("Référentiel de versets", "spa", "/vision/referentiel", None),
+        ("Plans de lecture", "spa", "/mediatheque/plans", "mediatheque.view"),
+    ]),
     ("evenements", "Événements", "calendar-days", "evenements.view", None, [
         ("Agenda", "spa", "/evenements", None),
         ("Nouvel événement", "spa", "/evenements/nouveau", "evenements.create"),

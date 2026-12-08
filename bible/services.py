@@ -46,7 +46,7 @@ def libelle(livre, chapitre, verset, verset_fin=None, langue="fr"):
 
 def verset_programme(date=None):
     """Verset du jour choisi par la console pour cette date (prioritaire sur la sélection automatique)."""
-    p = VersetDuJourProgramme.objects.filter(date=date or timezone.localdate()).first()
+    p = VersetDuJourProgramme.objects.filter(date=date or timezone.localdate(), statut="valide").first()
     if not p:
         return None
     texte = texte_passage(p.version, p.livre, p.chapitre, p.verset, p.verset_fin)
@@ -55,7 +55,8 @@ def verset_programme(date=None):
     langue = BibleVersion.objects.filter(code=p.version).values_list("language", flat=True).first() or "fr"
     return {"texte": texte, "reference": libelle(p.livre, p.chapitre, p.verset, p.verset_fin, langue),
             "version": p.version, "langue": langue, "date": p.date,
-            "livre": p.livre, "chapitre": p.chapitre, "verset": p.verset}
+            "livre": p.livre, "chapitre": p.chapitre, "verset": p.verset, "verset_fin": p.verset_fin,
+            "meditation": p.meditation, "audio": p.audio.url if p.audio else None}
 
 
 def resoudre_livre(valeur):

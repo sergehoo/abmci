@@ -38,6 +38,7 @@ export function EditeurTexte({
   medias,
   desactive,
   lignes = 12,
+  apercuUrl = "/console/eglise/apercu/",
 }: {
   id?: string;
   valeur: string;
@@ -45,6 +46,7 @@ export function EditeurTexte({
   medias: Media[];
   desactive?: boolean;
   lignes?: number;
+  apercuUrl?: string;
 }) {
   const zone = useRef<HTMLTextAreaElement>(null);
   const [apercu, setApercu] = useState<Apercu | null>(null);
@@ -55,7 +57,7 @@ export function EditeurTexte({
   useEffect(() => {
     const ctrl = new AbortController();
     const t = setTimeout(() => {
-      api<Apercu>("/console/eglise/apercu/", { method: "POST", body: { texte: valeur }, signal: ctrl.signal })
+      api<Apercu>(apercuUrl, { method: "POST", body: { texte: valeur }, signal: ctrl.signal })
         .then(setApercu)
         .catch(() => undefined);
     }, 400);
@@ -63,7 +65,7 @@ export function EditeurTexte({
       clearTimeout(t);
       ctrl.abort();
     };
-  }, [valeur]);
+  }, [valeur, apercuUrl]);
 
   /** Encadre la sélection (gras…) ou préfixe les lignes sélectionnées (listes, titres). */
   const appliquer = (avant: string, apres = "", parLigne = false) => {

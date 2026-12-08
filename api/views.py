@@ -324,6 +324,12 @@ class VerseDuJourView(generics.RetrieveAPIView):
 
         today = timezone.localdate()
         vod = VerseOfDay.objects.filter(eglise_id=eglise_id, date=today).first()
+        if vod is None:  # tâche planifiée pas encore passée : Parole du jour calculée à la demande
+            try:
+                from fidele.vod_service import get_or_create_vod_cache
+                vod = get_or_create_vod_cache(eglise=Eglise.objects.get(pk=eglise_id), on_date=today)
+            except Exception:
+                vod = None
         if vod:
             # Retourner un objet “fake” avec les 3 champs attendus
             vod.verse_du_jour = vod.text

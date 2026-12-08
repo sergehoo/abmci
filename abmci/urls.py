@@ -91,6 +91,7 @@ urlpatterns = [
                   path('api/v2/', include('pastorale.urls')),
                   path('api/v2/', include('mediatheque.urls')),
                   path('api/v2/', include('spiritualite.urls')),
+                  path('api/v2/', include('vision.urls')),
                   path('api/v2/', include('solidarite.urls')),
                   path('api/v2/', include('financement.urls')),
                   path('api/v2/', include('benevolat.urls')),

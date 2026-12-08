@@ -16,11 +16,12 @@ import re
 from django.conf import settings
 from django.db.models import Q
 
-TYPES = ("publication", "media", "evenement", "salon", "temoignage", "formation", "plan", "verset")
+TYPES = ("publication", "media", "evenement", "salon", "temoignage", "formation", "plan", "verset", "vision")
 ALIAS = {"predication": "media", "video": "media", "audio": "media", "cours": "formation", "plan_lecture": "plan",
-         "event": "evenement"}
+         "event": "evenement", "theme": "vision"}
 LIBELLES = {"publication": "Publication", "media": "Prédication", "evenement": "Événement", "salon": "Salon de prière",
-            "temoignage": "Témoignage", "formation": "Formation", "plan": "Plan de lecture", "verset": "Verset"}
+            "temoignage": "Témoignage", "formation": "Formation", "plan": "Plan de lecture", "verset": "Verset",
+            "vision": "Vision spirituelle"}
 FONDS = ("aube", "nuit", "olivier", "pourpre", "sable", "ocean")  # cartes bibliques (dégradés de la charte)
 MAX_VERSETS = 20  # domaine public : une carte reste lisible
 INDISPONIBLE = "Ce contenu n'est plus disponible ou ne vous est pas accessible."
@@ -194,6 +195,9 @@ def _objet(type_, user, ident):
     if type_ == "plan":
         from spiritualite.models import PlanLecture
         return PlanLecture.objects.filter(slug=str(ident)[:80], publie=True).first()
+    if type_ == "vision":
+        from vision.services import visibles
+        return visibles().filter(pk=int(ident)).first() if str(ident).isdigit() else None
     return None
 
 
@@ -250,6 +254,12 @@ def _carte_objet(request, type_, o):
         return {"titre": o.titre, "sous_titre": f"Plan de lecture{f' · {jours} jours' if jours else ''}",
                 "texte": _court(o.description, 200), "image": None, "lien": f"{_origine()}/portail/espace/parcours",
                 "app": {"ecran": "plan", "slug": o.slug}}
+    if type_ == "vision":
+        from vision.services import periode
+        image = o.visuel_web or o.visuel
+        return {"titre": o.titre, "sous_titre": ("Thème de l'année · " if o.niveau == "annuel" else "Thème du mois · ")
+                + periode(o), "texte": " · ".join(o.references), "image": _absolu(request, image.url) if image else None,
+                "fond": o.fond, "lien": f"{_origine()}/portail/vision/{o.pk}", "app": {"ecran": "vision", "id": o.pk}}
     raise ReferenceInvalide("Type de contenu inconnu.")
 
 

@@ -85,6 +85,13 @@ class VersetDuJourProgramme(models.Model):
     version = models.CharField(max_length=16, default="LSG")
     cree_par = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="+")
     created_at = models.DateTimeField(auto_now_add=True)
+    # Parole du jour (Vision spirituelle) : méditation et audio facultatifs ; un brouillon n'est jamais diffusé
+    meditation = models.TextField("méditation", blank=True, default="")
+    audio = models.FileField(upload_to="vision/parole/", null=True, blank=True)
+    statut = models.CharField(max_length=10, choices=[("brouillon", "Brouillon"), ("valide", "Validé")],
+                              default="valide")
+    valide_par = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+                                   related_name="+")
 
     class Meta:
         ordering = ["-date"]

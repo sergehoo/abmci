@@ -93,6 +93,19 @@ def get_or_create_vod_cache(
     if obj:
         return obj
 
+    # Moteur de la Parole du jour (Vision spirituelle) : verset programmé > fête > temps fort > thème > référentiel
+    try:
+        from vision.moteur import parole
+        p = parole(on_date, eglise)
+    except Exception:
+        p = None
+    if p:
+        with transaction.atomic():
+            obj, _ = VerseOfDay.objects.get_or_create(date=on_date, eglise=eglise, defaults={
+                "version": p.version, "language": language, "context_key": f"VISION:{p.source}"[:64],
+                "text": p.texte, "reference": p.reference})
+        return obj
+
     # Verset programmé par la console pour cette date (INN-32) : prioritaire sur la sélection automatique
     from bible.services import verset_programme
     programme = verset_programme(on_date)

@@ -111,6 +111,7 @@ INSTALLED_APPS = [
     'bible',
     'mentorat',
     'ia',
+    'vision',
 ]
 
 MIDDLEWARE = [
@@ -421,7 +422,21 @@ CELERY_BEAT_SCHEDULE = {
     # Génère le verset du jour de chaque église (aucun producteur n'était planifié : verset figé)
     "update-daily-verses-0600": {
         "task": "abmci.tasks.update_daily_verses_for_all_eglisess",
-        "schedule": crontab(minute=0, hour=6),  # avant l'envoi de 06:30
+        "schedule": crontab(minute=10, hour=0),  # Parole du jour prête dès le début de la journée
+    },
+    # Vision spirituelle : lancement officiel des thèmes (fil + notification, une fois), Parole du jour nationale,
+    # notification à l'heure choisie par chacun (06:00 par défaut, pas de 15 minutes, dédupliquée)
+    "vision-lancement-themes": {
+        "task": "vision.tasks.lancer_themes",
+        "schedule": crontab(minute=5),
+    },
+    "vision-generation-parole": {
+        "task": "vision.tasks.generer_paroles",
+        "schedule": crontab(minute=7, hour=0),
+    },
+    "vision-notification-parole": {
+        "task": "vision.tasks.notifier_paroles",
+        "schedule": crontab(minute="*/15"),
     },
     "remind-stale-problems-daily": {
         "task": "abmci.tasks.remind_stale_problems",
@@ -430,7 +445,7 @@ CELERY_BEAT_SCHEDULE = {
     },
     "send-daily-vod-0730": {
         "task": "abmci.tasks.send_daily_vod",
-        "schedule": crontab(minute=30, hour=6),  # 06:30 tous les jours
+        "schedule": crontab(minute=0, hour=6),  # 06:00 : applications sans heure personnelle
 
     },
 }
