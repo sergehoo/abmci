@@ -3,9 +3,11 @@
 La présence est la participation dont le QR code a été scanné (application mobile) ou validée ici.
 Les occurrences d'un événement récurrent sont générées par la tâche existante (mêmes règles que
 l'ancien back-office)."""
+import io
 import logging
 from datetime import datetime, time, timedelta
 
+from django.core.files.base import ContentFile
 from django.db import IntegrityError, transaction
 from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404
@@ -13,6 +15,7 @@ from django.utils import timezone
 from django.utils.dateparse import parse_date
 from rest_framework import serializers, status
 from rest_framework.exceptions import PermissionDenied
+from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.response import Response
 
 from event.models import Evenement, ParticipationEvenement, TypeEvent
@@ -202,6 +205,86 @@ class EvenementDetailView(EvenementBase):
         tracer(request, "suppression_evenement", evenement, participants=evenement.nb_participants)
         evenement.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+BANNIERE_MAX_OCTETS = 8 * 1024 * 1024
+BANNIERE_MAX_COTE = 1920
+
+
+def preparer_banniere(fichier):
+    """Bannière vérifiée puis réencodée en JPEG (proportions conservées, 1920 px au plus, sans métadonnées EXIF)."""
+    from PIL import Image, ImageOps, UnidentifiedImageError
+    if fichier.size > BANNIERE_MAX_OCTETS:
+        raise serializers.ValidationError({"banner": "Image limitée à 8 Mo."})
+    try:
+        img = Image.open(fichier)
+        img.verify()
+        fichier.seek(0)
+        img = Image.open(fichier)
+        format_ = img.format
+        img = ImageOps.exif_transpose(img)
+    except (UnidentifiedImageError, OSError, SyntaxError, ValueError):
+        raise serializers.ValidationError({"banner": "Fichier image illisible."})
+    if format_ not in ("JPEG", "PNG", "WEBP"):
+        raise serializers.ValidationError({"banner": "Formats acceptés : JPEG, PNG, WebP."})
+    img.thumbnail((BANNIERE_MAX_COTE, BANNIERE_MAX_COTE))
+    if img.mode in ("RGBA", "LA", "P"):  # transparence : fond blanc plutôt que noir
+        fond = Image.new("RGB", img.size, (255, 255, 255))
+        img = img.convert("RGBA")
+        fond.paste(img, mask=img.split()[-1])
+        img = fond
+    sortie = io.BytesIO()
+    img.convert("RGB").save(sortie, format="JPEG", quality=86, optimize=True, progressive=True)
+    return ContentFile(sortie.getvalue(), name="banniere.jpg")
+
+
+class BanniereView(EvenementBase):
+    """Bannière d'un événement : envoi (multipart, champ « banner ») ou retrait. Sur l'événement d'origine d'une
+    série, les dates qui partageaient l'ancienne bannière (ou n'en avaient pas) suivent."""
+    parser_classes = [MultiPartParser, FormParser]
+
+    def _serie(self, evenement, ancienne):
+        if not evenement.is_recurrent:
+            return Evenement.objects.none()
+        return Evenement.objects.filter(parent=evenement).filter(Q(banner="") | Q(banner__isnull=True)
+                                                                  | Q(banner=ancienne or "-"))
+
+    def post(self, request, pk):
+        evenement = self.objet(pk)
+        self.exiger("update", evenement.eglise_id)
+        fichier = request.FILES.get("banner")
+        if not fichier:
+            raise serializers.ValidationError({"banner": "Choisissez une image."})
+        contenu = preparer_banniere(fichier)
+        ancienne = evenement.banner.name if evenement.banner else ""
+        evenement.banner.save(f"{evenement.code}.jpg", contenu, save=False)
+        # update() plutôt que save() : ni régénération du QR code ni ancien redimensionnement
+        Evenement.objects.filter(pk=evenement.pk).update(banner=evenement.banner.name)
+        suivies = self._serie(evenement, ancienne).update(banner=evenement.banner.name)
+        self._supprimer_si_orpheline(ancienne)
+        tracer(request, "banniere_evenement", evenement, serie=suivies)
+        return Response(_presentation(self.objet(pk), request.grants, detail=True))
+
+    def delete(self, request, pk):
+        evenement = self.objet(pk)
+        self.exiger("update", evenement.eglise_id)
+        ancienne = evenement.banner.name if evenement.banner else ""
+        if ancienne:
+            Evenement.objects.filter(pk=evenement.pk).update(banner="")
+            self._serie(evenement, ancienne).exclude(banner="").update(banner="")
+            self._supprimer_si_orpheline(ancienne)
+            tracer(request, "retrait_banniere_evenement", evenement)
+        return Response(_presentation(self.objet(pk), request.grants, detail=True))
+
+    @staticmethod
+    def _supprimer_si_orpheline(nom):
+        """Fichier supprimé seulement si plus aucun événement ne l'utilise (les dates d'une série le partagent)."""
+        if nom and not Evenement.objects.filter(banner=nom).exists():
+            from django.core.files.storage import default_storage
+            try:
+                default_storage.delete(nom)
+            except OSError:
+                logger.warning("Ancienne bannière non supprimée : %s", nom)
 
 
 class ParticipantsView(EvenementBase):

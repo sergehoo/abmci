@@ -1,6 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Loader2, Save } from "lucide-react";
+import { ArrowLeft, ImagePlus, Loader2, Save, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { Link, useNavigate, useParams } from "react-router";
@@ -10,7 +10,7 @@ import { Card, CardHeader, CardTitle, Input, Select, Skeleton } from "@/componen
 import { ErrorState } from "@/components/ui/states";
 import { useToast } from "@/components/ui/toast";
 import { useSession } from "@/features/auth/session";
-import { api, ApiError } from "@/lib/api";
+import { api, apiForm, ApiError } from "@/lib/api";
 import { useReferentiels } from "@/lib/queries";
 import type { EvenementDetail } from "@/lib/types";
 import { depuisSaisieLocale, versSaisieLocale } from "@/lib/utils";
@@ -50,6 +50,24 @@ export function EvenementFormPage() {
   const ev = useQuery({ queryKey: ["evenement", id], queryFn: () => api<EvenementDetail>(`/console/evenements/${id}/`), enabled: !creation });
   const [jours, setJours] = useState<Set<string>>(new Set());
   const [erreur, setErreur] = useState<string | null>(null);
+  // Bannière : envoyée après l'enregistrement de l'événement (point d'accès dédié, image réencodée côté serveur)
+  const [banniere, setBanniere] = useState<File | null>(null);
+  const [retirerBanniere, setRetirerBanniere] = useState(false);
+  const [apercu, setApercu] = useState<string | null>(null);
+  useEffect(() => {
+    if (!banniere) { setApercu(null); return; }
+    const url = URL.createObjectURL(banniere);
+    setApercu(url);
+    return () => URL.revokeObjectURL(url);
+  }, [banniere]);
+  const choisirBanniere = (f: File | null) => {
+    if (f && f.size > 8 * 1024 * 1024) { setErreur("Bannière limitée à 8 Mo."); return; }
+    if (f && !["image/jpeg", "image/png", "image/webp"].includes(f.type)) { setErreur("Bannière : JPEG, PNG ou WebP."); return; }
+    setErreur(null);
+    setBanniere(f);
+    if (f) setRetirerBanniere(false);
+  };
+  const banniereAffichee = apercu ?? (retirerBanniere ? null : ev.data?.banner ?? null);
   const { register, handleSubmit, reset, watch, setError, setValue, formState } = useForm<Valeurs>({
     resolver: zodResolver(schema),
     defaultValues: { is_recurrent: false, public: false, frequence: "", eglise: "", type: "", description: "", end_recurrence: "" },
@@ -85,7 +103,18 @@ export function EvenementFormPage() {
     };
     if (creation) body.eglise = v.eglise ? Number(v.eglise) : null;
     try {
-      const r = await api<EvenementDetail>(creation ? "/console/evenements/" : `/console/evenements/${id}/`, { method: creation ? "POST" : "PATCH", body });
+      let r = await api<EvenementDetail>(creation ? "/console/evenements/" : `/console/evenements/${id}/`, { method: creation ? "POST" : "PATCH", body });
+      try {
+        if (banniere) {
+          const form = new FormData();
+          form.append("banner", banniere);
+          r = await apiForm<EvenementDetail>(`/console/evenements/${r.id}/banniere/`, form);
+        } else if (retirerBanniere && r.banner) {
+          r = await api<EvenementDetail>(`/console/evenements/${r.id}/banniere/`, { method: "DELETE" });
+        }
+      } catch (errBanniere) {
+        toast.error(`Événement enregistré, mais la bannière n'a pas pu l'être : ${(errBanniere as Error).message}`);
+      }
       qc.invalidateQueries({ queryKey: ["evenements"] });
       qc.invalidateQueries({ queryKey: ["evenements-calendrier"] });
       qc.setQueryData(["evenement", r.id], r);
@@ -138,6 +167,30 @@ export function EvenementFormPage() {
           <Field label="Début" required error={e.date_debut?.message}>{(p) => <Input {...p} type="datetime-local" {...register("date_debut")} />}</Field>
           <Field label="Fin" required error={e.date_fin?.message}>{(p) => <Input {...p} type="datetime-local" {...register("date_fin")} />}</Field>
           <Field label="Description" className="sm:col-span-2">{(p) => <Textarea {...p} rows={4} {...register("description")} />}</Field>
+        </div>
+      </Card>
+      <Card>
+        <CardHeader><CardTitle>Bannière</CardTitle></CardHeader>
+        <div className="space-y-3 px-5 pb-5">
+          {banniereAffichee ? (
+            <img src={banniereAffichee} alt="Aperçu de la bannière" className="aspect-[1420/560] w-full rounded-lg border border-border object-cover" />
+          ) : (
+            <div className="grid aspect-[1420/560] w-full place-items-center rounded-lg border border-dashed border-border text-sm text-muted">Aucune bannière</div>
+          )}
+          <div className="flex flex-wrap items-center gap-2">
+            <Button type="button" variant="outline" asChild>
+              <label className="cursor-pointer">
+                <ImagePlus /> {banniereAffichee ? "Remplacer l'image" : "Choisir une image"}
+                <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" aria-label="Bannière de l'événement"
+                  onChange={(x) => { choisirBanniere(x.target.files?.[0] ?? null); x.target.value = ""; }} />
+              </label>
+            </Button>
+            {banniereAffichee && (
+              <Button type="button" variant="ghost" onClick={() => { setBanniere(null); setRetirerBanniere(!!ev.data?.banner); }}><Trash2 /> Retirer</Button>
+            )}
+            {banniere && <span className="text-xs text-subtle">{banniere.name} — enregistrée avec l'événement</span>}
+          </div>
+          <p className="text-xs text-subtle">JPEG, PNG ou WebP, 8 Mo au plus. Format paysage conseillé (environ 1420 × 560) : l'image est affichée recadrée dans l'application et sur le portail.{!creation && ev.data?.is_recurrent ? " Sur l'événement d'origine d'une série, les dates qui partageaient la bannière suivent." : ""}</p>
         </div>
       </Card>
       <Card>

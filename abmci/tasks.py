@@ -103,16 +103,16 @@ CHUNK_SIZE = 200
 BANNER_TARGET_SIZE = (1420, 560)
 
 
-def resize_image_field(field_file, target_size=BANNER_TARGET_SIZE):
+def resize_image_field(field_file, target_size=BANNER_TARGET_SIZE, max_cote=1920):
     """
-    Redimensionne un ImageField quelle que soit la storage backend.
-    - Lit via default_storage.open(field_file.name)
-    - Sauvegarde en réécrivant le même nom (overwrite)
+    Réduit une bannière trop grande (proportions conservées) et la réécrit sous le même nom, quel que soit le
+    stockage. Sans effet si l'image tient déjà dans `max_cote` : un enregistrement d'événement ne recopie plus la
+    bannière. (L'ancienne version étirait l'image en `target_size` et, le nom étant déjà pris, enregistrait une copie
+    orpheline à chaque sauvegarde ; `target_size` est conservé pour compatibilité des appels.)
     """
     if not field_file:
         return
 
-    # lire l’image depuis le storage
     try:
         with default_storage.open(field_file.name, 'rb') as f:
             img = Image.open(f)
@@ -120,25 +120,20 @@ def resize_image_field(field_file, target_size=BANNER_TARGET_SIZE):
     except (FileNotFoundError, UnidentifiedImageError, OSError):
         return
 
-    # resize
-    img = img.resize(target_size, Image.LANCZOS)
-
-    # encoder (conserver format si possible, sinon PNG)
-    fmt = (img.format or "PNG").upper()
-    if fmt not in ("JPEG", "JPG", "PNG", "WEBP"):
-        fmt = "PNG"
+    if img.width <= max_cote and img.height <= max_cote:
+        return
+    fmt = (img.format or "JPEG").upper()
+    img.thumbnail((max_cote, max_cote), Image.LANCZOS)
+    if fmt not in ("JPEG", "PNG", "WEBP"):
+        fmt = "JPEG"
+    if fmt == "JPEG" and img.mode not in ("RGB", "L"):
+        img = img.convert("RGB")
 
     buf = BytesIO()
-    save_kwargs = {}
-    if fmt in ("JPEG", "JPG"):
-        save_kwargs["quality"] = 90
-        save_kwargs["optimize"] = True
-    img.save(buf, format=fmt, **save_kwargs)
+    img.save(buf, format=fmt, **({"quality": 88, "optimize": True} if fmt == "JPEG" else {}))
     buf.seek(0)
-
-    # réécrit le fichier au même emplacement
-    content = ContentFile(buf.read())
-    default_storage.save(field_file.name, content)  # overwrite si storage le supporte
+    default_storage.delete(field_file.name)  # même nom : le champ continue de pointer vers l'image réduite
+    default_storage.save(field_file.name, ContentFile(buf.read()))
 
 
 @shared_task(

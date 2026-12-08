@@ -187,6 +187,7 @@ export function EvenementPage() {
   return (
     <div className="mx-auto max-w-6xl space-y-5">
       <Link to="/evenements" className="inline-flex items-center gap-1 text-sm text-muted hover:text-foreground print:hidden"><ArrowLeft className="size-4" /> Agenda</Link>
+      {ev.banner && <img src={ev.banner} alt={`Bannière — ${ev.titre}`} className="aspect-[1420/560] w-full rounded-xl border border-border object-cover print:hidden" />}
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="text-xl font-semibold tracking-tight">{ev.titre}</h1>
