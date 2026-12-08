@@ -114,6 +114,20 @@ class MoteurTests(TestCase):
         self.assertEqual((d["source"], d["cle"]), ("theme", "ACT.4.20"))
         self.assertEqual(d["contexte"], "Thème du mois · Témoins dans la cité")
 
+    def test_vivier_du_theme_epuise_sans_repetition(self):
+        theme(2026, 8, titre="Lumière", references=["Actes 4:20"], themes=[])
+        jours = [date(2026, 8, 1) + timedelta(days=i) for i in range(4)]
+        cles = [moteur.parole(j).cle for j in jours]
+        self.assertEqual(cles[0], "ACT.4.20")  # jour de lancement : passage du thème
+        self.assertEqual(len(set(cles)), 4)  # ensuite : sélection quotidienne, pas de répétition du thème
+        self.assertEqual(ParoleDuJour.objects.get(date=jours[1]).source, "quotidien")
+
+    def test_apercu_du_mois_sans_repetition(self):
+        simules = {}
+        prevus = [moteur.apercu(date(2026, 7, 1) + timedelta(days=i), simules=simules)["reference"] for i in range(6)]
+        self.assertEqual(len(set(prevus)), 6)
+        self.assertFalse(ParoleDuJour.objects.exists())
+
     def test_temps_forts_simultanes_et_local(self):
         jour = date(2026, 7, 14)
         TempsFort.objects.create(titre="Culte à thème", type="culte", debut=jour, fin=jour, themes=["amour"])
@@ -186,6 +200,12 @@ class NotificationTests(TestCase):
         self.assertEqual(services.notifier_paroles(h(7, 30)), 1)  # b ; c désactivé
         self.assertEqual(EnvoiParole.objects.filter(date=date(2026, 7, 14)).count(), 2)
         self.assertEqual(services.notifier_paroles(h(11, 0)), 0)  # au-delà du rattrapage de 3 h : rien de nouveau
+
+    @mock.patch("abmci.notifications.fcm.is_configured", return_value=False)
+    def test_envoi_impossible_retente(self, _conf):
+        h = timezone.make_aware(datetime(2026, 7, 14, 6, 0))
+        self.assertEqual(services.notifier_paroles(h), 0)
+        self.assertFalse(EnvoiParole.objects.exists())  # rien n'est marqué envoyé : nouvel essai au prochain passage
 
     def test_preferences_api_pas_de_15_minutes(self):
         client = APIClient()

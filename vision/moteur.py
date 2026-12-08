@@ -86,8 +86,9 @@ def _candidats_references(saisies, origine):
     return sortie
 
 
-def _choisir(candidats, recents, graine, version):
-    """Passage frais (hors fenêtre) choisi par la graine ; sinon le moins récemment donné. Texte requis."""
+def _choisir(candidats, recents, graine, version, frais_seulement=False):
+    """Passage frais (hors fenêtre) choisi par la graine ; sinon le moins récemment donné (sauf `frais_seulement` :
+    le niveau suivant prend alors le relais plutôt que de répéter un petit vivier). Texte requis."""
     uniques = {}
     for c in candidats:
         uniques.setdefault(c["cle"], c)
@@ -95,6 +96,8 @@ def _choisir(candidats, recents, graine, version):
     frais = [c for c in tries if c["cle"] not in recents]
     if frais:
         ordre = frais[graine % len(frais):] + frais[:graine % len(frais)]
+    elif frais_seulement:
+        return None
     else:
         ordre = sorted(tries, key=lambda c: (recents[c["cle"]], c["cle"]))
     for c in ordre:
@@ -105,18 +108,18 @@ def _choisir(candidats, recents, graine, version):
 
 
 # ------------------------------------------------------------------------------------------------ décision
-def decider(jour, eglise=None, version=VERSION):
+def decider(jour, eglise=None, version=VERSION, simules=None):
     """Décision (non enregistrée) : dict prêt pour ParoleDuJour, ou None si aucune édition n'est disponible.
     Un jour de fête reste présenté comme tel même si le passage vient d'un niveau inférieur (référentiel sans
-    verset propre à la fête)."""
-    d = _decider(jour, eglise, version)
+    verset propre à la fête). `simules` : {clé: date} des jours prévisionnels précédents (aperçu de la console)."""
+    d = _decider(jour, eglise, version, simules or {})
     fete = calendrier.fete(jour)
     if d and fete and d["source"] not in (ParoleDuJour.Source.PROGRAMME, ParoleDuJour.Source.CELEBRATION):
         d.update(circonstance=fete, contexte=calendrier.libelle(fete), fond=calendrier.fond(fete))
     return d
 
 
-def _decider(jour, eglise=None, version=VERSION):
+def _decider(jour, eglise, version, simules):
     eid = eglise.pk if eglise else "national"
     annuel, mensuel = themes_actifs(jour)
     fete, saison = calendrier.fete(jour), calendrier.saison(jour)
@@ -132,7 +135,7 @@ def _decider(jour, eglise=None, version=VERSION):
                 "fond": calendrier.fond(fete or saison, theme_du_jour.fond if theme_du_jour else _fond_quotidien(jour)),
                 "meditation": p.get("meditation") or "", "theme": theme_du_jour, "temps_fort": None}
 
-    recents = _recents(jour, eglise)
+    recents = {**_recents(jour, eglise), **{c: d for c, d in simules.items() if d < jour}}
 
     # 2. Célébration chrétienne (nationale)
     if fete:
@@ -171,7 +174,7 @@ def _decider(jour, eglise=None, version=VERSION):
     if saison:
         vivier += [{**c, "tags": c["tags"] | {saison}}
                    for c in _candidats_referentiel([saison] + calendrier.THEMES_LIES.get(saison, []))]
-    c = _choisir(vivier, recents, _graine(jour, eid, "theme"), version)
+    c = _choisir(vivier, recents, _graine(jour, eid, "theme"), version, frais_seulement=True)
     if c:
         source_theme = next((t for t in (mensuel, annuel) if t and f"theme:{t.pk}" in c["tags"]), None)
         if source_theme:
@@ -272,15 +275,18 @@ def parole(jour=None, eglise=None, version=VERSION):
     return _enregistrer(jour, None, d) if d else None
 
 
-def apercu(jour, eglise=None, version=VERSION):
-    """Décision prévisionnelle (console) sans rien enregistrer ; la parole déjà donnée si elle existe."""
+def apercu(jour, eglise=None, version=VERSION, simules=None):
+    """Décision prévisionnelle (console) sans rien enregistrer ; la parole déjà donnée si elle existe.
+    `simules` (dict mis à jour) : passages prévus les jours précédents, pour un aperçu fidèle à l'anti-répétition."""
     p = ParoleDuJour.objects.filter(date=jour, eglise=eglise).first() if eglise else \
         ParoleDuJour.objects.filter(date=jour, eglise__isnull=True).first()
     if p:
         return {"enregistree": True, **presenter(p)}
-    d = decider(jour, eglise, version)
+    d = decider(jour, eglise, version, simules)
     if not d:
         return None
+    if simules is not None:
+        simules[d["cle"]] = jour
     return {"enregistree": False, "date": jour, "source": d["source"],
             "source_libelle": ParoleDuJour.Source(d["source"]).label, "contexte": d["contexte"], "fond": d["fond"],
             "reference": libelle(d["livre"], d["chapitre"], d["verset"], d.get("verset_fin")), "texte": d["texte"],

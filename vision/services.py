@@ -256,10 +256,10 @@ def notifier_paroles(maintenant=None, dry_run=False):
             from fidele.models import Eglise
             paroles[eglise_id] = parole(jour, Eglise.objects.filter(pk=eglise_id).first() if eglise_id else None)
         p = paroles[eglise_id]
-        if not p:
-            continue
-        if _envoyer_parole(user_id, p, dry_run):
+        if p and _envoyer_parole(user_id, p, dry_run):
             envoyes += 1
+        else:  # non partie (FCM indisponible, erreur) : retentée au passage suivant, dans la fenêtre de rattrapage
+            EnvoiParole.objects.filter(user_id=user_id, date=jour).delete()
     return envoyes
 
 

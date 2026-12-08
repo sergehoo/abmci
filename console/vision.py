@@ -311,9 +311,10 @@ class CalendrierView(Base):
         fin = date(annee, mois, calendar.monthrange(annee, mois)[1])
         programmes = {p.date: p for p in VersetDuJourProgramme.objects.filter(date__range=(debut, fin))}
         jours = []
+        simules = {}  # jours prévisionnels déjà calculés : l'aperçu respecte l'anti-répétition
         d = debut
         while d <= fin:
-            a = apercu(d)
+            a = apercu(d, simules=simules if d > jour else None)
             p = programmes.get(d)
             jours.append({"date": d, "fete": calendrier.libelle(calendrier.fete(d)) if calendrier.fete(d) else None,
                           "saison": calendrier.libelle(calendrier.saison(d)) if calendrier.saison(d) else None,
