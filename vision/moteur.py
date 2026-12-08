@@ -114,8 +114,10 @@ def decider(jour, eglise=None, version=VERSION, simules=None):
     verset propre à la fête). `simules` : {clé: date} des jours prévisionnels précédents (aperçu de la console)."""
     d = _decider(jour, eglise, version, simules or {})
     fete = calendrier.fete(jour)
-    if d and fete and d["source"] not in (ParoleDuJour.Source.PROGRAMME, ParoleDuJour.Source.CELEBRATION):
+    if d and fete and d["source"] in (ParoleDuJour.Source.EVENEMENT, ParoleDuJour.Source.THEME):
         d.update(circonstance=fete, contexte=calendrier.libelle(fete), fond=calendrier.fond(fete))
+    elif d and fete and d["source"] in (ParoleDuJour.Source.QUOTIDIEN, ParoleDuJour.Source.SECOURS):
+        d.update(fond=calendrier.fond(fete))  # passage sans lien avec la fête : fond de fête, sans l'annoncer
     return d
 
 
@@ -211,10 +213,10 @@ def _secours(jour, eid, recents, version, theme):
     from bible.livres import code_de
     from django.db.models.functions import Length
     from fidele.models import BibleVerse
-    qs = BibleVerse.objects.filter(version__code=version, book_code__in=LIVRES_SECOURS).order_by("id")
+    lisibles = BibleVerse.objects.filter(version__code=version).annotate(n=Length("text")).filter(n__gte=40, n__lte=240)
+    qs = lisibles.filter(book_code__in=LIVRES_SECOURS).order_by("id")
     if not qs.exists():
-        qs = BibleVerse.objects.filter(version__code=version).annotate(n=Length("text")) \
-            .filter(n__gte=40, n__lte=240).order_by("id")
+        qs = lisibles.order_by("id")
     total = qs.count()
     if not total:
         return None

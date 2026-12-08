@@ -453,14 +453,22 @@ def send_daily_vod(self, when_date: str | None = None, dry_run: bool = False):
             # Envoi via ton helper (topic = eglise_{id})
             # Les applications qui gèrent l'heure personnelle (thème « parole_perso ») reçoivent la Parole du jour
             # individuellement (vision.tasks.notifier_paroles) : exclues ici pour éviter le doublon.
+            # La négation dans une condition FCM n'étant pas documentée, l'envoi d'origine (topic de l'assemblée)
+            # reprend la main si la condition est refusée : aucune assemblée ne reste sans verset du jour.
             from abmci.notifications.fcm import send_condition, verse_body, verse_data_payload, verse_title
-            send_condition(
-                f"'eglise_{vod.eglise_id}' in topics && !('parole_perso' in topics)",
-                verse_title(), verse_body(vod.reference, vod.text),
-                verse_data_payload(vod.reference, vod.text, date_str=str(vod.date), version=vod.version,
-                                   lang=vod.language),
-                dry_run=dry_run,
-            )
+            try:
+                send_condition(
+                    f"'eglise_{vod.eglise_id}' in topics && !('parole_perso' in topics)",
+                    verse_title(), verse_body(vod.reference, vod.text),
+                    verse_data_payload(vod.reference, vod.text, date_str=str(vod.date), version=vod.version,
+                                       lang=vod.language),
+                    dry_run=dry_run,
+                )
+            except Exception:
+                logging.getLogger(__name__).warning("Condition FCM refusée : envoi au topic eglise_%s", vod.eglise_id)
+                send_verse_to_eglise_topic(vod.eglise_id, reference=vod.reference, text=vod.text,
+                                           date_str=str(vod.date), version=vod.version, lang=vod.language,
+                                           dry_run=dry_run)
             # Marque comme notifié (idempotence)
             with transaction.atomic():
                 updated = (

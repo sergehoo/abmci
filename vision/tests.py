@@ -155,14 +155,24 @@ class MoteurTests(TestCase):
         t27 = theme(2027, titre="Année de la moisson", references=["Jean 3:16"])
         self.assertEqual(moteur.themes_actifs(date(2026, 12, 31))[0].titre, "Année du témoignage")
         self.assertEqual(moteur.themes_actifs(date(2027, 1, 1))[0], t27)
-        self.assertEqual(moteur.decider(date(2026, 12, 31))["circonstance"], "veillee_nouvel_an")
+        veille = moteur.decider(date(2026, 12, 31))  # aucun passage de veillée ni du thème : sélection quotidienne
+        self.assertEqual((veille["source"], veille["contexte"], veille["fond"]), ("quotidien", "Parole du jour", "nuit"))
         d = moteur.decider(date(2027, 1, 1))
         self.assertEqual(d["circonstance"], "nouvel_an")  # fête (référentiel thématique lié)
         self.assertEqual(d["theme"], t27)
 
+    def test_fete_sans_verset_propre_non_annoncee_sur_un_passage_quelconque(self):
+        VersetReferentiel.objects.update(statut="propose")
+        BibleVerse.objects.filter(book_code="PSA").delete()
+        versets("PSA", 23, 1, 3)
+        BibleVerse.objects.filter(book_code="PSA").update(text="L'Éternel est mon berger : je ne manquerai de rien, il me conduit.")
+        d = moteur.decider(date(2026, 12, 25))
+        self.assertEqual((d["source"], d["contexte"], d["fond"]), ("secours", "Parole du jour", "nuit"))
+
     def test_secours_sans_referentiel_ni_ia(self):
         VersetReferentiel.objects.update(statut="propose")  # rien de validé : sélection automatique
         versets("PSA", 23, 1, 3)
+        BibleVerse.objects.filter(book_code="PSA").update(text="L'Éternel est mon berger : je ne manquerai de rien, il me conduit.")
         d = moteur.decider(date(2026, 7, 14))
         self.assertEqual(d["source"], "secours")
         self.assertTrue(d["texte"])
@@ -363,3 +373,23 @@ class PortailTests(TestCase):
         m = meta_pour(RequestFactory().get("/portail/vision/"), f"vision/{t.pk}")
         self.assertEqual((m.titre, m.statut), ("Année du témoignage", 200))
         self.assertEqual(meta_pour(RequestFactory().get("/"), f"vision/{brouillon.pk}").statut, 404)
+
+
+class EnvoiAssembleeTests(TestCase):
+    """Ancien envoi du verset du jour par assemblée : condition excluant « parole_perso », repli sur le topic."""
+
+    def setUp(self):
+        self.eglise = make_eglise("Plateau")
+        VerseOfDay.objects.create(date=timezone.localdate(), eglise=self.eglise, text="Texte", reference="Jean 3:16")
+
+    @mock.patch("abmci.tasks.send_verse_to_eglise_topic")
+    @mock.patch("abmci.notifications.fcm.send_condition")
+    def test_condition_puis_repli_si_refusee(self, condition, topic):
+        from abmci.tasks import send_daily_vod
+        self.assertEqual(send_daily_vod.apply().get()["sent"], 1)
+        self.assertIn("!('parole_perso' in topics)", condition.call_args.args[0])
+        topic.assert_not_called()
+        VerseOfDay.objects.update(notified_at=None)
+        condition.side_effect = ValueError("INVALID_ARGUMENT")
+        self.assertEqual(send_daily_vod.apply().get()["sent"], 1)
+        self.assertEqual(topic.call_args.args[0], self.eglise.pk)
