@@ -199,6 +199,7 @@ REST_FRAMEWORK = {
     "DEFAULT_THROTTLE_RATES": {
         "dj_rest_auth": os.getenv("THROTTLE_AUTH_RATE", "20/min"),
         "qr-scan": os.getenv("THROTTLE_QR_SCAN_RATE", "30/min"),
+        "presence": os.getenv("THROTTLE_PRESENCE_RATE", "60/min"),
         "console-login": os.getenv("THROTTLE_CONSOLE_LOGIN_RATE", "10/min"),
         "communaute-ecriture": os.getenv("THROTTLE_COMMUNAUTE_RATE", "60/hour"),
         "communaute-apercu": os.getenv("THROTTLE_COMMUNAUTE_APERCU_RATE", "120/hour"),
@@ -433,6 +434,11 @@ CELERY_BEAT_SCHEDULE = {
     "vision-generation-parole": {
         "task": "vision.tasks.generer_paroles",
         "schedule": crontab(minute=7, hour=0),
+    },
+    # Présence intelligente : annulation des rappels des pointages fermés (une seule fois par personne)
+    "presence-suivi": {
+        "task": "event.tasks.suivre_presences",
+        "schedule": crontab(minute="*/5"),
     },
     "vision-notification-parole": {
         "task": "vision.tasks.notifier_paroles",

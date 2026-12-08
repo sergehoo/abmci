@@ -229,22 +229,32 @@ class ScanQRCodeAPIView(APIView):
     ALLOW_AFTER_MIN = 6 * 60
 
     def post(self, request, event_code=None):
-        # Variante SIGNÉE (décommentez pour l’utiliser côté app mobile et ici)
-        # if 'qr' in request.data:
-        #     decoded_code = _verify_signed_qr(request.data['qr'])
-        #     if not decoded_code:
-        #         return Response({"detail": "QR invalide ou expiré."}, status=400)
-        #     event_code = decoded_code
+        """QR fixe (code de l'événement dans l'URL) ou QR dynamique signé (body {"qr": "ABMCI1:…"}), exigé si la
+        zone de présence de l'événement l'impose. Un scan validé confirme la présence et arrête les rappels."""
+        from event import presence
+
+        contenu = (request.data or {}).get("qr") if hasattr(request, "data") else None
+        if contenu:
+            code_signe = presence.verifier_qr(contenu)
+            if not code_signe or (event_code and code_signe != event_code):
+                return Response({"detail": "QR code expiré ou invalide : scannez le code affiché sur place."},
+                                status=status.HTTP_400_BAD_REQUEST)
+            event_code = code_signe
 
         evenement = get_object_or_404(Evenement, code=event_code)
         fidele = get_object_or_404(Fidele, user=request.user)
+        zone = presence.zone_de(evenement)
+        if zone is not None and zone.actif and zone.qr_dynamique and not contenu:
+            return Response({"detail": "Scannez le QR code affiché sur place (il change toutes les 30 secondes)."},
+                            status=status.HTTP_400_BAD_REQUEST)
 
         now = timezone.now()
         start = evenement.date_debut
         end = evenement.date_fin
+        avant = max(self.ALLOW_BEFORE_MIN, zone.ouverture_min if zone is not None and zone.actif else 0)
 
         # Un QR dont la date n’est pas encore arrivée ne peut pas être scanné
-        if now < (start - timedelta(minutes=self.ALLOW_BEFORE_MIN)):
+        if now < (start - timedelta(minutes=avant)):
             return Response(
                 {"detail": "Le QR code n’est pas encore actif."},
                 status=status.HTTP_400_BAD_REQUEST
@@ -264,6 +274,12 @@ class ScanQRCodeAPIView(APIView):
                     evenement=evenement,
                     defaults={'qr_code_scanned': True}
                 )
+                if not created and not participation.qr_code_scanned:
+                    # Inscrit auparavant (console, inscription) : le scan valide maintenant la présence
+                    ParticipationEvenement.objects.filter(pk=participation.pk).update(qr_code_scanned=True)
+                    created = True
+                    participation.qr_code_scanned = True
+                presence.confirmer(fidele, evenement)
 
                 if created:
                     # ➜ Ici, abonnez l’utilisateur aux notifications de l’évènement si besoin
@@ -308,8 +324,10 @@ class ParticipationListCreateView(generics.ListCreateAPIView):
                 .order_by('-date'))
 
     def perform_create(self, serializer):
+        # Inscription seulement : la présence n'est validée que par le scan du QR code (POST /api/scan-qr/…).
+        # (Auparavant, ce POST marquait la présence sans aucun scan.)
         fidele = get_object_or_404(Fidele, user=self.request.user)
-        serializer.save(fidele=fidele, qr_code_scanned=True)
+        serializer.save(fidele=fidele, qr_code_scanned=False)
 
 
 class VerseDuJourView(generics.RetrieveAPIView):

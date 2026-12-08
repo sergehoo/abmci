@@ -18,7 +18,8 @@ from rest_framework.exceptions import PermissionDenied
 from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.response import Response
 
-from event.models import Evenement, ParticipationEvenement, TypeEvent
+from event import presence
+from event.models import DetectionPresence, Evenement, ParticipationEvenement, TypeEvent, ZonePresence
 from fidele.models import Eglise, Fidele
 
 from .listes import ConsolePagination, export_csv, ordonner, tracer
@@ -203,6 +204,7 @@ class EvenementDetailView(EvenementBase):
         evenement = self.objet(pk)
         self.exiger("delete", evenement.eglise_id)
         tracer(request, "suppression_evenement", evenement, participants=evenement.nb_participants)
+        presence.arreter_pour_evenement(evenement, "annulee")  # rappels de présence annulés sur les téléphones
         evenement.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
 
@@ -285,6 +287,123 @@ class BanniereView(EvenementBase):
                 default_storage.delete(nom)
             except OSError:
                 logger.warning("Ancienne bannière non supprimée : %s", nom)
+
+
+class ZoneSerializer(serializers.Serializer):
+    actif = serializers.BooleanField(default=True)
+    latitude = serializers.FloatField(min_value=-90, max_value=90)
+    longitude = serializers.FloatField(min_value=-180, max_value=180)
+    rayon_m = serializers.IntegerField(min_value=30, max_value=2000, default=150)
+    libelle_lieu = serializers.CharField(max_length=160, allow_blank=True, required=False, default="")
+    ouverture_min = serializers.IntegerField(min_value=0, max_value=240, default=30)
+    fermeture_min = serializers.IntegerField(min_value=0, max_value=1440, default=90)
+    rappels = serializers.ListField(child=serializers.IntegerField(min_value=1, max_value=240), max_length=8,
+                                    default=lambda: [5, 10, 20])
+    intervalle_min = serializers.IntegerField(min_value=5, max_value=120, default=15)
+    qr_dynamique = serializers.BooleanField(default=False)
+
+
+def presenter_zone(evenement):
+    z = presence.zone_de(evenement)
+    herite = z is not None and z.evenement_id != evenement.pk
+    if z is None:
+        loc = evenement.eglise.location if evenement.eglise_id and evenement.eglise.location else None
+        return {"existe": False, "actif": False, "latitude": loc.y if loc else None, "longitude": loc.x if loc else None,
+                "rayon_m": 150, "libelle_lieu": "", "ouverture_min": 30, "fermeture_min": 90, "rappels": [5, 10, 20],
+                "intervalle_min": 15, "qr_dynamique": False, "herite": False,
+                "source_position": "assemblee" if loc else None}
+    ouverture, fermeture = presence.fenetre(evenement, z)
+    return {"existe": True, "herite": herite, "actif": z.actif, "latitude": z.position.y, "longitude": z.position.x,
+            "rayon_m": z.rayon_m, "libelle_lieu": z.libelle_lieu, "ouverture_min": z.ouverture_min,
+            "fermeture_min": z.fermeture_min, "rappels": z.rappels, "intervalle_min": z.intervalle_min,
+            "qr_dynamique": z.qr_dynamique, "ouverture": ouverture, "fermeture": fermeture,
+            "planning": presence.planning_rappels(z, ouverture, fermeture)[:10]}
+
+
+class ZonePresenceView(EvenementBase):
+    """Présence intelligente d'un événement : zone (carte, rayon), horaires de pointage, rappels, activation."""
+
+    def get(self, request, pk):
+        return Response(presenter_zone(self.objet(pk)))
+
+    def put(self, request, pk):
+        from django.contrib.gis.geos import Point
+        evenement = self.objet(pk)
+        self.exiger("update", evenement.eglise_id)
+        ser = ZoneSerializer(data=request.data)
+        ser.is_valid(raise_exception=True)
+        d = ser.validated_data
+        cible = evenement  # une zone héritée de la série se modifie sur l'événement d'origine
+        z = presence.zone_de(evenement)
+        if z is not None and z.evenement_id != evenement.pk:
+            cible = z.evenement
+            self.exiger("update", cible.eglise_id)
+        valeurs = {"actif": d["actif"], "position": Point(d["longitude"], d["latitude"], srid=4326),
+                   "rayon_m": d["rayon_m"], "libelle_lieu": d.get("libelle_lieu", ""), "ouverture_min": d["ouverture_min"],
+                   "fermeture_min": d["fermeture_min"], "rappels": sorted(set(d["rappels"])),
+                   "intervalle_min": d["intervalle_min"], "qr_dynamique": d["qr_dynamique"]}
+        avant = ZonePresence.objects.filter(evenement=cible).first()
+        zone, _ = ZonePresence.objects.update_or_create(evenement=cible, defaults={**valeurs, "cree_par": request.user})
+        if avant is not None and avant.actif and not zone.actif:
+            presence.arreter_pour_evenement(cible, "inactive")
+            for enfant in cible.children.all():
+                presence.arreter_pour_evenement(enfant, "inactive")
+        presence.notifier_zones(cible)
+        tracer(request, "zone_presence", cible, actif=zone.actif, rayon=zone.rayon_m)
+        return Response(presenter_zone(self.objet(pk)))
+
+    def delete(self, request, pk):
+        evenement = self.objet(pk)
+        self.exiger("update", evenement.eglise_id)
+        z = ZonePresence.objects.filter(evenement=evenement).first()
+        if z:
+            presence.arreter_pour_evenement(evenement, "inactive")
+            z.delete()
+            presence.notifier_zones(evenement)
+            tracer(request, "suppression_zone_presence", evenement)
+        return Response(presenter_zone(self.objet(pk)))
+
+
+class SupervisionPresenceView(EvenementBase):
+    """Supervision en temps réel : détectés, confirmés, en attente, sortis, refus et taux de confirmation."""
+
+    def get(self, request, pk):
+        evenement = self.objet(pk)
+        maintenant = timezone.now()
+        detections = list(DetectionPresence.objects.filter(evenement=evenement).select_related("fidele__user")
+                          .order_by("-updated_at")[:300])
+        confirmes_qr = set(ParticipationEvenement.objects.filter(evenement=evenement, qr_code_scanned=True)
+                           .values_list("fidele_id", flat=True))
+        E = DetectionPresence.Etat
+        en_attente = [d for d in detections if d.etat == E.DANS_ZONE and d.fidele_id not in confirmes_qr]
+        sortis = [d for d in detections if d.etat == E.HORS_ZONE and d.fidele_id not in confirmes_qr]
+        confirmes_apres_detection = [d for d in detections if d.fidele_id in confirmes_qr]
+        detectes = len(detections) - len([d for d in detections if d.etat == E.REFUSEE])
+        z = presence.zone_de(evenement)
+        etat_pointage = None
+        if z is not None:
+            ouverture, fermeture = presence.fenetre(evenement, z)
+            etat_pointage = ("inactif" if not z.actif else "a_venir" if maintenant < ouverture
+                             else "ouvert" if maintenant <= fermeture else "ferme")
+        return Response({
+            "pointage": etat_pointage, "horodatage": maintenant,
+            "compteurs": {"detectes": detectes, "en_attente": len(en_attente), "sortis": len(sortis),
+                          "confirmes_apres_detection": len(confirmes_apres_detection),
+                          "confirmes_total": len(confirmes_qr),
+                          "refus": len([d for d in detections if d.etat == E.REFUSEE]),
+                          "taux_confirmation": round(100 * len(confirmes_apres_detection) / detectes) if detectes else None},
+            "personnes": [{"nom": _nom(d.fidele), "etat": "confirmee" if d.fidele_id in confirmes_qr else d.etat,
+                           "premiere_entree": d.premiere_entree, "derniere_position": d.derniere_position,
+                           "derniere_sortie": d.derniere_sortie, "distance_m": d.distance_m, "entrees": d.entrees}
+                          for d in detections[:100]],
+        })
+
+
+class QrDynamiqueView(EvenementBase):
+    """QR code dynamique à afficher sur place (renouvelé toutes les 30 s, valable 90 s)."""
+
+    def get(self, request, pk):
+        return Response(presence.qr_dynamique(self.objet(pk)))
 
 
 class ParticipantsView(EvenementBase):

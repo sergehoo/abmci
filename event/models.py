@@ -322,3 +322,71 @@ class VisiteDomicile(models.Model):
     actions_suivi = models.TextField(blank=True)
     date_prochaine_visite = models.DateField(null=True, blank=True)
     documents = models.FileField(upload_to=NomAleatoire('visites/'), blank=True)
+
+# ------------------------------------------------------------------------------------------- présence intelligente
+from django.conf import settings as _settings  # noqa: E402
+from django.contrib.gis.db import models as gis_models  # noqa: E402
+
+
+def _rappels_defaut():
+    return [5, 10, 20]
+
+
+class ZonePresence(models.Model):
+    """Présence intelligente : zone de géorepérage d'un événement (assemblée ou lieu externe), horaires de pointage
+    et rappels. La détection dans la zone ne valide jamais la présence : elle invite à scanner le QR code.
+    Sur l'événement d'origine d'une série, la zone vaut pour toutes ses dates."""
+    evenement = models.OneToOneField(Evenement, on_delete=models.CASCADE, related_name="zone_presence")
+    actif = models.BooleanField(default=True)
+    position = gis_models.PointField(srid=4326, help_text="(longitude, latitude)")
+    rayon_m = models.PositiveIntegerField("rayon (m)", default=150)
+    libelle_lieu = models.CharField(max_length=160, blank=True, default="", help_text="Lieu externe")
+    ouverture_min = models.PositiveIntegerField("ouverture du pointage (min avant le début)", default=30)
+    fermeture_min = models.PositiveIntegerField("fermeture du pointage (min après le début)", default=90)
+    rappels = models.JSONField("rappels (min après la détection)", default=_rappels_defaut, blank=True)
+    intervalle_min = models.PositiveIntegerField("rappel ensuite toutes les (min)", default=15)
+    qr_dynamique = models.BooleanField("QR code dynamique exigé", default=False,
+                                       help_text="Le QR affiché change toutes les 30 s : une photo ne suffit plus")
+    cree_par = models.ForeignKey(_settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+                                 related_name="+")
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f"Zone {self.evenement_id} ({self.rayon_m} m)"
+
+
+class DetectionPresence(models.Model):
+    """État de présence d'un fidèle pour un événement (une ligne par couple) : jamais une validation."""
+    class Etat(models.TextChoices):
+        DANS_ZONE = "dans_zone", "Détecté dans la zone"
+        HORS_ZONE = "hors_zone", "Sorti de la zone"
+        CONFIRMEE = "confirmee", "Présence confirmée (QR)"
+        REFUSEE = "refusee", "Ne participe pas"
+
+    fidele = models.ForeignKey('fidele.Fidele', on_delete=models.CASCADE, related_name="detections_presence")
+    evenement = models.ForeignKey(Evenement, on_delete=models.CASCADE, related_name="detections_presence")
+    etat = models.CharField(max_length=10, choices=Etat.choices, default=Etat.DANS_ZONE, db_index=True)
+    premiere_entree = models.DateTimeField(null=True, blank=True)
+    derniere_entree = models.DateTimeField(null=True, blank=True)
+    derniere_position = models.DateTimeField(null=True, blank=True, help_text="Dernier signal dans la zone")
+    derniere_sortie = models.DateTimeField(null=True, blank=True)
+    distance_m = models.PositiveIntegerField(null=True, blank=True)
+    precision_m = models.PositiveIntegerField(null=True, blank=True)
+    entrees = models.PositiveIntegerField(default=0)
+    stop_envoye = models.BooleanField(default=False, help_text="Annulation des rappels déjà notifiée aux appareils")
+    confirmee_le = models.DateTimeField(null=True, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["fidele", "evenement"], name="detection_presence_unique")]
+        indexes = [models.Index(fields=["evenement", "etat"])]
+
+
+class AnnoncePresence(models.Model):
+    """Déduplication de l'annonce « prochain événement » (une seule par fidèle et par événement)."""
+    fidele = models.ForeignKey('fidele.Fidele', on_delete=models.CASCADE, related_name="+")
+    evenement = models.ForeignKey(Evenement, on_delete=models.CASCADE, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["fidele", "evenement"], name="annonce_presence_unique")]
