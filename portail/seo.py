@@ -194,6 +194,19 @@ def meta_pour(request, chemin):
                         "", "<{}>{}</{}>", ((("h2", b[3:], "h2") if b.startswith("## ") else ("p", b, "p"))
                                             for b in paragraphes))))
 
+    if tete == "vision":  # lien de partage d'un thème de la Vision spirituelle (validé et commencé)
+        from vision.services import periode, visibles
+        t = visibles().filter(pk=int(morceaux[1])).first() if len(morceaux) == 2 and morceaux[1].isdigit() else None
+        if not t:
+            return _introuvable()
+        etiquette = "Thème de l'année" if t.niveau == "annuel" else "Thème du mois"
+        refs = " · ".join(t.references)
+        image = t.visuel_web or t.visuel
+        return Meta(t.titre, _court(f"{etiquette} · {periode(t)}. {refs}"),
+                    image=request.build_absolute_uri(image.url) if image else None, type_og="article",
+                    corps=format_html("<article><h1>{}</h1><p>{} · {}</p><p>{}</p></article>", t.titre, etiquette,
+                                      periode(t), refs))
+
     if tete == "eglise":
         from connais_eglise import balisage
         from connais_eglise.api import module_actif

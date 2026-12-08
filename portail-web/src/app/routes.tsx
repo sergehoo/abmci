@@ -69,6 +69,7 @@ export const routes: RouteObject[] = [
       { path: "i/:jeton", ...page(() => import("@/features/invitation/InvitationPage")) },
       // Lien permanent d'une publication (partage) : public sans compte, sinon espace membre
       { path: "p/:id", ...page(() => import("@/features/espace/PublicationPubliquePage")) },
+      { path: "vision/:id", ...page(() => import("@/features/vision/ThemePage")) },
       { path: "connexion", ...page(() => import("@/features/espace/ConnexionPage")) },
       { path: "inscription", ...page(() => import("@/features/espace/InscriptionPage")) },
       { path: "mot-de-passe-oublie", ...page(() => import("@/features/espace/MotDePasseOubliePage")) },

@@ -9,6 +9,7 @@ from pastorale import api as rendez_vous
 from spiritualite import api as spirituel
 from spiritualite import salons
 from event import api_v2 as evenements_v2
+from vision.api import ThemePublicView
 from solidarite import api as solidarite_api
 from benevolat import api as benevolat_api
 
@@ -71,6 +72,7 @@ urlpatterns = [
     path("portail/communaute/vues/", web(social.VuesView).as_view(), name="vues"),
     path("portail/communaute/preferences/", web(social.PreferencesView).as_view(), name="preferences-communaute"),
     path("portail/publications/<int:pk>/", social.PublicationPubliqueView.as_view(), name="publication-publique"),
+    path("portail/vision/<int:pk>/", ThemePublicView.as_view(), name="vision-theme-public"),
     path("portail/communaute/publications/<int:pk>/commentaires/", web(social.CommentairesView).as_view(),
          name="commentaires"),
     path("portail/communaute/commentaires/<int:pk>/", web(social.CommentaireView).as_view(), name="commentaire"),

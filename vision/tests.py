@@ -348,3 +348,18 @@ class RolesTests(TestCase):
         self.assertIn("vision.manage", AccessRole.objects.get(code="pasteur").permissions)
         self.assertNotIn("vision.manage", AccessRole.objects.get(code="admin_local").permissions)
         self.assertNotIn("vision.view", AccessRole.objects.get(code="super_admin").permissions)
+
+
+class PortailTests(TestCase):
+    def test_page_publique_du_theme(self):
+        versets("ISA", 60, 20, 22)
+        t = theme(timezone.localdate().year, titre="Année du témoignage")
+        brouillon = theme(timezone.localdate().year + 1, statut="brouillon")
+        r = APIClient().get(f"/api/v2/portail/vision/{t.pk}/")
+        self.assertEqual((r.status_code, r.json()["titre"]), (200, "Année du témoignage"))
+        self.assertEqual(APIClient().get(f"/api/v2/portail/vision/{brouillon.pk}/").status_code, 404)
+        from portail.seo import meta_pour
+        from django.test import RequestFactory
+        m = meta_pour(RequestFactory().get("/portail/vision/"), f"vision/{t.pk}")
+        self.assertEqual((m.titre, m.statut), ("Année du témoignage", 200))
+        self.assertEqual(meta_pour(RequestFactory().get("/"), f"vision/{brouillon.pk}").statut, 404)

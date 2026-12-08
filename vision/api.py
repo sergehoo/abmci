@@ -117,3 +117,15 @@ class PreferencesView(Base):
             valeurs["heure"] = time(h.hour, h.minute - h.minute % 15)
         p, _ = PreferenceParole.objects.update_or_create(user=request.user, defaults=valeurs)
         return Response({"actif": p.actif, "heure": p.heure.strftime("%H:%M"), "enregistree": True})
+
+
+class ThemePublicView(APIView):
+    """Page publique d'un thème (lien de partage externe `/portail/vision/:id`) : thèmes validés et commencés
+    seulement ; les autres répondent 404 sans rien révéler."""
+    permission_classes = []
+    authentication_classes = []
+    throttle_scope = "portail-public"
+
+    def get(self, request, pk):
+        return Response(services.presenter(get_object_or_404(services.visibles().select_related("parent"), pk=pk),
+                                           request))
