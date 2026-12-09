@@ -116,7 +116,8 @@ des e-mails servi (`/static/invitations/…` 200) ; `/portail/invitation/…` et
 lien d'invitation invalide → 410 ; `/q/<code>` → page de pointage ; route de repli de l'application 1.13.0
 présente. **Défaut constaté** : l'API membre des invitations répondait 403 (au lieu de 401) à un jeton expiré,
 ce qui aurait empêché la 1.14.0 de renouveler sa session sur ces écrans (aucun impact sur la 1.13.0, qui ne
-l'appelle pas) → corrigé (commit « Invitations : 401 (et non 403) sur jeton expiré », à déployer) et testé.
+l'appelle pas) → corrigé (`de01773`), **déployé le 9/12 à 23:08** : jeton expiré ou absent → 401 (invitations,
+présence du membre via le portail), santé `ok`, pages et routes du module inchangées (contrôles en lecture seule).
 Restent à faire : `regenerer_qr_evenements`, vérification du serveur d'e-mails de production.
 
 ---
