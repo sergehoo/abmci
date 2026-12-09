@@ -1,8 +1,91 @@
-# Décision GO / NO-GO — mise en production d'Alliance Connect 2.0
+# Décision GO / NO-GO — Alliance Connect 1.14.0 (32)
+
+Évaluation du **9 décembre 2026**, au terme de la recette finale E2E ([`RECETTE_FINALE_E2E.md`](RECETTE_FINALE_E2E.md)).
+Périmètre : Vision spirituelle (thème de l'année, thème du mois, Parole du jour), thèmes dynamiques, Bible
+multiversion, plans de lecture, Connais ton Église, fil infini, vidéos, réactions animées, partage interne/externe,
+salons LiveKit et Bible synchronisée, notifications, présence intelligente, bannières et affiches A4 d'événement.
+
+## 1. Décision
+
+**NO-GO pour la publication de la 1.14.0 sur le Play Store aujourd'hui.** Aucun défaut bloquant ne subsiste dans
+le code (toutes les suites sont vertes, 7 anomalies corrigées), mais les conditions de GO ne sont pas remplies :
+
+1. **Backend non déployé** depuis `6060da1` : sans lui, la présence intelligente, la bannière, l'affiche A4,
+   `/telecharger/` et le lancement des thèmes de jour n'existent pas en production. L'application 1.14.0 se comporte
+   correctement face à ce serveur (vérifié : message, aucune demande de position), mais la fonctionnalité phare et la
+   déclaration Google Play de localisation en arrière-plan n'ont alors pas d'objet.
+2. **Vision spirituelle inactive en production** : ni thème de l'année ni thème du mois, Parole du jour remplacée
+   par l'ancien verset aléatoire. Le thème **2027** doit être saisi et validé avant le 1er janvier.
+3. **Services externes non validés en réel** : push FCM (ouverte, arrière-plan, verrouillée, fermée, liens profonds),
+   LiveKit à plusieurs participants en production, iOS.
+
+**GO conditionnel** dès que les étapes du § 3 sont faites et vertes : build release signée (AAB), piste de test
+interne Play, puis production.
+
+## 2. Critères
+
+| Critère | État | Preuve |
+|---|---|---|
+| Tests automatisés à 100 % | ✅ Django 423/423 · ✅ Flutter 157/157 · ✅ console 46/46 · ✅ portail 57/57 | `RECETTE_FINALE_E2E.md` § 3 |
+| Aucun bug bloquant ou majeur dans le code | ✅ | 7 anomalies corrigées et testées (§ 10 du rapport) |
+| Aucune vulnérabilité critique ou haute | ✅ | `npm audit` 0, `pip-audit` 0, `check --deploy` propre |
+| Aucun écran, bouton ou point d'accès orphelin | ✅ | 35 cartes Découvrir, 18 entrées Profil, 45 + 23 routes console, 39 routes portail ; états vides explicites |
+| 100 % des fonctionnalités accessibles **en production** | ❌ | backend non déployé (A2), Vision inactive (A1) |
+| Services externes validés en réel | ❌ | FCM, LiveKit multi-participants, iOS : NON VALIDÉS |
+| Compatibilité avec la version du Store (1.13.0) | ✅ | migration additive (3 tables) ; anciens points d'accès inchangés ; scan QR par code fixe conservé tant que le **QR dynamique** n'est pas activé sur l'événement (désactivé par défaut) |
+| Mise à jour depuis la version du Store | ✅ | 1.13.0 → 1.14.0 sur le Samsung : session conservée |
+| Déclaration Google Play (position en arrière-plan) | ⏳ prête | `alliance_connect/docs/PLAY_LOCALISATION_ARRIERE_PLAN.md` ; vidéo à tourner |
+
+## 3. Étapes pour passer à GO (chacune soumise à votre validation)
+
+1. **Pousser** les commits (abmci `90ee895` → `fcea8b3`, alliance_connect `23c961e` → `640f03d`) sur `v2/lot10`
+   et `main`.
+2. **Déployer** le backend : `bash scripts/mise_a_jour_prod.sh` (migration `event/0007`, additive), puis vérifier
+   `/api/v2/presence/zones/` (401 attendu, plus 404) et `/telecharger/` (200).
+3. **Diagnostiquer puis activer la Vision** (§ 4, commande 1) ; saisir et faire valider dans la console le thème
+   2026 (ou le laisser) et **le thème 2027 + janvier 2027**, avec le visuel officiel ; importer et valider le
+   référentiel de versets (console → Vision → Référentiel).
+4. **Notification réelle à vous seul** (§ 4, commande 2) : application ouverte, en arrière-plan, écran verrouillé,
+   application fermée ; le toucher doit ouvrir Jean 3:16.
+5. **LiveKit** : un salon de recette privé avec le Samsung et un navigateur (audio dans les deux sens, discussion,
+   micros, modération, délégation, Bible synchronisée), après mise en service du serveur LiveKit de production.
+6. Après GO explicite : AAB release signé 1.14.0 (32), piste de test interne, captures et déclaration Play.
+
+## 4. Commandes de production
+
+Lecture seule (aucune écriture) — **1. état Vision et migrations** :
+
+```bash
+cd /home/ubuntu/abmci && docker compose exec -T abmciweb python manage.py showmigrations vision event | tail -12
+```
+
+```bash
+cd /home/ubuntu/abmci && docker compose exec -T abmciweb python manage.py shell -c "from django.utils import timezone as tz; from vision.models import ThemeSpirituel as T, VersetReferentiel as V, ParoleDuJour as P; from vision import moteur; j=tz.localdate(); print('themes', list(T.objects.values_list('niveau','annee','mois','statut','lance_le'))); print('versets valides', V.objects.filter(statut='valide').count(), '/', V.objects.count()); print('paroles du jour', P.objects.filter(date=j).count()); print('apercu', moteur.apercu(j))"
+```
+
+Écriture limitée (une notification, à vous seul) — **2. essai FCM réel** ; remplacer `VOTRE_IDENTIFIANT` par votre
+nom d'utilisateur :
+
+```bash
+cd /home/ubuntu/abmci && docker compose exec -T abmciweb python manage.py shell -c "from django.contrib.auth import get_user_model as G; from abmci.notifications.fcm import send_to_topic; u=G().objects.get(username='VOTRE_IDENTIFIANT'); print(send_to_topic(f'user_{u.pk}', title='Recette Alliance Connect', body='Test (vous seul) : touchez pour ouvrir Jean 3:16', data={'type':'verse','book':'JHN','chapter':'3','verse':'16','version':'LSG'}))"
+```
+
+## 5. Points d'exploitation
+
+- **QR dynamique** : ne l'activer sur un événement qu'une fois la 1.14.0 largement installée (la 1.13.0 ne lit que
+  le code fixe).
+- **Lancement des thèmes** : planifié à partir de 6 h (`VISION_HEURE_LANCEMENT`) ; le lancement manuel depuis la
+  console reste immédiat.
+- **Texte LSG** : 327 versets avec ponctuation collée (dont 11 « eton ») — correction de données à préparer.
+- **Connais ton Église** : contenu à importer (`importer_connais_ton_eglise`) puis à publier dans la console.
+
+---
+
+# Historique — évaluation du 28-29 novembre 2026 (1.12.0)
 
 Date de l'évaluation : 28 novembre 2026, mise à jour le **29 novembre 2026** après le déploiement du backend V2 en production par l'équipe et la recette de l'application sur la production ([`RECETTE_PRODUCTION.md`](RECETTE_PRODUCTION.md) ; contrôle final, détail et scores par composant dans [`PRODUCTION_READINESS.md`](PRODUCTION_READINESS.md)). Périmètre : lots 00 à 10 et innovations INN-01 à INN-32 (backend Django, console React, portail web, application Flutter 1.12.0+30).
 
-## Décision
+### Décision
 
 **Backend** : la branche `v2/lot10` (`0a854bb`) tourne en production depuis le 28/11 au soir. L'équipe l'a
 déployée elle-même ; toutes les migrations sont appliquées et les nouveaux modules restent fermés par drapeau.
@@ -12,7 +95,7 @@ piste de test interne** avec un AAB construit depuis le dernier commit Flutter (
 notifications push réelles et la build release restent à valider.
 **Salons LiveKit, IA, Paystack et iOS** : toujours bloqués (voir ci-dessous).
 
-## Critères et état
+### Critères et état
 
 | Critère | État | Preuve / commentaire |
 |---|---|---|
@@ -49,7 +132,7 @@ notifications push réelles et la build release restent à valider.
 | Production | ✅ Déployée (backend) | `main` (fusion de toutes les branches, 29/11) ; racine → nouvelle console, ancien back-office sous `/back-office/` ; Bibles OST, KJV et Martin importées (intégrité OK) et publiées avec export hors ligne ; mise à jour courante : `scripts/mise_a_jour_prod.sh` |
 | Accès 4G MTN | ❌ **À investiguer (critique si général)** | 29/11 : sur le Samsung, l'app (forcée sur les données mobiles par Android) n'atteint pas le serveur via MTN. Résolution DNS débloquée par l'IPv4 d'abord (`10f71d0`), mais le premier paquet TLS n'est jamais acquitté (retransmis 3 à 6 fois) ; en Wi-Fi le serveur répond. Test 4G sans Wi-Fi et contrôle du pare-feu serveur à faire |
 
-## Conditions pour passer à GO
+### Conditions pour passer à GO
 
 1. Staging provisionné (HTTPS, base anonymisée via `anonymiser_base`, stockage privé persistant, Redis, Celery,
    Firebase de test) et `/healthz/profond` vert pendant 48 h.
@@ -63,7 +146,7 @@ notifications push réelles et la build release restent à valider.
    rotation des secrets confirmée), rôles RBAC attribués puis `RBAC_LEGACY_STAFF_FALLBACK=False`, utilisateurs prévenus de la
    reconnexion unique.
 
-## Verdict par composant (29 novembre 2026)
+### Verdict par composant (29 novembre 2026)
 
 | Composant | Verdict | Motif |
 |---|---|---|
