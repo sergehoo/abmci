@@ -147,7 +147,10 @@ class Dashboard:
 
     # ---- évolution sur 12 mois ---------------------------------------------------
     def series(self):
-        debut = (self.now.replace(day=1, hour=0, minute=0, second=0, microsecond=0) - timedelta(days=335)).replace(day=1)
+        # 12 mois exactement (mois courant inclus) : « − 335 jours » donnait 13 mois en décembre
+        courant = self.now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+        annee, mois_num = divmod(courant.year * 12 + courant.month - 1 - 11, 12)
+        debut = courant.replace(year=annee, month=mois_num + 1)
         mois = []
         m = debut
         while m <= self.now:

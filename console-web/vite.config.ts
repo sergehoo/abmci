@@ -61,6 +61,9 @@ export default defineConfig({
     environment: "jsdom",
     setupFiles: ["./src/test/setup.ts"],
     css: false,
-    testTimeout: 15000,
+    // Tests d'interface lourds (jsdom + saisies) : moins de processus simultanés et marge de temps, pour ne plus
+    // dépasser le délai quand la machine est chargée (échecs intermittents constatés en recette finale)
+    maxWorkers: 4,
+    testTimeout: 30000,
   },
 });
