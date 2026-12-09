@@ -1,9 +1,10 @@
+import { AccueilPointage, InvitationsPanel } from "./InvitationsPanel";
 import { AffichePresence, PresencePanel } from "./PresencePanel";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
 import { ArrowLeft, Award, CalendarRange, Download, Globe, MapPin, Pencil, Printer, Repeat, Trash2, UserPlus, X } from "lucide-react";
 import { useMemo, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { DataTable, type Page } from "@/components/data/DataTable";
 import { FidelePicker } from "@/components/data/FidelePicker";
 import { Button } from "@/components/ui/button";
@@ -176,6 +177,8 @@ export function EvenementPage() {
   const toast = useToast();
   const [suppression, setSuppression] = useState(false);
   const [affiche, setAffiche] = useState(false);
+  const [params, setParams] = useSearchParams();
+  const onglet = params.get("onglet") ?? "apercu";
   const q = useQuery({ queryKey: ["evenement", id], queryFn: () => api<EvenementDetail>(`/console/evenements/${id}/`) });
 
   if (q.isPending) return <div className="mx-auto max-w-6xl space-y-4"><Skeleton className="h-32" /><Skeleton className="h-64" /></div>;
@@ -214,6 +217,16 @@ export function EvenementPage() {
         </div>
       </div>
 
+      <div role="tablist" aria-label="Sections de l'événement" className="flex flex-wrap gap-1 border-b border-border pb-2 print:hidden">
+        {([["apercu", "Vue d'ensemble"], ["invitations", "Invitations et mobilisation"], ["accueil", "Accueil"]] as const).map(([v, l]) => (
+          <button key={v} type="button" role="tab" aria-selected={onglet === v} onClick={() => setParams(v === "apercu" ? {} : { onglet: v }, { replace: true })}
+            className={onglet === v ? "rounded-md bg-primary px-3 py-1.5 text-sm text-white" : "rounded-md px-3 py-1.5 text-sm text-muted hover:bg-surface-muted"}>{l}</button>
+        ))}
+      </div>
+
+      {onglet === "invitations" && <InvitationsPanel id={ev.id} />}
+      {onglet === "accueil" && <AccueilPointage id={ev.id} />}
+      {onglet === "apercu" && <>
       <div className="grid gap-4 lg:grid-cols-3">
         <Card className="lg:col-span-2">
           <CardHeader><CardTitle>Description</CardTitle></CardHeader>
@@ -241,6 +254,7 @@ export function EvenementPage() {
       <div className="print:hidden"><PresencePanel id={ev.id} modifiable={ev.droits.update} /></div>
       <div className="print:hidden"><Programme ev={ev} /></div>
       <div className="print:hidden"><Participants ev={ev} /></div>
+      </>}
 
       {affiche && <AffichePresence id={ev.id} titre={ev.titre} onClose={() => setAffiche(false)} />}
 

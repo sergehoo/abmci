@@ -420,7 +420,8 @@ def generer(evenement, liens):
     c.setStrokeColor(OR)
     c.setLineWidth(1.6)
     c.roundRect(carte_g, carte_b, cote + 8 * mm, carte_h, 5 * mm, stroke=1, fill=1)
-    _qr(c, evenement.code, x_qr, y_qr, cote)
+    from event.presence import url_qr
+    _qr(c, url_qr(evenement), x_qr, y_qr, cote)  # adresse : appareil photo, page web ou application
     c.setFillColor(GRIS)
     c.setFont("Nunito", 8)
     c.drawCentredString(L / 2, carte_b - 5 * mm, f"Code de l'événement : {evenement.code}")
@@ -429,8 +430,10 @@ def generer(evenement, liens):
     c.setFillColor(INDIGO_FONCE)
     c.setFont("Nunito-Bold", 10.5)
     c.drawString(marge, carte_b + carte_h - 4 * mm, "Comment confirmer ?")
-    etapes = [("Ouvrez Alliance Connect", "Sur votre téléphone, connecté à votre compte.", _picto_telephone),
-              ("Scannez ce QR code", "Bouton « Scanner » de l'événement ou depuis la notification.", _picto_scanner),
+    etapes = [("Scannez ce QR code", "Avec l'appareil photo du téléphone ou le bouton « Scanner » d'Alliance "
+                                     "Connect.", _picto_scanner),
+              ("Identifiez-vous", "Application : rien à faire. Sans application : votre invitation ou un code reçu "
+                                  "par e-mail.", _picto_telephone),
               ("Présence confirmée", "Validation immédiate ; les rappels s'arrêtent.", _picto_valide)]
     pas = (carte_h - 9 * mm) / 3
     for i, (titre, texte, dessin) in enumerate(etapes):

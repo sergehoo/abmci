@@ -1,6 +1,6 @@
 from django.conf import settings
 from django.conf.urls.static import static
-from django.urls import path, include
+from django.urls import include, path, re_path
 from rest_framework.routers import DefaultRouter
 
 from api.views import VerificationEnvoyeeView, VerifyEmailView, UserDetailView, FideleDetailView, FideleListView, ProfileCompletionView, \
@@ -67,6 +67,9 @@ urlpatterns = [
 
     path('participations/', ParticipationListCreateView.as_view(), name='participation-list-create'),
     path('scan-qr/<str:event_code>/', ScanQRCodeAPIView.as_view(), name='scan-qr-code'),
+    # Application 1.13.0 et antérieures : le contenu brut d'un QR « adresse » (…/q/EV123) est placé dans le
+    # chemin ; le code d'événement en fin de chemin suffit (même vue, mêmes contrôles).
+    re_path(r'^scan-qr/.+/(?P<event_code>EV\d+)/?$', ScanQRCodeAPIView.as_view(), name='scan-qr-code-adresse'),
 
     path('eglise/verse-du-jour/', VerseDuJourView.as_view(), name='verse-du-jour'),
     path("events/upcoming/", UpcomingEventsView.as_view(), name="events-upcoming"),

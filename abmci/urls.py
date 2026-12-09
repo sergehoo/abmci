@@ -81,10 +81,16 @@ def healthz_profond(request):
     return JsonResponse({"statut": "ok" if ok else "degrade", **etats}, status=200 if ok else 503)
 
 
+from invitations.publique import page_pass, qr_evenement  # noqa: E402
+
 urlpatterns = [
                   path('healthz', healthz, name='healthz'),
                   path('healthz/profond', healthz_profond, name='healthz-profond'),
                   path('telecharger/', telecharger_application, name='telecharger-application'),
+                  path('q/<str:code>', qr_evenement, name='qr-evenement'),
+                  path('q/<str:code>/', qr_evenement),
+                  path('pass/<str:jeton>', page_pass, name='pass-invitation'),
+                  path('pass/<str:jeton>/', page_pass),
                   path('admin/', admin.site.urls),
                   path('api/v2/', include('console.urls')),
                   path('api/v2/', include('portail.urls')),
@@ -94,6 +100,7 @@ urlpatterns = [
                   path('api/v2/', include('mediatheque.urls')),
                   path('api/v2/', include('spiritualite.urls')),
                   path('api/v2/', include('vision.urls')),
+                  path('api/v2/', include('invitations.urls')),
                   path('api/v2/', include('solidarite.urls')),
                   path('api/v2/', include('financement.urls')),
                   path('api/v2/', include('benevolat.urls')),

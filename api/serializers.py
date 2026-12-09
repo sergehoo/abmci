@@ -532,7 +532,7 @@ class PrayerLikeSerializer(serializers.ModelSerializer):
 class DeviceSerializer(serializers.ModelSerializer):
     class Meta:
         model = Device
-        fields = ['id', 'token', 'platform']
+        fields = ['id', 'token', 'platform', 'app_version']
         read_only_fields = ['id']
 
 

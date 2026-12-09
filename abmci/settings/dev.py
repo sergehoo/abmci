@@ -42,3 +42,8 @@ CELERY_RESULT_BACKEND = os.getenv("CELERY_RESULT_BACKEND", REDIS_URL)
 # GEOS_LIBRARY_PATH = os.getenv('GEOS_LIBRARY_PATH', '/opt/homebrew/opt/geos/lib/libgeos_c.dylib')
 # Emails en console si tu veux en dev
 # EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
+
+# Recette locale : e-mails écrits dans des fichiers (cartons d'invitation, codes de pointage) au lieu d'être envoyés
+if os.getenv("DJANGO_EMAIL_BACKEND"):
+    EMAIL_BACKEND = os.getenv("DJANGO_EMAIL_BACKEND")
+    EMAIL_FILE_PATH = os.getenv("EMAIL_FILE_PATH", "/tmp/abmci-emails")

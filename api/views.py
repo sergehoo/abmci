@@ -249,19 +249,17 @@ class ScanQRCodeAPIView(APIView):
                             status=status.HTTP_400_BAD_REQUEST)
 
         now = timezone.now()
-        start = evenement.date_debut
-        end = evenement.date_fin
-        avant = max(self.ALLOW_BEFORE_MIN, zone.ouverture_min if zone is not None and zone.actif else 0)
+        ouverture, fermeture = presence.fenetre_scan(evenement)
 
         # Un QR dont la date n’est pas encore arrivée ne peut pas être scanné
-        if now < (start - timedelta(minutes=avant)):
+        if now < ouverture:
             return Response(
                 {"detail": "Le QR code n’est pas encore actif."},
                 status=status.HTTP_400_BAD_REQUEST
             )
 
         # Optionnel : interdiction après fin + marge
-        if now > (end + timedelta(minutes=self.ALLOW_AFTER_MIN)):
+        if now > fermeture:
             return Response(
                 {"detail": "Le QR code a expiré."},
                 status=status.HTTP_400_BAD_REQUEST
@@ -376,7 +374,16 @@ class UpcomingEventsView(generics.ListAPIView):
             return Evenement.objects.none()
 
         now = timezone.now()
-        qs = Evenement.objects.select_related("eglise", "type").filter(eglise_id=fidele.eglise_id)
+        # Son assemblée, plus les événements auxquels il est invité (autre assemblée, national) ; un événement
+        # « sur invitation » n'apparaît qu'aux invités.
+        from invitations.models import CampagneInvitation, Invitation
+        invites = (Invitation.objects.filter(fidele=fidele, envoyee_le__isnull=False)
+                   .exclude(statut=Invitation.Statut.ANNULEE).values("evenement_id"))
+        reserves = (CampagneInvitation.objects.filter(acces=CampagneInvitation.Acces.INVITATION)
+                    .exclude(statut=CampagneInvitation.Statut.ANNULEE).values("evenement_id"))
+        qs = (Evenement.objects.select_related("eglise", "type")
+              .filter(Q(eglise_id=fidele.eglise_id) | Q(pk__in=invites))
+              .exclude(Q(pk__in=reserves) & ~Q(pk__in=invites)))
         if self.scope == "upcoming":
             try:
                 days = int(self.request.query_params.get("days", DEFAULT_HORIZON_DAYS))
@@ -577,8 +584,11 @@ class DeviceViewSet(viewsets.ModelViewSet):
             return Response({'token': ['Ce champ est obligatoire.']}, status=status.HTTP_400_BAD_REQUEST)
         if platform not in ('android', 'ios'):
             return Response({'platform': ['Valeur invalide.']}, status=status.HTTP_400_BAD_REQUEST)
-        device, created = Device.objects.update_or_create(
-            token=token, defaults={'user': request.user, 'platform': platform})
+        defaults = {'user': request.user, 'platform': platform}
+        version = str(request.data.get('app_version') or '').strip()[:20]
+        if version:  # absente des versions antérieures à 1.14.0 : valeur conservée
+            defaults['app_version'] = version
+        device, created = Device.objects.update_or_create(token=token, defaults=defaults)
         return Response(DeviceSerializer(device).data,
                         status=status.HTTP_201_CREATED if created else status.HTTP_200_OK)
 

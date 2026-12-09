@@ -57,6 +57,8 @@ class Device(models.Model):
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='devices')
     token = models.CharField(max_length=255, unique=True)  # FCM token
     platform = models.CharField(max_length=20, choices=[('android', 'Android'), ('ios', 'iOS')])
+    # Version de l'application (1.14.0+) : notifications à actions (invitations) ; vide pour les versions antérieures
+    app_version = models.CharField(max_length=20, blank=True, default='')
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
     last_seen = models.DateTimeField(auto_now=True)

@@ -73,6 +73,7 @@ INSTALLED_APPS = [
     "qr_code",
     "eden",
     "event",
+    "invitations",
     "recurrence",
     "fidele",
     "crispy_forms",
@@ -200,6 +201,9 @@ REST_FRAMEWORK = {
         "dj_rest_auth": os.getenv("THROTTLE_AUTH_RATE", "20/min"),
         "qr-scan": os.getenv("THROTTLE_QR_SCAN_RATE", "30/min"),
         "presence": os.getenv("THROTTLE_PRESENCE_RATE", "60/min"),
+        # Invitations : lien personnel et pointage web sans compte (par adresse IP)
+        "invitations_publiques": os.getenv("THROTTLE_INVITATIONS_RATE", "60/min"),
+        "invitations_codes": os.getenv("THROTTLE_INVITATIONS_CODES_RATE", "10/hour"),
         "console-login": os.getenv("THROTTLE_CONSOLE_LOGIN_RATE", "10/min"),
         "communaute-ecriture": os.getenv("THROTTLE_COMMUNAUTE_RATE", "60/hour"),
         "communaute-apercu": os.getenv("THROTTLE_COMMUNAUTE_APERCU_RATE", "120/hour"),
@@ -440,6 +444,11 @@ CELERY_BEAT_SCHEDULE = {
         "task": "event.tasks.suivre_presences",
         "schedule": crontab(minute="*/5"),
     },
+    # Invitations et mobilisation : envois échus (invitations, relances, rappels, e-mails) et remerciements
+    "invitations-cycle": {
+        "task": "invitations.tasks.cycle",
+        "schedule": crontab(minute="*/5"),
+    },
     "vision-notification-parole": {
         "task": "vision.tasks.notifier_paroles",
         "schedule": crontab(minute="*/15"),
@@ -492,6 +501,8 @@ PAYSTACK_PUBLIC_KEY = 'pk_live_xxx'
 PAYSTACK_BASE_URL = 'https://api.paystack.co'
 PAYSTACK_ALLOWED_CURRENCIES = {"XOF", "NGN"}  # adapte
 SITE_URL = os.environ.get("SITE_URL", "https://administration.abmci.com/api")  # pour callback web
+# Origine publique des liens d'e-mail, QR et pass (invitations) ; vide : déduite de SITE_URL
+URL_PUBLIQUE = os.environ.get("URL_PUBLIQUE", "")
 PAYSTACK_IPS_WHITELIST = {
     # Optionnel: adresses IP Paystack (si tu sécurises par IP à l’ELB/Nginx)
 }

@@ -195,7 +195,9 @@ class ConsolePresenceTests(TestCase):
         self.assertEqual(s["pointage"], "ouvert")
         self.assertEqual(s["compteurs"], {"detectes": 2, "en_attente": 1, "sortis": 0, "confirmes_apres_detection": 1,
                                           "confirmes_total": 1, "refus": 0, "taux_confirmation": 50})
-        self.assertTrue(self.api.get(url + "qr/").json()["contenu"].startswith("ABMCI1:"))
+        contenu = self.api.get(url + "qr/").json()["contenu"]  # adresse lisible par l'appareil photo
+        self.assertIn(f"/q/{self.ev.code}?d=", contenu)
+        self.assertEqual(presence.verifier_qr(contenu), self.ev.code)
         fcm.reset_mock()
         with self.captureOnCommitCallbacks(execute=True):
             self.api.put(url, {"latitude": LAT, "longitude": LON, "actif": False}, format="json")

@@ -67,6 +67,8 @@ export const routes: RouteObject[] = [
       { path: "eglise", ...page(() => import("@/features/eglise/EglisePage")) },
       { path: "eglise/:code", ...page(() => import("@/features/eglise/RubriquePage")) },
       { path: "i/:jeton", ...page(() => import("@/features/invitation/InvitationPage")) },
+      { path: "invitation/:jeton", ...page(() => import("@/features/invitations/InvitationEvenementPage")) },
+      { path: "presence/:code", ...page(() => import("@/features/invitations/PresencePage")) },
       // Lien permanent d'une publication (partage) : public sans compte, sinon espace membre
       { path: "p/:id", ...page(() => import("@/features/espace/PublicationPubliquePage")) },
       { path: "vision/:id", ...page(() => import("@/features/vision/ThemePage")) },
@@ -101,6 +103,7 @@ export const routes: RouteObject[] = [
           { path: "rendez-vous", ...page(() => import("@/features/espace/RendezVousPage")) },
           { path: "parcours", ...page(() => import("@/features/espace/ParcoursPage")) },
           { path: "journal", ...page(() => import("@/features/espace/JournalPage")) },
+          { path: "invitations", ...page(() => import("@/features/espace/InvitationsPage")) },
           { path: "salons", ...page(() => import("@/features/espace/SalonsPage")) },
           { path: "salons/:id", ...page(() => import("@/features/salons/SalonPage")) },
           { path: "solidarite", ...page(() => import("@/features/espace/SolidaritePage")) },

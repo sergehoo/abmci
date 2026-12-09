@@ -43,7 +43,9 @@ def apercu_autorise(user):
 
 def evenements_publics():
     """Événements publiés (une occurrence hérite de la publication de sa série)."""
-    return (Evenement.objects.filter(Q(public=True) | Q(parent__public=True))
+    from invitations.models import CampagneInvitation
+    reserves = CampagneInvitation.objects.filter(acces=CampagneInvitation.Acces.INVITATION).values("evenement_id")
+    return (Evenement.objects.filter(Q(public=True) | Q(parent__public=True)).exclude(pk__in=reserves)
             .select_related("eglise", "type"))
 
 

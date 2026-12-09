@@ -22,10 +22,6 @@ type CommandeConsole = { id: number; reference: string; statut: string; statut_l
 type Scan = { resultat: string; message: string; ok: boolean; categorie?: string; titulaire?: string; code?: string; scanne_le?: string };
 type Controle = { entres: number; attendus: number; derniers: { resultat: string; date: string; controleur: string; code: string | null; categorie: string | null }[] };
 
-declare global {
-  interface Window { BarcodeDetector?: new (o: { formats: string[] }) => { detect: (s: CanvasImageSource) => Promise<{ rawValue: string }[]> } }
-}
-
 function NouvelleCategorie({ evenement }: { evenement: number }) {
   const qc = useQueryClient();
   const toast = useToast();

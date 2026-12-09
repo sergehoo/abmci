@@ -116,3 +116,5 @@ uvicorn
 websockets==15.0.1  # requis par Uvicorn pour servir les WebSockets (messagerie temps réel)
 anthropic>=1.17,<2
 httpx2==2.16.2  # dépendance du SDK anthropic, épinglée au-delà des correctifs (PYSEC-2026-3846…)
+et-xmlfile==2.0.0
+openpyxl==3.1.5

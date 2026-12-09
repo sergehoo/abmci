@@ -241,6 +241,11 @@ def confirmer(fidele, evenement):
     detection.etat, detection.confirmee_le, detection.stop_envoye = DetectionPresence.Etat.CONFIRMEE, maintenant, True
     detection.save(update_fields=["etat", "confirmee_le", "stop_envoye", "updated_at"])
     notifier_stop([fidele.user_id], evenement, "confirmee")
+    try:  # rappels et relances d'invitation arrêtés eux aussi
+        from invitations.services import sur_presence_confirmee
+        sur_presence_confirmee(fidele, evenement)
+    except Exception:
+        logger.exception("Arrêt des rappels d'invitation non effectué")
 
 
 # ------------------------------------------------------------------------------------------------ FCM silencieux
@@ -314,11 +319,54 @@ def _signature(code, pas):
     return hmac.new(cle, f"{code}:{pas}".encode(), hashlib.sha256).hexdigest()[:20]
 
 
+SCAN_AVANT_MIN = 15  # pointage possible 15 min avant le début (ou à l'ouverture de la zone)…
+SCAN_APRES_MIN = 6 * 60  # … et jusqu'à 6 h après la fin
+
+
+def fenetre_scan(evenement):
+    """Fenêtre de pointage (scan dans l'application, page web, pass à l'accueil) : mêmes règles partout."""
+    zone = zone_de(evenement)
+    avant = max(SCAN_AVANT_MIN, zone.ouverture_min if zone is not None and zone.actif else 0)
+    return (evenement.date_debut - timedelta(minutes=avant),
+            evenement.date_fin + timedelta(minutes=SCAN_APRES_MIN))
+
+
+def url_qr(evenement, pas=None, signature=None):
+    """Adresse encodée dans le QR de l'événement : lisible par l'appareil photo (page web ou application)."""
+    from django.conf import settings
+    base = (getattr(settings, "URL_PUBLIQUE", "") or settings.SITE_URL.rsplit("/api", 1)[0]).rstrip("/")
+    return f"{base}/q/{evenement.code}" + (f"?d={pas}.{signature}" if pas is not None else "")
+
+
 def qr_dynamique(evenement, instant=None):
-    """Contenu du QR affiché sur place : « ABMCI1:<code>:<pas>:<signature> », renouvelé toutes les 30 s."""
+    """QR affiché sur place, renouvelé toutes les 30 s : adresse /q/<code>?d=<pas>.<signature> (lisible par
+    l'appareil photo ; la forme « ABMCI1:<code>:<pas>:<signature> » reste acceptée)."""
     pas = int((instant or time.time()) // QR_PAS_S)
-    return {"contenu": f"ABMCI1:{evenement.code}:{pas}:{_signature(evenement.code, pas)}",
+    return {"contenu": url_qr(evenement, pas, _signature(evenement.code, pas)),
             "expire_dans": QR_PAS_S - int((instant or time.time()) % QR_PAS_S)}
+
+
+def lire_qr(contenu):
+    """(code, pas, signature) d'un contenu de QR d'événement : adresse /q/<code>[?d=<pas>.<sig>], forme
+    « ABMCI1:… » ou code seul ; (None, None, None) si illisible."""
+    import re
+    from urllib.parse import parse_qs, urlparse
+    texte = str(contenu or "").strip()
+    if texte.startswith("ABMCI1:"):
+        try:
+            _p, code, pas, signature = texte.split(":")
+            return code, int(pas), signature
+        except ValueError:
+            return None, None, None
+    if texte.startswith("http"):
+        u = urlparse(texte)
+        m = re.search(r"/q/(EV\d+)/?$", u.path)
+        if not m:
+            return None, None, None
+        d = (parse_qs(u.query).get("d") or [""])[0]
+        pas, _, signature = d.partition(".")
+        return m.group(1), (int(pas) if pas.isdigit() and signature else None), (signature or None)
+    return (texte, None, None) if re.fullmatch(r"EV\d+", texte) else (None, None, None)
 
 
 def qr_svg(contenu, taille_mm=None):
@@ -338,12 +386,10 @@ def qr_svg(contenu, taille_mm=None):
 
 def verifier_qr(contenu, instant=None):
     """Code de l'événement si le QR dynamique est authentique et récent, sinon None."""
-    try:
-        prefixe, code, pas, signature = str(contenu).strip().split(":")
-        pas = int(pas)
-    except ValueError:
+    code, pas, signature = lire_qr(contenu)
+    if code is None or pas is None or not signature:
         return None
     actuel = int((instant or time.time()) // QR_PAS_S)
-    if prefixe != "ABMCI1" or not (actuel - QR_VALIDITE_PAS < pas <= actuel + 1):
+    if not (actuel - QR_VALIDITE_PAS < pas <= actuel + 1):
         return None
     return code if hmac.compare_digest(signature, _signature(code, pas)) else None

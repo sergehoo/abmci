@@ -53,6 +53,7 @@ export function EvenementFormPage() {
   // Bannière : envoyée après l'enregistrement de l'événement (point d'accès dédié, image réencodée côté serveur)
   const [banniere, setBanniere] = useState<File | null>(null);
   const [retirerBanniere, setRetirerBanniere] = useState(false);
+  const [inviter, setInviter] = useState(false);
   const [apercu, setApercu] = useState<string | null>(null);
   useEffect(() => {
     if (!banniere) { setApercu(null); return; }
@@ -119,7 +120,7 @@ export function EvenementFormPage() {
       qc.invalidateQueries({ queryKey: ["evenements-calendrier"] });
       qc.setQueryData(["evenement", r.id], r);
       toast.success(creation ? (r.is_recurrent ? "Événement créé : les dates de la série sont générées." : "Événement créé.") : "Événement enregistré.");
-      navigate(`/evenements/${r.id}`);
+      navigate(inviter ? `/evenements/${r.id}?onglet=invitations` : `/evenements/${r.id}`);
     } catch (err) {
       if (err instanceof ApiError && Object.keys(err.fields).length) {
         for (const [champ, msg] of Object.entries(err.fields)) {
@@ -202,6 +203,18 @@ export function EvenementFormPage() {
           </label>
           <p className="text-xs text-subtle">
             Visible sans compte et partageable (titre, dates, lieu, description, bannière). Pour une série, publier l'événement d'origine publie toutes ses dates.
+          </p>
+        </div>
+      </Card>
+      <Card>
+        <CardHeader><CardTitle>Invitations et mobilisation</CardTitle></CardHeader>
+        <div className="space-y-1 px-5 pb-5">
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" className="size-4 accent-(--primary)" checked={inviter} onChange={(e) => setInviter(e.target.checked)} />
+            Préparer les invitations après l'enregistrement
+          </label>
+          <p className="text-xs text-subtle">
+            Membres (groupes, départements, assemblées, toute la communauté) et invités externes par e-mail, message et verset, rappels automatiques, suivi des réponses et des présences.
           </p>
         </div>
       </Card>

@@ -188,7 +188,10 @@ class Evenement(models.Model):
         récurrente a un QR code distinct (chaque enfant possède son propre
         `code` via `default=eventcode` à l'instanciation).
         """
-        payload = data or self.code
+        # Adresse /q/<code> : lisible par l'appareil photo (page web de pointage ou application) ; les
+        # applications 1.13.0 et antérieures la lisent aussi (code d'événement retrouvé en fin d'adresse).
+        from event.presence import url_qr
+        payload = data or url_qr(self)
         image_data = generate_qr_code(payload)
 
         # On peut écrire directement les bytes PNG : pas besoin du round-trip
