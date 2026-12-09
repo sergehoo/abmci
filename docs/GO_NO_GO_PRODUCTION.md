@@ -10,10 +10,9 @@ salons LiveKit et Bible synchronisée, notifications, présence intelligente, ba
 **NO-GO pour la publication de la 1.14.0 sur le Play Store aujourd'hui.** Aucun défaut bloquant ne subsiste dans
 le code (toutes les suites sont vertes, 7 anomalies corrigées), mais les conditions de GO ne sont pas remplies :
 
-1. **Backend non déployé** depuis `6060da1` : sans lui, la présence intelligente, la bannière, l'affiche A4,
-   `/telecharger/` et le lancement des thèmes de jour n'existent pas en production. L'application 1.14.0 se comporte
-   correctement face à ce serveur (vérifié : message, aucune demande de position), mais la fonctionnalité phare et la
-   déclaration Google Play de localisation en arrière-plan n'ont alors pas d'objet.
+1. ~~Backend non déployé~~ → **déployé le 9/12 à 16:45** (`9efb284`, coupure ≈ 2 min) : présence, bannière, affiche
+   A4, `/telecharger/` et lancement des thèmes de jour sont en ligne (contrôles du § 6). Reste à configurer une zone
+   de présence réelle pour valider la fonctionnalité en production.
 2. **Vision spirituelle inactive en production** : ni thème de l'année ni thème du mois, Parole du jour remplacée
    par l'ancien verset aléatoire. Le thème **2027** doit être saisi et validé avant le 1er janvier.
 3. **Services externes non validés en réel** : push FCM (ouverte, arrière-plan, verrouillée, fermée, liens profonds),
@@ -30,7 +29,7 @@ interne Play, puis production.
 | Aucun bug bloquant ou majeur dans le code | ✅ | 7 anomalies corrigées et testées (§ 10 du rapport) |
 | Aucune vulnérabilité critique ou haute | ✅ | `npm audit` 0, `pip-audit` 0, `check --deploy` propre |
 | Aucun écran, bouton ou point d'accès orphelin | ✅ | 35 cartes Découvrir, 18 entrées Profil, 45 + 23 routes console, 39 routes portail ; états vides explicites |
-| 100 % des fonctionnalités accessibles **en production** | ❌ | backend non déployé (A2), Vision inactive (A1) |
+| 100 % des fonctionnalités accessibles **en production** | ⚠️ | backend déployé le 9/12 (A2 résolue) ; Vision inactive (A1) |
 | Services externes validés en réel | ❌ | FCM, LiveKit multi-participants, iOS : NON VALIDÉS |
 | Compatibilité avec la version du Store (1.13.0) | ✅ | migration additive (3 tables) ; anciens points d'accès inchangés ; scan QR par code fixe conservé tant que le **QR dynamique** n'est pas activé sur l'événement (désactivé par défaut) |
 | Mise à jour depuis la version du Store | ✅ | 1.13.0 → 1.14.0 sur le Samsung : session conservée |
@@ -38,10 +37,9 @@ interne Play, puis production.
 
 ## 3. Étapes pour passer à GO (chacune soumise à votre validation)
 
-1. **Pousser** les commits (abmci `90ee895` → `fcea8b3`, alliance_connect `23c961e` → `640f03d`) sur `v2/lot10`
-   et `main`.
-2. **Déployer** le backend : `bash scripts/mise_a_jour_prod.sh` (migration `event/0007`, additive), puis vérifier
-   `/api/v2/presence/zones/` (401 attendu, plus 404) et `/telecharger/` (200).
+1. ✅ **Pousser** : abmci `6060da1..9efb284` sur `main` et `v2/lot10` ; alliance_connect `v2/lot10` (`07d49c7`) et
+   `main` (fusion `0cfdc2e`, sans réécriture).
+2. ✅ **Déployer** le backend (`scripts/mise_a_jour_prod.sh`, 9/12 16:43-16:45) — contrôles au § 6.
 3. **Diagnostiquer puis activer la Vision** (§ 4, commande 1) ; saisir et faire valider dans la console le thème
    2026 (ou le laisser) et **le thème 2027 + janvier 2027**, avec le visuel officiel ; importer et valider le
    référentiel de versets (console → Vision → Référentiel).
@@ -78,6 +76,26 @@ cd /home/ubuntu/abmci && docker compose exec -T abmciweb python manage.py shell 
   console reste immédiat.
 - **Texte LSG** : 327 versets avec ponctuation collée (dont 11 « eton ») — correction de données à préparer.
 - **Connais ton Église** : contenu à importer (`importer_connais_ton_eglise`) puis à publier dans la console.
+
+## 6. Contrôles après déploiement (9 décembre 2026, 16:45, lecture seule)
+
+| Contrôle | Résultat |
+|---|---|
+| `/healthz/profond` | ✅ 200 — base, cache, stockage privé `ok` |
+| Racine → console ; `/api/v2/bible/versions/` | ✅ 302 → `/console/` ; 200 |
+| `/api/v2/presence/zones/`, `/api/v2/presence/signal/`, `/api/v2/vision/accueil/` | ✅ 401 (point d'accès présent, connexion exigée ; 404 avant) |
+| `/api/v2/console/evenements/<id>/presence/`, `…/affiche-presence.pdf` | ✅ 403 sans session (présents) |
+| `/telecharger/` (lien de l'affiche A4) | ✅ 302 → fiche Play Store |
+| Console compilée | ✅ page Événement avec zone de présence (Leaflet), supervision, affiche A4 ; formulaire avec bannière |
+| Application 1.14.0 sur le Samsung (production) | ✅ accueil, agenda, fiche « Alliance de Bénédiction 2027 » sans erreur |
+| Coupure de service | ≈ 2 min (502 puis 404 Traefik le temps du contrôle de santé du nouveau conteneur) |
+| Celery Beat (tâches `presence-suivi`, `vision-lancement-themes`) | ⏳ à confirmer par la commande ci-dessous |
+
+Lecture seule — tâches planifiées enregistrées après le redémarrage de Celery Beat :
+
+```bash
+cd /home/ubuntu/abmci && docker compose exec -T abmciweb python manage.py shell -c "from django_celery_beat.models import PeriodicTask as P; print(list(P.objects.filter(name__in=['presence-suivi','vision-lancement-themes','vision-notification-parole']).values_list('name','enabled','last_run_at')))"
+```
 
 ---
 

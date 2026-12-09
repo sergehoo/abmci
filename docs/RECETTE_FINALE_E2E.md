@@ -21,7 +21,7 @@ collective ni modification de données) ; paiements simulés uniquement ; tout t
 | Résultat | Nombre | Détail |
 |---|---|---|
 | ✅ Validé (local et/ou production lecture seule) | voir matrice | Tous les écrans et parcours de l'application, de la console et du portail ; présence intelligente sur appareil réel (faux GPS) |
-| 🛠️ Anomalies corrigées pendant la recette | 7 | § 7 — testées, commitées, **non déployées** |
+| 🛠️ Anomalies corrigées pendant la recette | 7 | § 10 — testées, commitées, poussées ; backend **déployé le 9/12 à 16:45** |
 | ⚠️ Anomalies ouvertes (exploitation / données) | 4 | § 8 — actions en production à valider |
 | ❌ NON VALIDÉ | 9 | § 9 — FCM réel, iOS, redémarrage, LiveKit multi-participants en production, etc. |
 
@@ -81,7 +81,7 @@ Légende : ✅ validé · ⚠️ validé avec réserve · ❌ NON VALIDÉ · —
 |---|---|
 | Pages publiques et espace membre | ✅ 39 routes, aucune erreur d'API ni page vide |
 | Page publique d'un thème (`/portail/vision/<id>`) | ✅ thème du mois décembre 2026 : titre, passages, exhortation, credo |
-| Téléchargement de l'application (`/telecharger/`) | ✅ local ; ❌ 404 en production (non déployé) |
+| Téléchargement de l'application (`/telecharger/`) | ✅ local ; ✅ production après déploiement (302 → Play Store) |
 
 ## 5. Présence intelligente (géorepérage)
 
@@ -102,7 +102,7 @@ Légende : ✅ validé · ⚠️ validé avec réserve · ❌ NON VALIDÉ · —
 | Redémarrage du téléphone | ❌ NON VALIDÉ | le Samsung est protégé par code (jamais saisi) |
 | Limites iOS (20 régions) | ❌ NON VALIDÉ | pas d'appareil iOS ; plafond serveur 18 zones (test) |
 | Limites Android (100 zones / application) | ✅ | plafond serveur 18 zones, horizon 24 h |
-| Production | ❌ NON VALIDÉ | API absente (404) tant que le backend n'est pas déployé ; comportement de l'application face au 404 ✅ |
+| Production | ❌ NON VALIDÉ | API déployée le 9/12 (401 sans connexion) ; aucune zone configurée sur un événement réel ; comportement de l'application face au 404 (avant déploiement) ✅ |
 | Confidentialité | ✅ | position non conservée (distance arrondie seulement), validation uniquement par QR |
 
 Dossier Google Play : `alliance_connect/docs/PLAY_LOCALISATION_ARRIERE_PLAN.md` (justification FR/EN, texte de
@@ -136,7 +136,7 @@ déclaration, Data Safety, scénario vidéo).
 | # | Gravité | Anomalie | Action proposée (validation requise) |
 |---|---|---|---|
 | A1 | Majeure | Vision spirituelle non active en production : aucune carte de thème, Parole du jour = ancien verset aléatoire (ex. Jean 8:15) | Diagnostic lecture seule (GO/NO-GO § 4), puis initialisation et validation pastorale dans la console |
-| A2 | Majeure | Backend non déployé depuis `6060da1` : présence, bannière, affiche A4, page `/telecharger/`, lancement des thèmes de jour | Déploiement autorisé + `migrate` (event 0007, additive) **avant** la publication de la 1.14.0 |
+| A2 | ~~Majeure~~ Résolue | Backend non déployé depuis `6060da1` | ✅ poussé et déployé le 9/12 à 16:45 (`9efb284`), contrôles dans GO/NO-GO § 6 |
 | A3 | Mineure | « Connais ton Église » sans rubrique publiée | `importer_connais_ton_eglise --simulation` puis import ; publication éditoriale dans la console |
 | A4 | Mineure | Texte LSG : 327 versets / 31 170 avec ponctuation collée, dont 11 « eton » (« et on ») | correction de données à préparer et valider |
 
@@ -148,7 +148,7 @@ déclaration, Data Safety, scénario vidéo).
 4. iOS (pas d'appareil ; identifiant de bundle App Store à confirmer).
 5. LiveKit avec plusieurs participants **réels** en production (audio bidirectionnel, micros, modération, délégation,
    Bible synchronisée) — validé seulement en local le 29/11 (4 participants).
-6. Présence intelligente en production (API non déployée).
+6. Présence intelligente en production : API déployée le 9/12, parcours réel (zone configurée, arrivée sur le lieu, scan) à faire.
 7. 4G (anomalie MTN du 29/11 non revérifiée).
 8. Build release signée de la 1.14.0 (à lancer seulement après GO).
 9. Vidéo de démonstration Google Play (scénario prêt, tournage à faire sur le lieu réel).
