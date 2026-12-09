@@ -168,3 +168,57 @@ déclaration, Data Safety, scénario vidéo).
 | alliance_connect | `a99e703` | Connais ton Église : état vide avec contacts |
 | alliance_connect | `15d50d8` | Présence : pas de demande de position si le serveur ne la propose pas |
 | alliance_connect | `640f03d` | Présence : file hors ligne, rejet définitif abandonné |
+
+## 11. Invitations et mobilisation — membres et invités externes (9/12, soir)
+
+Nouveau module (serveur `invitations`, console, portail, application). **Local uniquement, non déployé.**
+Recette réelle : navigateur (console, portail, e-mails capturés en fichiers) et Samsung (1.14.0 de recette locale,
+compte de recette `mobile.fidele`), sur l'événement local « Alliance de Bénédiction 2027 » (pointage ouvert à 18:15).
+
+### 11.1 Tests automatisés
+
+| Suite | Résultat |
+|---|---|
+| Django (complète, base neuve) | ✅ 440/440 (dont 17 tests du module : ciblage, RBAC, push/e-mail, rappels, plage silencieuse, fréquence, modification, annulation, lien public, pass, pointage web, QR adresse, ancienne application, rattachement, import CSV/Excel, KPI, agenda, versets, IA) |
+| Console (Vitest) | ✅ 49/49 (dont onglet invitations, accueil, non-régression de la saisie) |
+| Portail (Vitest) | ✅ 59/59 (dont « aucune réponse à l'ouverture du lien », pointage par code) |
+| Flutter | ✅ 161/161 (lecture des QR, routage, API, écran d'invitation) |
+
+### 11.2 Parcours E2E réels
+
+| Étape | Résultat | Preuve |
+|---|---|---|
+| Console : ciblage d'un membre (recherche) + ajout d'un invité externe, aperçu (2 destinataires : 1 membre, 1 externe) | ✅ | navigateur |
+| Modèle de message, versets contextuels (thème du mois, thème de l'année, Avent), prévisualisation, validation | ✅ | navigateur |
+| Envoi par le moteur (Beat simulé toutes les 30 s) : 1 push membre (FCM non configuré en local → journalisé), 1 e-mail externe | ✅ | journal des envois |
+| Carton e-mail HTML : rendu mobile, logo, visuel, message, verset, organisateur, dates, lieu + itinéraire, boutons, agenda, application facultative, en-têtes de désinscription RFC 8058 | ✅ | `email_invitation.html` rendu à 375 px |
+| Lien personnel ouvert (`?choix=acceptee`) : **aucune réponse enregistrée**, seulement « vue » ; réponse après « Confirmer ma réponse » (POST) | ✅ | base : `en_attente` puis `acceptee` |
+| Pass PDF personnel (QR signé, nom, mention non transférable) | ✅ | `pass.png` |
+| Relances / rappels : membre sans réponse J+1, J+3 ; externe accepté → relances annulées, 5 rappels J-7…H-30 ; H-3 en plage silencieuse reporté | ✅ | planning en base |
+| Rappel J-7 échu → e-mail « C'est dans 7 jours » ; relance J+1 membre → push | ✅ | e-mail capturé, journal |
+| Inscription ultérieure avec l'adresse de l'invité : **aucun rattachement avant vérification** ; après vérification, 2 invitations rattachées (statut et inscription conservés) | ✅ | API membre |
+| Samsung : bandeau « 2 invitations attendent votre réponse », « Mes invitations », fiche, Accepter → inscrit sans présence, centre de notifications → fiche, Décliner → relance restante annulée | ✅ | captures `docs/captures/recette-finale/invitations-*` |
+| Samsung : QR de l'événement lu par l'appareil photo (lien `…/q/<code>`) → présence confirmée, rappels arrêtés | ✅ | base : présent, 0 rappel prévu |
+| Console « Accueil » : pass scanné → « Présence enregistrée », second scan → « Déjà pointé » (heure du premier) ; pointage refusé avant l'ouverture | ✅ | navigateur |
+| Page web du QR, sans compte : code à usage unique par e-mail → « Présence confirmée » (visiteuse sans invitation, événement ouvert) | ✅ | navigateur |
+| KPI console : 2 invités, 2 acceptés, 2 présents, mobilisation et participation 100 %, envois push/e-mail, pointage 2 membres + 1 externe | ✅ | API console |
+
+### 11.3 Défauts trouvés par la recette et corrigés
+
+| Défaut | Correctif |
+|---|---|
+| Console : un rechargement en arrière-plan effaçait la saisie (cible retirée) | formulaire initialisé une seule fois + test de non-régression (échoue sur l'ancienne version) — `5f78319` |
+| Double salutation (« Bonjour Paul » + « Cher(e) Paul ») dans l'e-mail et la page | salutation ajoutée seulement si le message ne nomme pas déjà l'invité — `5f78319` |
+| Pages `/portail/invitation/…` et `/portail/presence/…` servies en 404 (application affichée ensuite) | routes déclarées, 200, `noindex` — `5f78319` |
+| Pass PDF de 528 Ko | logo réduit : 68 Ko — `5f78319` |
+| Application : « Page introuvable » par-dessus l'écran de présence ouvert par lien (routage d'URL intégré de Flutter) | routage intégré désactivé (Android, iOS) — `c88fe77` |
+
+### 11.4 NON VALIDÉ (module invitations)
+
+1. Notification push **riche à actions** (visuel, Accepter / Peut-être / Décliner) affichée par le téléphone : FCM non
+   configuré en local (le code d'affichage et d'action est testé ; le parcours réel exige FCM de production).
+2. iOS (catégorie de notification, liens).
+3. Délivrabilité réelle des e-mails (SMTP de production, SPF/DKIM, filtres anti-spam).
+4. Caméra de la console sur téléphone (BarcodeDetector) : pointage testé par saisie / lecteur.
+5. Proposition d'exhortation par l'IA avec une vraie clé (refus des citations testé).
+6. Import Excel par l'interface (testé par l'API et les tests ; CSV et XLSX).

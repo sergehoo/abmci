@@ -21,6 +21,18 @@ le code (toutes les suites sont vertes, 7 anomalies corrigées), mais les condit
 **GO conditionnel** dès que les étapes du § 3 sont faites et vertes : build release signée (AAB), piste de test
 interne Play, puis production.
 
+### Ajout du 9 décembre (soir) : invitations et mobilisation
+
+Module complet (membres et invités externes) **testé localement, non poussé ni déployé** : détail et résultats
+dans `RECETTE_FINALE_E2E.md` § 11. Il ajoute une migration additive (`invitations/0001`, `fidele/0011`
+`Device.app_version`), une dépendance (`openpyxl`), une tâche Celery Beat (`invitations-cycle`, 5 min) et des
+adresses publiques (`/q/<code>`, `/pass/<jeton>`, `/portail/invitation/…`, `/portail/presence/…`). Avant toute
+mise en production : SMTP de production vérifié (expéditeur, SPF/DKIM), `URL_PUBLIQUE` facultatif (déduit de
+`SITE_URL`), redémarrage de Celery Beat (fait par `mise_a_jour_prod.sh`), puis
+`python manage.py regenerer_qr_evenements` pour les QR PNG des événements à venir (les QR déjà imprimés restent
+valables pour l'application). Compatibilité 1.13.0 : notifications classiques pour ses appareils, scan du QR
+adresse par une route de repli.
+
 ## 2. Critères
 
 | Critère | État | Preuve |
