@@ -1,4 +1,5 @@
-import { screen, waitFor } from "@testing-library/react";
+import { focusManager } from "@tanstack/react-query";
+import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { routes } from "@/app/routes";
@@ -55,6 +56,30 @@ describe("Invitations et mobilisation", () => {
     const enregistrement = appels.find((a) => a.body) as { body: { cibles: unknown[]; versets: string[] } };
     expect(enregistrement.body.cibles).toEqual([{ type: "groupe", id: 7 }]);
     expect(enregistrement.body.versets).toEqual(["Jean 4:35"]);
+  });
+
+  it("une saisie en cours survit au rechargement de la campagne (retour du focus)", async () => {
+    let lectures = 0;
+    mockApi((url) => {
+      if (url.endsWith("/console/session/")) return { body: gestion };
+      if (url.endsWith("/console/evenements/5/")) return { body: ev };
+      if (url.includes("/invitations/versets/")) return { body: { propositions: [] } };
+      if (url.includes("/invitations/destinataires/")) return { body: [{ type: "groupe", id: 7, libelle: "Jeunesse", detail: "" }] };
+      if (url.endsWith("/console/evenements/5/invitations/")) {
+        lectures += 1;  // entre-temps, l'ajout d'un externe a créé la campagne côté serveur
+        return { body: lectures === 1 ? campagne() : campagne({ existe: true, cibles: [{ type: "externe", id: 1, libelle: "Paul Kra" }] }) };
+      }
+      return { body: {} };
+    });
+    renderRoutes(routes, "/evenements/5?onglet=invitations");
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("tab", { name: "Groupes" }));
+    await user.click(await screen.findByRole("button", { name: "Ajouter Jeunesse" }));
+    const avant = lectures;
+    act(() => { focusManager.setFocused(false); focusManager.setFocused(true); });
+    await waitFor(() => expect(lectures).toBeGreaterThan(avant));
+    expect(screen.getByRole("button", { name: "Retirer Jeunesse" })).toBeInTheDocument();
+    focusManager.setFocused(undefined);
   });
 
   it("accueil : le pass scanné enregistre la présence une seule fois", async () => {

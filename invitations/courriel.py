@@ -75,9 +75,9 @@ def contexte(invitation, envoi_type, titre, corps, details_envoi=None):
     paragraphes, boutons, secondaires = [], [], []
     versets, programme = [], []
     if envoi_type == Type.INVITATION:
-        if x.prenom:
-            paragraphes.append(f"Bonjour {x.prenom},")
         message = spirituel.rendre(c.message, v)
+        if x.prenom and x.prenom not in message[:80]:  # le modèle salue déjà l'invité : pas de double salutation
+            paragraphes.append(f"Bonjour {x.prenom},")
         paragraphes += [p.strip() for p in message.split("\n") if p.strip()] or [corps]
         versets, programme = c.versets or [], _programme(ev)
     else:

@@ -151,6 +151,7 @@ class EnvoiTests(Base):
         self.assertIn("Convention de la moisson", html)
         self.assertIn("Levez les yeux", html)
         self.assertIn("choix=acceptee", html)
+        self.assertNotIn("Bonjour Paul", html)  # le message salue déjà l'invité ({prenom}) : une seule salutation
         inv_x = Invitation.objects.get(externe=x)
         self.assertEqual(inv_x.statut, S.EN_ATTENTE)  # aucune réponse sur simple envoi / ouverture
         self.assertIsNotNone(inv_x.envoyee_le)

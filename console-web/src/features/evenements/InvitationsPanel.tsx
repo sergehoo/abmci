@@ -405,13 +405,17 @@ export function InvitationsPanel({ id }: { id: number }) {
   const [onglet, setOnglet] = useState<"preparer" | "suivi" | "stats" | "historique">("preparer");
   const [manuel, setManuel] = useState("");
   const versets = useQuery({ queryKey: ["invitations-versets", id], queryFn: () => api<{ propositions: Verset[] }>(`/console/evenements/${id}/invitations/versets/`), enabled: onglet === "preparer" });
-  useEffect(() => {
-    if (!q.data) return;
-    setF(q.data);
-    const c = q.data;
+  const initialiser = (c: Campagne) => {
+    setF(c);
     setRappels({ relances: (c.relances_sans_reponse ?? c.generaux.relances_sans_reponse).join(", "), rappels: (c.rappels_acceptes ?? c.generaux.rappels_acceptes).join(", "), peut_etre: (c.relances_peut_etre ?? c.generaux.relances_peut_etre).join(", "), perso: c.relances_sans_reponse !== null || c.rappels_acceptes !== null || c.relances_peut_etre !== null });
-    if (c.statut !== "brouillon") setOnglet((o) => (o === "preparer" && c.kpis && c.kpis.invites > 0 ? "suivi" : o));
-  }, [q.data]);
+  };
+  // Le formulaire n'est initialisé qu'une fois : un rechargement en arrière-plan (focus, compteurs) n'écrase
+  // jamais une saisie en cours ; nos propres enregistrements le réinitialisent explicitement.
+  useEffect(() => {
+    if (!q.data || f) return;
+    initialiser(q.data);
+    if (q.data.statut !== "brouillon" && q.data.kpis && q.data.kpis.invites > 0) setOnglet("suivi");
+  }, [q.data]); // eslint-disable-line react-hooks/exhaustive-deps
   if (q.isError) return <Card><CardHeader><CardTitle>Invitations et mobilisation</CardTitle></CardHeader><div className="px-5 pb-5"><ErrorState message={q.error.message} onRetry={() => q.refetch()} /></div></Card>;
   if (!q.data || !f) return <Card><Skeleton className="m-5 h-48" /></Card>;
   const c = q.data;
@@ -428,6 +432,7 @@ export function InvitationsPanel({ id }: { id: number }) {
     try {
       const r = await api<Campagne>(`/console/evenements/${id}/invitations/`, { method: "PUT", body: corps() });
       qc.setQueryData(["invitations", id], r);
+      initialiser(r);
       if (!silencieux) toast.success("Campagne enregistrée.");
       return true;
     } catch (e) { toast.error(erreurDe(e)); return false; }
@@ -441,6 +446,7 @@ export function InvitationsPanel({ id }: { id: number }) {
     try {
       const r = await api<Campagne & { nouvelles: number }>(`/console/evenements/${id}/invitations/valider/`, { method: "POST" });
       qc.setQueryData(["invitations", id], r);
+      initialiser(r);
       toast.success(`${r.nouvelles} nouvelle(s) invitation(s) ${r.envoi === "programme" ? "programmée(s)" : r.envoi === "publication" && !r.evenement_public ? "en attente de la publication de l'événement" : "en cours d'envoi"}.`);
       rafraichir();
       setOnglet("suivi");
@@ -578,7 +584,7 @@ export function InvitationsPanel({ id }: { id: number }) {
         confirmLabel="Valider" onConfirm={valider} />
       <ConfirmDialog open={annuler} onOpenChange={setAnnuler} danger title="Annuler la campagne ?"
         message="Les invitations sont annulées, les rappels arrêtés et les invités déjà notifiés (hors déclinés) sont prévenus." confirmLabel="Annuler la campagne"
-        onConfirm={async () => { const r = await api<Campagne & { prevenus: number }>(`/console/evenements/${id}/invitations/annuler/`, { method: "POST" }); qc.setQueryData(["invitations", id], r); rafraichir(); toast.success(`Campagne annulée : ${r.prevenus} invité(s) prévenu(s).`); }} />
+        onConfirm={async () => { const r = await api<Campagne & { prevenus: number }>(`/console/evenements/${id}/invitations/annuler/`, { method: "POST" }); qc.setQueryData(["invitations", id], r); initialiser(r); rafraichir(); toast.success(`Campagne annulée : ${r.prevenus} invité(s) prévenu(s).`); }} />
       {modeles && <ModelesMessages onClose={() => setModeles(false)} onChoisir={(m) => setF((x) => x && { ...x, titre: m.titre, message: m.corps, modele: m.id ?? null, exhortation_ia: false })} />}
       {parametres && <ParametresMobilisation onClose={() => setParametres(false)} />}
     </Card>

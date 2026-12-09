@@ -34,9 +34,10 @@ def csp(request):
             "style-src 'self' 'unsafe-inline'; font-src 'self' data:; "
             f"connect-src 'self' {ws}; manifest-src 'self'; worker-src 'self'; "
             "frame-src https://www.youtube-nocookie.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'")
-PRIVEES = re.compile(r"^(espace|connexion|inscription|mot-de-passe-oublie|projection)(/|$)")
+PRIVEES = re.compile(r"^(espace|connexion|inscription|mot-de-passe-oublie|projection|invitation|presence)(/|$)")
 TITRES_PRIVES = {"connexion": "Connexion", "inscription": "Créer un compte", "mot-de-passe-oublie": "Mot de passe oublié",
-                 "projection": "Projection — Live Bible"}
+                 "projection": "Projection — Live Bible", "invitation": "Invitation",  # lien personnel d'un invité
+                 "presence": "Confirmer ma présence"}  # QR de l'événement lu par l'appareil photo
 DEBUT_TETE, FIN_TETE = "<!--portail:head-->", "<!--/portail:head-->"
 PRERENDU = "<!--portail:ssr-->"
 

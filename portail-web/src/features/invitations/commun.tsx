@@ -31,7 +31,7 @@ export function CarteInvitation({ inv, prenom }: { inv: Invitation; prenom?: str
           <h1 className="mt-1 text-3xl font-bold tracking-tight">{ev.titre}</h1>
           <Badge className={cn("mt-2", inv.statut === "acceptee" ? "bg-emerald-100 text-emerald-900" : inv.statut === "declinee" || inv.statut === "annulee" ? "bg-red-50 text-red-800" : inv.statut === "peut_etre" ? "bg-amber-100 text-amber-900" : "")}>{STATUTS[inv.statut]}</Badge>
         </div>
-        {prenom && <p className="font-medium">Bonjour {prenom},</p>}
+        {prenom && !inv.message.slice(0, 80).includes(prenom) && <p className="font-medium">Bonjour {prenom},</p>}
         {inv.message && <p className="whitespace-pre-line leading-relaxed text-muted">{inv.message}</p>}
         {inv.versets.map((v) => (
           <blockquote key={v.reference} className="rounded-xl border-l-4 border-primary bg-accent px-4 py-3">

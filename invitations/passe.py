@@ -1,5 +1,6 @@
 """Pass d'entrée personnel (PDF A6 portrait) : QR signé scanné par l'agent d'accueil (console)."""
 import io
+from pathlib import Path
 
 from django.utils import timezone
 from django.utils.text import slugify
@@ -41,8 +42,8 @@ def generer(invitation):
     c.setFillColor(INDIGO_FONCE)
     c.rect(0, H - 22 * mm, L, 22 * mm, stroke=0, fill=1)
     try:
-        c.drawImage(str(affiche.ACTIFS / "logo-abmci.png"), marge, H - 18 * mm, 14 * mm, 14 * mm, mask="auto",
-                    preserveAspectRatio=True)
+        logo = Path(__file__).resolve().parent / "static" / "invitations" / "logo-abmci-160.png"  # léger (pass ~30 Ko)
+        c.drawImage(str(logo), marge, H - 18 * mm, 14 * mm, 14 * mm, mask="auto", preserveAspectRatio=True)
     except OSError:
         pass
     c.setFillColor(white)
