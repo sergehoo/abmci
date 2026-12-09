@@ -211,6 +211,40 @@ class NotificationTests(TestCase):
         self.assertEqual(EnvoiParole.objects.filter(date=date(2026, 7, 14)).count(), 2)
         self.assertEqual(services.notifier_paroles(h(11, 0)), 0)  # au-delà du rattrapage de 3 h : rien de nouveau
 
+    @mock.patch("abmci.notifications.fcm.is_configured", return_value=True)
+    @mock.patch("abmci.notifications.fcm.send_to_topic")
+    def test_passage_2027_lancement_planifie_une_notification_pas_la_nuit(self, envoi, _conf):
+        auteur = make_user("pasteur.vision")
+        annee = theme(2027, titre="Année de la moisson", references=["Jean 4:35"], valide_par=auteur,
+                      publier_fil=True, notifier=True)
+        janvier = theme(2027, 1, titre="Semer dans la foi", valide_par=auteur, publier_fil=True, notifier=True)
+        fevrier = theme(2027, 2, titre="Février", valide_par=auteur, publier_fil=True, notifier=True)
+        h = lambda j, hh, mm=5: timezone.make_aware(datetime.combine(j, time(hh, mm)))
+        # Préparés en décembre : invisibles des membres et non lancés avant le 1er janvier
+        self.assertFalse(services.visibles(date(2026, 12, 31)).filter(annee=2027).exists())
+        self.assertEqual(services.lancer_planifies(h(date(2026, 12, 31), 23)), 0)
+        # 1er janvier : visibles dès minuit, mais aucune notification collective la nuit
+        self.assertEqual(set(services.visibles(date(2027, 1, 1)).filter(annee=2027)), {annee, janvier})
+        with self.captureOnCommitCallbacks(execute=True):
+            self.assertEqual(services.lancer_planifies(h(date(2027, 1, 1), 0)), 0)
+            self.assertEqual(services.lancer_planifies(h(date(2027, 1, 1), 6)), 2)
+        envoi.assert_called_once()  # l'année seule ; janvier publié dans le fil sans seconde notification
+        self.assertEqual(envoi.call_args.args[0], "verse")
+        self.assertEqual(envoi.call_args.kwargs["title"], "Thème de l'année 2027")
+        self.assertEqual(envoi.call_args.kwargs["data"], {"type": "vision", "id": str(annee.pk),
+                                                          "lien": f"alliance://vision/{annee.pk}"})
+        annee.refresh_from_db(); janvier.refresh_from_db()
+        self.assertTrue(annee.publication and janvier.publication)
+        self.assertEqual(janvier.publication.contenu, {"type": "vision", "id": str(janvier.pk)})
+        with self.captureOnCommitCallbacks(execute=True):
+            self.assertEqual(services.lancer_planifies(h(date(2027, 1, 1), 7)), 0)  # une seule fois
+            # 1er février : le thème du mois a sa propre notification, à partir de 6 h
+            self.assertEqual(services.lancer_planifies(h(date(2027, 2, 1), 6)), 1)
+        self.assertEqual(envoi.call_count, 2)
+        self.assertEqual(envoi.call_args.kwargs["title"], "Thème du mois · Février 2027")
+        fevrier.refresh_from_db()
+        self.assertIsNotNone(fevrier.lance_le)
+
     @mock.patch("abmci.notifications.fcm.is_configured", return_value=False)
     def test_envoi_impossible_retente(self, _conf):
         h = timezone.make_aware(datetime(2026, 7, 14, 6, 0))

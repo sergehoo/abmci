@@ -5,9 +5,9 @@ from django.utils import timezone
 
 @shared_task
 def lancer_themes():
-    """Lance (fil + notification, une seule fois) les thèmes validés dont la période a commencé."""
-    from .services import a_lancer, lancer
-    return sum(1 for t in a_lancer().values_list("pk", flat=True) if lancer(t))
+    """Lance (fil + notification, une seule fois, pas la nuit) les thèmes validés dont la période a commencé."""
+    from .services import lancer_planifies
+    return lancer_planifies()
 
 
 @shared_task

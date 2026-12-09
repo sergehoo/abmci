@@ -170,9 +170,27 @@ def a_lancer(maintenant=None):
                                          debut__lte=jour, fin__gte=jour)
 
 
-def lancer(theme_id):
-    """Lancement officiel d'un thème validé (une seule fois) : publication dans le fil puis notification.
-    Retourne True si ce passage a effectué le lancement."""
+def lancer_planifies(maintenant=None):
+    """Tâche horaire : lance les thèmes validés dont la période a commencé, jamais avant l'heure de lancement
+    (VISION_HEURE_LANCEMENT, 6 h par défaut) : aucune notification collective la nuit du 1er du mois. Quand le thème
+    de l'année et celui du mois démarrent le même jour (1er janvier), une seule notification : celle de l'année
+    (le thème du mois est publié dans le fil et visible à l'accueil). Retourne le nombre de thèmes lancés."""
+    maintenant = timezone.localtime(maintenant) if maintenant else timezone.localtime()
+    if maintenant.hour < getattr(settings, "VISION_HEURE_LANCEMENT", 6):
+        return 0
+    annoncees, n = set(), 0
+    for t in a_lancer(maintenant).order_by("niveau", "debut"):  # « annuel » avant « mensuel »
+        seul = not (t.niveau == ThemeSpirituel.Niveau.MENSUEL and t.annee in annoncees)
+        if lancer(t.pk, notifier=seul):
+            n += 1
+            if t.niveau == ThemeSpirituel.Niveau.ANNUEL and t.notifier:
+                annoncees.add(t.annee)
+    return n
+
+
+def lancer(theme_id, notifier=True):
+    """Lancement officiel d'un thème validé (une seule fois) : publication dans le fil puis notification
+    (`notifier=False` : déjà annoncé avec le thème de l'année). Retourne True si ce passage a effectué le lancement."""
     with transaction.atomic():
         theme = ThemeSpirituel.objects.select_for_update().filter(pk=theme_id, lance_le__isnull=True,
                                                                  statut=ThemeSpirituel.Statut.VALIDE).first()
@@ -182,7 +200,7 @@ def lancer(theme_id):
         if theme.publier_fil:
             theme.publication = _publier(theme)
         theme.save(update_fields=["lance_le", "publication"])
-        if theme.notifier:
+        if theme.notifier and notifier:
             transaction.on_commit(lambda: _notifier_lancement(theme.pk))
     vider_cache()
     return True
