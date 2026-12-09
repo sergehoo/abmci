@@ -308,7 +308,7 @@ def presenter_zone(evenement):
     herite = z is not None and z.evenement_id != evenement.pk
     if z is None:
         loc = evenement.eglise.location if evenement.eglise_id and evenement.eglise.location else None
-        return {"existe": False, "actif": False, "latitude": loc.y if loc else None, "longitude": loc.x if loc else None,
+        return {"existe": False, "actif": True, "latitude": loc.y if loc else None, "longitude": loc.x if loc else None,
                 "rayon_m": 150, "libelle_lieu": "", "ouverture_min": 30, "fermeture_min": 90, "rappels": [5, 10, 20],
                 "intervalle_min": 15, "qr_dynamique": False, "herite": False,
                 "source_position": "assemblee" if loc else None}
@@ -403,7 +403,27 @@ class QrDynamiqueView(EvenementBase):
     """QR code dynamique à afficher sur place (renouvelé toutes les 30 s, valable 90 s)."""
 
     def get(self, request, pk):
-        return Response(presence.qr_dynamique(self.objet(pk)))
+        q = presence.qr_dynamique(self.objet(pk))
+        return Response({**q, "svg": presence.qr_svg(q["contenu"])})
+
+
+class AffichePresenceView(EvenementBase):
+    """Affiche A4 « Confirmez votre présence » (PDF) : aperçu dans la console (?telecharger=1 pour télécharger).
+    Même périmètre que la fiche de l'événement (evenements.view sur son assemblée)."""
+
+    def get(self, request, pk):
+        from django.http import HttpResponse
+        from django.views.decorators.clickjacking import xframe_options_sameorigin
+
+        from event import affiche
+        evenement = self.objet(pk)
+        pdf = affiche.generer(evenement, affiche.liens_application(request))
+        reponse = HttpResponse(pdf, content_type="application/pdf")
+        mode = "attachment" if request.query_params.get("telecharger") else "inline"
+        reponse["Content-Disposition"] = f'{mode}; filename="{affiche.nom_fichier(evenement)}"'
+        reponse["Cache-Control"] = "private, no-store"
+        tracer(request, "affiche_presence", evenement, mode=mode)
+        return xframe_options_sameorigin(lambda r: reponse)(request)
 
 
 class ParticipantsView(EvenementBase):

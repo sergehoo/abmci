@@ -63,6 +63,8 @@ urlpatterns = [
     path("console/evenements/<int:pk>/presence/supervision/", evenements.SupervisionPresenceView.as_view(),
          name="evenement-presence-supervision"),
     path("console/evenements/<int:pk>/presence/qr/", evenements.QrDynamiqueView.as_view(), name="evenement-presence-qr"),
+    path("console/evenements/<int:pk>/affiche-presence.pdf", evenements.AffichePresenceView.as_view(),
+         name="evenement-affiche-presence"),
     path("console/evenements/<int:pk>/participants/", evenements.ParticipantsView.as_view(), name="participants"),
     path("console/evenements/<int:pk>/participants/<int:participation>/", evenements.ParticipantDetailView.as_view(),
          name="participant"),

@@ -321,6 +321,21 @@ def qr_dynamique(evenement, instant=None):
             "expire_dans": QR_PAS_S - int((instant or time.time()) % QR_PAS_S)}
 
 
+def qr_svg(contenu, taille_mm=None):
+    """QR code vectoriel (SVG) noir sur blanc, avec la marge de sécurité réglementaire (4 modules)."""
+    import io
+
+    import qrcode
+    import qrcode.image.svg
+    qr = qrcode.QRCode(error_correction=qrcode.constants.ERROR_CORRECT_M, border=4,
+                       image_factory=qrcode.image.svg.SvgPathFillImage)
+    qr.add_data(contenu)
+    qr.make(fit=True)
+    sortie = io.BytesIO()
+    qr.make_image().save(sortie)
+    return sortie.getvalue().decode()
+
+
 def verifier_qr(contenu, instant=None):
     """Code de l'événement si le QR dynamique est authentique et récent, sinon None."""
     try:

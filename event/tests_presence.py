@@ -214,3 +214,43 @@ class ConsolePresenceTests(TestCase):
         with self.captureOnCommitCallbacks(execute=True):
             self.assertEqual(self.api.delete(f"/api/v2/console/evenements/{self.ev.pk}/").status_code, 204)
         self.assertEqual(fcm.call_args.args[1]["raison"], "annulee")
+
+
+class AffichePresenceTests(TestCase):
+    def setUp(self):
+        self.a, self.b = make_eglise("A"), make_eglise("B")
+        self.ev = evenement(self.a, titre="Alliance de Bénédiction 2027")
+        role = AccessRole.objects.create(code="lect-a", name="Lecteur", portee="assemblee", permissions=["evenements.view"])
+        self.u = make_user("lecteur", staff=True)
+        RoleAssignment.objects.create(user=self.u, role=role, eglise=self.a)
+        self.api = APIClient()
+        self.api.force_login(self.u)
+
+    def test_pdf_a4_nom_perimetre_et_qr_existant(self):
+        from event import affiche
+        r = self.api.get(f"/api/v2/console/evenements/{self.ev.pk}/affiche-presence.pdf")
+        self.assertEqual((r.status_code, r["Content-Type"]), (200, "application/pdf"))
+        self.assertEqual(r["Content-Disposition"], 'inline; filename="presence-alliance-de-benediction-2027-A4.pdf"')
+        self.assertEqual(r["X-Frame-Options"], "SAMEORIGIN")  # aperçu dans la console (même origine)
+        self.assertTrue(r.content.startswith(b"%PDF"))
+        self.assertIn(b"/MediaBox [ 0 0 595.2756 841.8898 ]", r.content)  # A4 portrait
+        r = self.api.get(f"/api/v2/console/evenements/{self.ev.pk}/affiche-presence.pdf?telecharger=1")
+        self.assertTrue(r["Content-Disposition"].startswith("attachment;"))
+        autre = evenement(self.b)
+        self.assertEqual(self.api.get(f"/api/v2/console/evenements/{autre.pk}/affiche-presence.pdf").status_code, 404)
+        # Titre très long, sans visuel ni type : aucune erreur, deux lignes au plus
+        taille, lignes = affiche._titre_ajuste("Grande convention nationale de prière, de jeûne et de réveil spirituel "
+                                               "des jeunes et des familles ABMCI " * 3, 186 * 2.8346)
+        self.assertLessEqual(len(lignes), 2)
+        self.assertTrue(lignes[-1].endswith("…"))
+        self.ev.titre = "x" * 200
+        self.assertTrue(affiche.generer(self.ev, {"android": "", "ios": ""}).startswith(b"%PDF"))
+
+    def test_redirection_de_telechargement(self):
+        from rbac.models import ParametresMobile
+        p = ParametresMobile.courant()
+        self.assertEqual(self.client.get("/telecharger/")["Location"], p.url_android)
+        p.url_ios = "https://apps.apple.com/app/id1"
+        p.save()
+        r = self.client.get("/telecharger/", HTTP_USER_AGENT="Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)")
+        self.assertEqual(r["Location"], "https://apps.apple.com/app/id1")

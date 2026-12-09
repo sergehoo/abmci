@@ -31,6 +31,7 @@ from api.views import schema_view, AccountDeletePerformWebhook
 from console.views import console_spa
 from portail.seo import assetlinks_json, portail_spa, robots_txt, sitemap_xml
 from mediatheque.api import podcast_xml
+from event.affiche import telecharger as telecharger_application
 from event.attestations import verifier_attestation
 from billetterie.api import RetourPaiementView
 from academy.certificats import verifier_certificat
@@ -83,6 +84,7 @@ def healthz_profond(request):
 urlpatterns = [
                   path('healthz', healthz, name='healthz'),
                   path('healthz/profond', healthz_profond, name='healthz-profond'),
+                  path('telecharger/', telecharger_application, name='telecharger-application'),
                   path('admin/', admin.site.urls),
                   path('api/v2/', include('console.urls')),
                   path('api/v2/', include('portail.urls')),

@@ -1,3 +1,4 @@
+import { AffichePresence, PresencePanel } from "./PresencePanel";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
 import { ArrowLeft, Award, CalendarRange, Download, Globe, MapPin, Pencil, Printer, Repeat, Trash2, UserPlus, X } from "lucide-react";
@@ -174,6 +175,7 @@ export function EvenementPage() {
   const qc = useQueryClient();
   const toast = useToast();
   const [suppression, setSuppression] = useState(false);
+  const [affiche, setAffiche] = useState(false);
   const q = useQuery({ queryKey: ["evenement", id], queryFn: () => api<EvenementDetail>(`/console/evenements/${id}/`) });
 
   if (q.isPending) return <div className="mx-auto max-w-6xl space-y-4"><Skeleton className="h-32" /><Skeleton className="h-64" /></div>;
@@ -229,15 +231,18 @@ export function EvenementPage() {
             {ev.qr_code && (
               <div className="flex gap-2 print:hidden">
                 <Button size="sm" variant="outline" asChild><a href={ev.qr_code} download={`qr-${ev.code}.png`}><Download /> Télécharger</a></Button>
-                <Button size="sm" variant="outline" onClick={() => window.print()}><Printer /> Imprimer</Button>
+                <Button size="sm" variant="outline" onClick={() => setAffiche(true)}><Printer /> Affiche A4</Button>
               </div>
             )}
           </div>
         </Card>
       </div>
 
+      <div className="print:hidden"><PresencePanel id={ev.id} modifiable={ev.droits.update} /></div>
       <div className="print:hidden"><Programme ev={ev} /></div>
       <div className="print:hidden"><Participants ev={ev} /></div>
+
+      {affiche && <AffichePresence id={ev.id} titre={ev.titre} onClose={() => setAffiche(false)} />}
 
       <ConfirmDialog open={suppression} onOpenChange={setSuppression} danger title="Supprimer cet événement ?"
         message={<>« {ev.titre} » du {formatDate(ev.date_debut)} et ses {ev.participants ?? 0} inscription(s) seront supprimés définitivement.{ev.serie && " Les autres dates de la série sont conservées."}</>}
