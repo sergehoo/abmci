@@ -147,7 +147,9 @@ class CodePresenceView(Publique):
 
 class ConfirmerMembreView(APIView):
     """Membre connecté au portail (sans l'application) : même contrôle du QR sur place et de la fenêtre."""
-    authentication_classes = [SessionAuthentication, JWTCookieAuthentication]
+    # JWT en premier : un jeton expiré renvoie 401 (l'application renouvelle alors sa session) ; avec la session en
+    # premier, DRF répondait 403. Le portail (sans en-tête Authorization) reste authentifié par sa session.
+    authentication_classes = [JWTCookieAuthentication, SessionAuthentication]
     permission_classes = [IsAuthenticated]
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "invitations_publiques"

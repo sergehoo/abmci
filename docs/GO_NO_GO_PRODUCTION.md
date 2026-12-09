@@ -109,6 +109,16 @@ Lecture seule — tâches planifiées enregistrées après le redémarrage de Ce
 cd /home/ubuntu/abmci && docker compose exec -T abmciweb python manage.py shell -c "from django_celery_beat.models import PeriodicTask as P; print(list(P.objects.filter(name__in=['presence-suivi','vision-lancement-themes','vision-notification-parole']).values_list('name','enabled','last_run_at')))"
 ```
 
+## 7. Deuxième déploiement du 9 décembre (18:37) : invitations et mobilisation
+
+`517a718` déployé par `mise_a_jour_prod.sh` (coupure ≈ 1 à 2 min). Contrôles en lecture seule : santé `ok` ; logo
+des e-mails servi (`/static/invitations/…` 200) ; `/portail/invitation/…` et `/portail/presence/…` 200 ;
+lien d'invitation invalide → 410 ; `/q/<code>` → page de pointage ; route de repli de l'application 1.13.0
+présente. **Défaut constaté** : l'API membre des invitations répondait 403 (au lieu de 401) à un jeton expiré,
+ce qui aurait empêché la 1.14.0 de renouveler sa session sur ces écrans (aucun impact sur la 1.13.0, qui ne
+l'appelle pas) → corrigé (commit « Invitations : 401 (et non 403) sur jeton expiré », à déployer) et testé.
+Restent à faire : `regenerer_qr_evenements`, vérification du serveur d'e-mails de production.
+
 ---
 
 # Historique — évaluation du 28-29 novembre 2026 (1.12.0)

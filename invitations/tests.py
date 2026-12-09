@@ -378,6 +378,19 @@ class ExternesTests(Base):
         self.assertEqual([i["id"] for i in app.get("/api/v2/invitations/?periode=toutes").json()], [self.inv.pk])
 
 
+class AuthentificationTests(Base):
+    def test_jeton_expire_401_et_session_du_portail(self):
+        api = APIClient()
+        api.credentials(HTTP_AUTHORIZATION="Bearer jeton.invalide.ou.expire")
+        self.assertEqual(api.get("/api/v2/invitations/compteur/").status_code, 401)  # renouvellement côté application
+        self.assertEqual(APIClient().get("/api/v2/invitations/compteur/").status_code, 401)
+        portail = APIClient(enforce_csrf_checks=True)
+        portail.force_login(self.m1.user)
+        self.assertEqual(portail.get("/api/v2/invitations/compteur/").status_code, 200)
+        self.assertEqual(portail.put("/api/v2/invitations/preferences/", {"rappels": False}, format="json").status_code,
+                         403)  # écriture sans jeton CSRF refusée
+
+
 class QrTests(Base):
     def test_qr_adresse_lu_par_l_ancienne_application(self):
         from event import presence

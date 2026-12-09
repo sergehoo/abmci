@@ -72,7 +72,9 @@ def _mes(user):
 
 class Base(APIView):
     # Application (JWT) et portail web (session, CSRF exigé sur les écritures)
-    authentication_classes = [SessionAuthentication, JWTCookieAuthentication]
+    # JWT en premier : un jeton expiré renvoie 401 (l'application renouvelle alors sa session) ; avec la session en
+    # premier, DRF répondait 403. Le portail (sans en-tête Authorization) reste authentifié par sa session.
+    authentication_classes = [JWTCookieAuthentication, SessionAuthentication]
     permission_classes = [IsAuthenticated]
 
 
