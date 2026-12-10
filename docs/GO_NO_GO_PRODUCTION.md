@@ -49,8 +49,9 @@ adresse par une route de repli.
 
 - **1.14.0 (+32) refusée le 10/12** : « LOCATION data is accessed by the app but not disclosed in privacy policy ».
   Politique de confidentialité complétée (`74c3c6d` : localisation à l'inscription et présence en arrière-plan,
-  identifiants de l'appareil, Crashlytics, audio, dons), poussée sur `main` ; **déploiement à lancer**
-  (`bash scripts/mise_a_jour_prod.sh`), puis renvoi de la version à l'examen (même AAB, aucune reconstruction).
+  identifiants de l'appareil, Crashlytics, audio, dons), poussée sur `main` et **déployée** (page en ligne vérifiée
+  à 10:06 ; `healthz` et `healthz/profond` à 200 ; API : 401 attendus sans jeton) ; **version 32 renvoyée à
+  l'examen** le 10/12 (même AAB).
 - **Informations personnelles sur la fiche publique** : téléphone retiré de « Assistance de l'appli » (publié).
   Restent affichés dans « À propos du fournisseur » : nom légal et adresse (issus du **profil de paiement Google** ;
   la ligne d'adresse contient aussi le numéro de téléphone), e-mail et téléphone du **profil développeur**. Le passage
