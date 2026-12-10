@@ -15,8 +15,11 @@ historique et mise à niveau 1.13.0 → 1.14.0 vérifiée (`RECETTE_FINALE_E2E.m
 1. **Déclaration « Autorisations d'accéder à la position »** (signalée « attention requise » par la Console) :
    justification prête (`alliance_connect/docs/PLAY_LOCALISATION_ARRIERE_PLAN.md`), **vidéo de démonstration à
    tourner et publier (YouTube non répertoriée)** — sans elle, la version est refusée.
-2. **Sécurité des données** : ajouter Position exacte et approximative (collectées, non partagées, traitement
-   éphémère, facultatives, fonctionnalités de l'application). Attestation à valider par le titulaire du compte.
+2. **Sécurité des données** : ✅ mise à jour et enregistrée le 10/12 dans la Console (en attente d'envoi à
+   l'examen avec la version) : Position exacte ajoutée (collectée, non partagée, éphémère, facultative,
+   fonctionnement de l'application) ; écarts antérieurs corrigés : Journaux de plantage et Diagnostics
+   (Crashlytics : collectés, non partagés, conservés, obligatoires, analyse) et ID de l'appareil (jeton FCM,
+   identifiant Crashlytics : collectés, non partagés, obligatoires, fonctionnement, analyse, communications).
 3. **Envoi de l'AAB** (103 Mo, au-delà de la limite d'envoi de l'extension Chrome) dans une nouvelle version de
    production, notes FR/EN prêtes (`NOTES_VERSION_1.14.0.md`), puis envoi à l'examen.
 
