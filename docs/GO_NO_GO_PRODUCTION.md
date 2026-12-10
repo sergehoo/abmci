@@ -52,6 +52,14 @@ adresse par une route de repli.
   identifiants de l'appareil, Crashlytics, audio, dons), poussée sur `main` et **déployée** (page en ligne vérifiée
   à 10:06 ; `healthz` et `healthz/profond` à 200 ; API : 401 attendus sans jeton) ; **version 32 renvoyée à
   l'examen** le 10/12 (même AAB).
+- **Second refus le 10/12** (envoi 13 à 10:08, refusé à 10:16, même motif). La page en ligne contient bien la
+  section localisation, mais `robots.txt` (portail, depuis le 26/11) renvoie `Disallow: /` hors `/portail/` :
+  `/fidele/politique/`, l'URL déclarée sur Google Play, était interdite aux robots, et l'examen automatique jugeait
+  une copie antérieure. Correctif local : pages légales (`/fidele/politique/`, `/fidele/safety-policy/`) toujours
+  autorisées dans `robots.txt`, portail ouvert ou fermé (tests `portail` 47/47) ; résumé en anglais de la section
+  localisation dans la politique. **À déployer**, vérifier `robots.txt` en ligne, puis renvoyer les 2 modifications
+  en attente (version 32 et Sécurité des données) à l'examen. La cible Android 16 (API 36) exigée depuis le 01/11 est
+  respectée par la version 32 (`targetSdkVersion` 36 vérifié sur l'APK livré).
 - **Informations personnelles sur la fiche publique** : téléphone retiré de « Assistance de l'appli » (publié).
   Restent affichés dans « À propos du fournisseur » : nom légal et adresse (issus du **profil de paiement Google** ;
   la ligne d'adresse contient aussi le numéro de téléphone), e-mail et téléphone du **profil développeur**. Le passage

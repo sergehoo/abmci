@@ -486,10 +486,16 @@ def portail_spa(request, path=""):
     return resp
 
 
+# Pages légales déclarées sur Google Play (règles de confidentialité, normes de sécurité des enfants) : toujours
+# lisibles par les robots, sinon l'examen automatique de Google ne peut pas relire leur version à jour.
+PAGES_LEGALES = ("/fidele/politique/", "/fidele/safety-policy/")
+
+
 def robots_txt(request):
-    lignes = ["User-agent: *", "Disallow: /"]
+    legales = [f"Allow: {chemin}" for chemin in PAGES_LEGALES]
+    lignes = ["User-agent: *", *legales, "Disallow: /"]
     if portail_ouvert():
-        lignes = ["User-agent: *", "Allow: /portail/", "Allow: /media/event/banner/", "Allow: /media/portail/",
+        lignes = ["User-agent: *", "Allow: /portail/", "Allow: /media/event/banner/", "Allow: /media/portail/", *legales,
                   "Disallow: /portail/espace", "Disallow: /portail/connexion", "Disallow: /portail/inscription", "Disallow: /portail/projection",
                   "Disallow: /portail/mot-de-passe-oublie", "Disallow: /portail/i/",
                   "Disallow: /", "", f"Sitemap: {request.build_absolute_uri('/portail/sitemap.xml')}"]

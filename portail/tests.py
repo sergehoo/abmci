@@ -129,7 +129,11 @@ class ApiPubliqueTests(Base):
         FeatureFlag.objects.filter(code="portail").update(enabled=False)
         self.assertEqual(self.anonyme.get(reverse("portail:accueil")).status_code, 404)
         self.assertEqual(self.anonyme.get("/portail/").status_code, 404)
-        self.assertIn("Disallow: /\n", self.anonyme.get("/robots.txt").content.decode())
+        robots = self.anonyme.get("/robots.txt").content.decode()
+        self.assertIn("Disallow: /\n", robots)
+        # Pages légales déclarées sur Google Play : lisibles par les robots même portail fermé
+        self.assertIn("Allow: /fidele/politique/\n", robots)
+        self.assertIn("Allow: /fidele/safety-policy/\n", robots)
         # Aperçu réservé aux responsables Communication, jamais mis en cache
         admin = self.membre("comm")
         RoleAssignment.objects.create(user=admin, role=AccessRole.objects.get(code="admin_national"))
@@ -179,7 +183,8 @@ class SeoTests(Base):
         robots = self.anonyme.get("/robots.txt").content.decode()
         for regle in ("Disallow: /portail/espace", "Disallow: /portail/connexion", "Disallow: /portail/inscription",
                       "Disallow: /portail/mot-de-passe-oublie", "Allow: /portail/",
-                      "Sitemap: http://testserver/portail/sitemap.xml"):
+                      "Sitemap: http://testserver/portail/sitemap.xml", "Allow: /fidele/politique/",
+                      "Allow: /fidele/safety-policy/"):
             self.assertIn(regle, robots)
         self.assertEqual(self.anonyme.get("/console/")["X-Robots-Tag"], "noindex, nofollow")
 
