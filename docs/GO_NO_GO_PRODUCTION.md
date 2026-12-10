@@ -60,6 +60,9 @@ adresse par une route de repli.
   localisation dans la politique. **À déployer**, vérifier `robots.txt` en ligne, puis renvoyer les 2 modifications
   en attente (version 32 et Sécurité des données) à l'examen. La cible Android 16 (API 36) exigée depuis le 01/11 est
   respectée par la version 32 (`targetSdkVersion` 36 vérifié sur l'APK livré).
+- **Déployé le 10/12** (`d78f862` sur `main`) : `robots.txt` autorise les pages légales, politique servie à 200 à un
+  robot avec la section localisation et son résumé anglais, `healthz` 200, API 401 sans jeton. **Renvoi à l'examen à
+  16:14** (envoi 14 : version 32, même AAB, et Sécurité des données) : « En cours d'examen ».
 - **Informations personnelles sur la fiche publique** : téléphone retiré de « Assistance de l'appli » (publié).
   Restent affichés dans « À propos du fournisseur » : nom légal et adresse (issus du **profil de paiement Google** ;
   la ligne d'adresse contient aussi le numéro de téléphone), e-mail et téléphone du **profil développeur**. Le passage
