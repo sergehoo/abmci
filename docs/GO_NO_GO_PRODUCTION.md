@@ -45,6 +45,20 @@ mise en production : SMTP de production vérifié (expéditeur, SPF/DKIM), `URL_
 valables pour l'application). Compatibilité 1.13.0 : notifications classiques pour ses appareils, scan du QR
 adresse par une route de repli.
 
+### Mise à jour du 10 décembre (après-midi) : refus Google Play et informations personnelles
+
+- **1.14.0 (+32) refusée le 10/12** : « LOCATION data is accessed by the app but not disclosed in privacy policy ».
+  Politique de confidentialité complétée (`74c3c6d` : localisation à l'inscription et présence en arrière-plan,
+  identifiants de l'appareil, Crashlytics, audio, dons), poussée sur `main` ; **déploiement à lancer**
+  (`bash scripts/mise_a_jour_prod.sh`), puis renvoi de la version à l'examen (même AAB, aucune reconstruction).
+- **Informations personnelles sur la fiche publique** : téléphone retiré de « Assistance de l'appli » (publié).
+  Restent affichés dans « À propos du fournisseur » : nom légal et adresse (issus du **profil de paiement Google** ;
+  la ligne d'adresse contient aussi le numéro de téléphone), e-mail et téléphone du **profil développeur**. Le passage
+  en « Non professionnel » ne les masque pas (aperçu Google vérifié) : non appliqué. Leviers réels : remplacer
+  l'e-mail et le téléphone du profil développeur par ceux de l'église (codes de vérification), corriger l'adresse du
+  profil de paiement (payments.google.com), ou transférer les applis vers un compte développeur **organisation**
+  (ABMCI Worldwide, numéro D-U-N-S) pour afficher les coordonnées de l'organisation.
+
 ## 2. Critères
 
 | Critère | État | Preuve |
