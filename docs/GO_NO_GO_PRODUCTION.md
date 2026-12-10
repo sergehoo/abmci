@@ -18,10 +18,14 @@ historique et mise à niveau 1.13.0 → 1.14.0 vérifiée (`RECETTE_FINALE_E2E.m
 2. **Sécurité des données** : ✅ mise à jour et enregistrée le 10/12 dans la Console (en attente d'envoi à
    l'examen avec la version) : Position exacte ajoutée (collectée, non partagée, éphémère, facultative,
    fonctionnement de l'application) ; écarts antérieurs corrigés : Journaux de plantage et Diagnostics
-   (Crashlytics : collectés, non partagés, conservés, obligatoires, analyse) et ID de l'appareil (jeton FCM,
+   (Crashlytics : collectés, non partagés, conservés, obligatoires, analyse) ; position exacte et approximative
+   corrigées en « non éphémères » (position conservée à l'inscription) et ID de l'appareil (jeton FCM,
    identifiant Crashlytics : collectés, non partagés, obligatoires, fonctionnement, analyse, communications).
-3. **Envoi de l'AAB** (103 Mo, au-delà de la limite d'envoi de l'extension Chrome) dans une nouvelle version de
-   production, notes FR/EN prêtes (`NOTES_VERSION_1.14.0.md`), puis envoi à l'examen.
+3. ✅ **AAB envoyé** (10/12) : version de production 32 (1.14.0), déploiement 100 % (28 installations actives),
+   aucune perte d'appareils compatibles, notes fr-FR (la fiche n'existe qu'en français), version « prête » et
+   enregistrée dans « Vue d'ensemble de la publication » avec la fiche Sécurité des données. Déclaration de la
+   position exacte enregistrée. **Reste : lien de la vidéo pour la position en arrière-plan, puis « Envoyer les
+   modifications pour examen »** (publication gérée désactivée : mise en ligne dès l'approbation).
 
 **Restent NON VALIDÉS en réel** (à valider sur la piste de test interne ou juste après publication, procédures au
 § 4) : notification push à actions (FCM réel), délivrabilité des e-mails (SMTP de production), iOS, salon LiveKit à
