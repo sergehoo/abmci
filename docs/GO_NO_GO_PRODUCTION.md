@@ -5,21 +5,26 @@ Périmètre : Vision spirituelle (thème de l'année, thème du mois, Parole du 
 multiversion, plans de lecture, Connais ton Église, fil infini, vidéos, réactions animées, partage interne/externe,
 salons LiveKit et Bible synchronisée, notifications, présence intelligente, bannières et affiches A4 d'événement.
 
-## 1. Décision
+## 1. Décision (mise à jour du 10 décembre 2026)
 
-**NO-GO pour la publication de la 1.14.0 sur le Play Store aujourd'hui.** Aucun défaut bloquant ne subsiste dans
-le code (toutes les suites sont vertes, 7 anomalies corrigées), mais les conditions de GO ne sont pas remplies :
+**GO technique** pour la 1.14.0 (+32) : code gelé, suites vertes (voir § 2), aucune anomalie bloquante ou majeure
+ouverte, compatibilité 1.13.0 vérifiée, backend déployé (9/12, `de01773`), build release signé avec la clé
+historique et mise à niveau 1.13.0 → 1.14.0 vérifiée (`RECETTE_FINALE_E2E.md` § 11-12).
 
-1. ~~Backend non déployé~~ → **déployé le 9/12 à 16:45** (`9efb284`, coupure ≈ 2 min) : présence, bannière, affiche
-   A4, `/telecharger/` et lancement des thèmes de jour sont en ligne (contrôles du § 6). Reste à configurer une zone
-   de présence réelle pour valider la fonctionnalité en production.
-2. **Vision spirituelle inactive en production** : ni thème de l'année ni thème du mois, Parole du jour remplacée
-   par l'ancien verset aléatoire. Le thème **2027** doit être saisi et validé avant le 1er janvier.
-3. **Services externes non validés en réel** : push FCM (ouverte, arrière-plan, verrouillée, fermée, liens profonds),
-   LiveKit à plusieurs participants en production, iOS.
+**Publication sur le Play Store : en attente de vos actions dans la Play Console** (blocages hors code) :
+1. **Déclaration « Autorisations d'accéder à la position »** (signalée « attention requise » par la Console) :
+   justification prête (`alliance_connect/docs/PLAY_LOCALISATION_ARRIERE_PLAN.md`), **vidéo de démonstration à
+   tourner et publier (YouTube non répertoriée)** — sans elle, la version est refusée.
+2. **Sécurité des données** : ajouter Position exacte et approximative (collectées, non partagées, traitement
+   éphémère, facultatives, fonctionnalités de l'application). Attestation à valider par le titulaire du compte.
+3. **Envoi de l'AAB** (103 Mo, au-delà de la limite d'envoi de l'extension Chrome) dans une nouvelle version de
+   production, notes FR/EN prêtes (`NOTES_VERSION_1.14.0.md`), puis envoi à l'examen.
 
-**GO conditionnel** dès que les étapes du § 3 sont faites et vertes : build release signée (AAB), piste de test
-interne Play, puis production.
+**Restent NON VALIDÉS en réel** (à valider sur la piste de test interne ou juste après publication, procédures au
+§ 4) : notification push à actions (FCM réel), délivrabilité des e-mails (SMTP de production), iOS, salon LiveKit à
+plusieurs participants en production, caméra de la console sur téléphone. App Links (`/q/`, `/portail/p/`) inactifs
+tant que `ANDROID_CERT_SHA256` (empreinte du certificat de signature Google Play) n'est pas configuré : les liens
+s'ouvrent alors dans le navigateur (pages web fonctionnelles).
 
 ### Ajout du 9 décembre (soir) : invitations et mobilisation
 
@@ -119,6 +124,37 @@ ce qui aurait empêché la 1.14.0 de renouveler sa session sur ces écrans (aucu
 l'appelle pas) → corrigé (`de01773`), **déployé le 9/12 à 23:08** : jeton expiré ou absent → 401 (invitations,
 présence du membre via le portail), santé `ok`, pages et routes du module inchangées (contrôles en lecture seule).
 Restent à faire : `regenerer_qr_evenements`, vérification du serveur d'e-mails de production.
+
+## 8. Procédures : mise en production, retour arrière, validations réelles
+
+**Serveur (déjà déployé jusqu'à `de01773` ; correctifs de performance du 10/12 à déployer)** —
+`bash scripts/mise_a_jour_prod.sh` : point de retour (commit noté) + `pg_dump` vérifié, avance rapide de `main`,
+compilation console/portail, `docker compose up -d --build` (dépendance `openpyxl` installée, migrations additives
+`invitations/0001` et `fidele/0011` appliquées et `collectstatic` par l'entrypoint, Celery et Celery Beat
+redémarrés avec la tâche `invitations-cycle`), contrôles `healthz/profond`. Puis, une fois :
+`docker compose exec -T abmciweb python manage.py regenerer_qr_evenements --simulation` puis sans `--simulation`.
+Variables facultatives : `URL_PUBLIQUE` (sinon déduite de `SITE_URL`), `INVITATIONS_FROM_EMAIL`,
+`ANDROID_CERT_SHA256` (App Links : empreinte du certificat de signature de l'application, Play Console →
+Intégrité de l'application), `THROTTLE_INVITATIONS_RATE`, `THROTTLE_INVITATIONS_CODES_RATE`.
+
+**Retour arrière serveur** : `git checkout <commit noté par le script> && docker compose up -d --build` ; les
+migrations ne font qu'ajouter (tables et colonne nouvelles) et restent compatibles avec le code précédent ;
+restauration de la base seulement en dernier recours (`scripts/restauration.sh` avec le dump du jour).
+
+**Application** : AAB `build/livraison-1.14.0+32/` en production après les déclarations (§ 1) ; déploiement
+progressif conseillé (20 % puis 100 %) ; retour arrière = interrompre le déploiement progressif dans la Console (une
+version déjà installée ne peut pas être rétrogradée : corriger par une 1.14.1, code 33).
+
+**Validations réelles à faire (ne pas les déclarer validées avant)** :
+- FCM : commande « notification à vous seul » (§ 4) avec la 1.14.0 installée, application ouverte, en arrière-plan,
+  écran verrouillé et fermée ; puis une invitation de test à vous seul (campagne ciblant votre seule fiche) pour la
+  notification riche à actions.
+- SMTP : invitation externe de test vers votre seule adresse (console → invité externe → valider), vérifier
+  réception, rendu, liens, désinscription ; en-têtes SPF/DKIM du message reçu.
+- Caméra de la console : ouvrir l'onglet « Accueil » d'un événement dans Chrome sur un téléphone Android, autoriser la
+  caméra, scanner un pass PDF affiché sur un autre écran.
+- iOS : bloqué tant que l'identifiant de bundle App Store n'est pas fourni (valeur par défaut dans le projet).
+- LiveKit à plusieurs participants réels en production : salon de recette privé, Samsung + navigateur.
 
 ---
 

@@ -222,3 +222,65 @@ compte de recette `mobile.fidele`), sur l'événement local « Alliance de Bén�
 4. Caméra de la console sur téléphone (BarcodeDetector) : pointage testé par saisie / lecteur.
 5. Proposition d'exhortation par l'IA avec une vraie clé (refus des citations testé).
 6. Import Excel par l'interface (testé par l'API et les tests ; CSV et XLSX).
+
+## 12. Finalisation de la release 1.14.0 (+32) — 10/12
+
+Périmètre gelé ; aucune nouvelle fonctionnalité. Reprise de la recette sans répéter les contrôles validés.
+
+### 12.1 Recette Samsung rejouée (build de recette locale, compte de recette)
+
+| Contrôle | Résultat |
+|---|---|
+| Accueil : Vision (thème de l'année 2026, thème du mois, Parole du jour), fil | ✅ |
+| Bandeau « invitations en attente » absent quand il n'y en a plus | ✅ |
+| Découvrir : 36 cartes (dont « Mes invitations ») ouvertes, aucune erreur | ✅ |
+| « Mes invitations », fiche, centre de notifications → fiche | ✅ |
+| Invitation introuvable : message technique en anglais (« No Invitation matches… ») | 🛠️ message français (`invitations/api.py`) |
+
+### 12.2 Compatibilité 1.13.0 et sécurité du pointage (tests `invitations/tests_securite.py`)
+
+| Contrôle | Résultat |
+|---|---|
+| Ancien QR (code seul) et affiches imprimées valables après `regenerer_qr_evenements` | ✅ |
+| QR « adresse » lu par l'application 1.13.0 (route de repli) ; ancien format du QR dynamique (`ABMCI1:`) | ✅ |
+| Appareil 1.13.0 sans version enregistré ; version 1.14.0 conservée au réenregistrement | ✅ |
+| QR dynamique exigé : QR fixe photographié et QR périmé (rejeu) refusés | ✅ |
+| Lien d'un autre événement refusé ; pass révoqué refusé ; pointage la veille refusé | ✅ |
+| Code e-mail : 5 essais puis blocage, usage unique, limites par adresse et par IP, réponse identique (aucune énumération) | ✅ |
+| Concurrence : 4 pointages simultanés → 1 présence ; 4 réponses simultanées → 1 réponse comptée | ✅ |
+| Risque résiduel documenté : avec un QR **fixe**, une personne ayant le lien ou l'adresse invitée peut pointer à distance pendant la fenêtre ; activer le QR dynamique pour les événements sensibles | ⚠️ |
+
+### 12.3 Campagnes massives simulées (aucun envoi réel ; `INVITATIONS_CHARGE=1`)
+
+| Invités | Validation (ciblage, invitations, planification) | Envoi complet (FCM simulé) | Débit | Lots FCM |
+|---|---|---|---|---|
+| 1 001 | 0,3 s | 1,9 s | 529 envois/s | 3 |
+| 5 001 | 0,9 s | 7,9 s | 635 envois/s | 11 |
+| 10 001 | 2,0 s | 17,6 s | 567 envois/s | 21 |
+
+Avant correctifs (même machine) : 10 001 invités → validation 127 s, envoi 351 s (requêtes quadratiques et une
+requête par invité). Base PostgreSQL/PostGIS de test, sans statistiques ; aucun message réel émis. Suite complète
+après correctifs : **451 tests OK** (2 tests de charge ignorés hors `INVITATIONS_CHARGE=1`).
+
+Correctifs de performance issus de la simulation : annulation, « déjà invité », relances manuelles et comptage des
+rappels du jour par paquets sur l'index (sans jointure : temps linéaire même sans statistiques) ; sélection des envois
+échus en deux temps ; écritures groupées (statuts, notifications in-app, relances) ; validation de 2 000 invités :
+2 025 → 24 requêtes ; lot de 1 000 envois : 20 requêtes. Panne FCM → nouvelle tentative sans échec définitif ;
+annulation en cours d'envoi → seuls les invités déjà notifiés sont prévenus ; fréquence maximale respectée.
+
+### 12.4 Secrets et sessions
+
+| Contrôle | Résultat |
+|---|---|
+| Mot de passe de recette exposé dans un relevé d'écran (9/12) | ✅ régénéré aussitôt ; jamais utilisé pour se connecter ; `CHECK_REVOKE_TOKEN` actif (jetons émis avant un changement de mot de passe refusés) ; sessions Django invalidées par l'empreinte du mot de passe |
+| Secrets dans Git (deux dépôts, commits non poussés), captures, journaux | ✅ aucun (les deux occurrences sont le nom du fichier de comptes de recette) |
+
+### 12.5 Build release et mise à niveau
+
+| Contrôle | Résultat |
+|---|---|
+| AAB `alliance-connect-1.14.0+32.aab` (103,2 Mo) et APK (149,2 Mo), commit `c88fe77` | ✅ `build/livraison-1.14.0+32/` (SHA256SUMS.txt) |
+| Signature : même clé d'envoi que la 1.13.0 du Store (CN=OGAH Serge, SHA-256 identique) | ✅ |
+| `com.allianceconnect.app`, versionCode 32 > 31, versionName 1.14.0, targetSdk 36 (règle de niveau d'API cible de la Console) | ✅ |
+| Mise à niveau 1.13.0 (Store) → 1.14.0 release sur émulateur : installation acceptée, démarrage sans plantage | ✅ |
+| Permissions : position (dont arrière-plan), caméra, micro, notifications, Bluetooth (salons), démarrage | ✅ conformes aux fonctions ; **déclaration Play de la position en arrière-plan requise** |
