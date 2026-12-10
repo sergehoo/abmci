@@ -174,7 +174,7 @@
                                     <div class="nk-block-head-content">
                                         <h3 class="nk-block-title page-title">Politique de confidentialité</h3>
                                         <div class="nk-block-des text-soft">
-                                            <p>Dernière mise à jour : 18 août 2025</p>
+                                            <p>Dernière mise à jour : 10 décembre 2026</p>
                                         </div>
                                     </div>
                                     <div class="nk-block-head-content">
@@ -227,7 +227,22 @@
                                     </div>
 
                                     <div class="privacy-section">
-                                        <h2>3. Données collectées</h2>
+                                        <h2>3. Données de localisation</h2>
+                                        <p>Alliance Connect utilise la position de votre appareil <strong>uniquement avec votre autorisation</strong>, pour les fonctionnalités suivantes :</p>
+                                        <ul>
+                                            <li><strong>Inscription et églises à proximité</strong> : lors de l'inscription et sur la carte des églises, votre position (exacte ou approximative selon l'autorisation accordée) sert à vous proposer l'église la plus proche et à classer les assemblées par distance. La position relevée lors de l'inscription est enregistrée avec votre profil pour ce rattachement.</li>
+                                            <li><strong>Présence aux événements (facultative, désactivée par défaut)</strong> : si vous l'activez après l'écran d'information, l'application utilise le géorepérage natif du téléphone, <strong>y compris lorsqu'elle est fermée ou non utilisée</strong> (autorisation « Toujours autoriser »), pour détecter votre arrivée sur le lieu d'un événement de votre église et vous proposer de scanner son QR code. Aucun suivi continu n'est effectué : seules les entrées et sorties des lieux d'événements sont détectées. Au moment de l'arrivée, la position sert à calculer la distance au lieu ; seuls cette distance arrondie, la précision et l'horodatage sont conservés, jamais la position elle-même. La présence n'est jamais validée par la position : seul le scan du QR code la confirme.</li>
+                                        </ul>
+                                        <h3>Vos choix</h3>
+                                        <ul>
+                                            <li>La position n'est ni vendue ni utilisée à des fins publicitaires.</li>
+                                            <li>Vous pouvez désactiver la présence aux événements à tout moment (Profil › Paramètres › Présence aux événements) et retirer l'autorisation de localisation dans les réglages de votre téléphone.</li>
+                                            <li>L'application reste utilisable sans localisation : la présence se confirme par le scan du QR code et l'église peut être choisie dans une liste depuis le profil.</li>
+                                        </ul>
+                                    </div>
+
+                                    <div class="privacy-section">
+                                        <h2>4. Données collectées</h2>
                                         <p>Nous pouvons traiter les données suivantes selon votre usage de l'application :</p>
 
                                         <div class="highlight-box">
@@ -235,7 +250,10 @@
                                             <ul>
                                                 <li><strong>Identité</strong> : email, nom, prénom, photo de profil</li>
                                                 <li><strong>Contenu</strong> : publications, messages, prières, commentaires</li>
-                                                <li><strong>Technique</strong> : journaux d'erreurs, diagnostics, adresse IP</li>
+                                                <li><strong>Localisation</strong> : position exacte ou approximative, selon les conditions de la section 3</li>
+                                                <li><strong>Audio</strong> : messages vocaux et participation aux salons de prière, si vous utilisez ces fonctions</li>
+                                                <li><strong>Dons</strong> : historique de vos dons et offrandes (le paiement est traité par le prestataire de paiement)</li>
+                                                <li><strong>Technique</strong> : journaux de plantage et diagnostics (Firebase Crashlytics), identifiants de l'appareil (jeton de notification, identifiant d'installation), version de l'application, adresse IP</li>
                                                 <li><strong>Usage</strong> : statistiques d'utilisation anonymisées</li>
                                             </ul>
                                         </div>
@@ -251,7 +269,7 @@
                                     </div>
 
                                     <div class="privacy-section">
-                                        <h2>4. Partage des données</h2>
+                                        <h2>5. Partage des données</h2>
                                         <p>Nous nous engageons à ne pas vendre ou louer vos données personnelles à des tiers.</p>
 
                                         <h3>Prestataires techniques</h3>
@@ -259,25 +277,28 @@
                                         <ul>
                                             <li>Services d'hébergement sécurisés</li>
                                             <li>Outils d'analyse d'usage anonymisés</li>
-                                            <li>Services de notifications push</li>
+                                            <li>Services de notifications push (Google Firebase Cloud Messaging : jeton de l'appareil)</li>
+                                            <li>Rapports de plantage (Google Firebase Crashlytics : journaux de plantage, diagnostics, identifiant d'installation)</li>
+                                            <li>Services Google Play (géorepérage natif de la présence aux événements, traité sur l'appareil)</li>
                                             <li>Systèmes de paiement (le cas échéant)</li>
                                         </ul>
                                         <p>Tous nos partenaires sont sélectionnés pour leur conformité au RGPD et liés par des clauses contractuelles strictes.</p>
                                     </div>
 
                                     <div class="privacy-section">
-                                        <h2>5. Conservation des données</h2>
+                                        <h2>6. Conservation des données</h2>
                                         <p>Vos données sont conservées :</p>
                                         <ul>
                                             <li>Pendant la durée nécessaire à la fourniture du service</li>
                                             <li>Conformément à nos obligations légales (comptabilité, etc.)</li>
                                             <li>Jusqu'à votre demande de suppression (dans les limites légales)</li>
                                         </ul>
+                                        <p>La position relevée à l'inscription est conservée jusqu'à la suppression de votre compte ; les distances de présence sont conservées avec l'historique de participation aux événements.</p>
                                         <p>Les données anonymisées peuvent être conservées à des fins statistiques pour améliorer notre service.</p>
                                     </div>
 
                                     <div class="privacy-section">
-                                        <h2>6. Vos droits</h2>
+                                        <h2>7. Vos droits</h2>
                                         <p>Conformément au RGPD, vous disposez des droits suivants :</p>
 
                                         <div class="highlight-box">
@@ -295,7 +316,7 @@
                                     </div>
 
                                     <div class="privacy-section">
-                                        <h2>7. Sécurité des données</h2>
+                                        <h2>8. Sécurité des données</h2>
                                         <p>Nous mettons en œuvre des mesures de sécurité appropriées :</p>
                                         <ul>
                                             <li>Chiffrement des données sensibles (SSL/TLS)</li>
@@ -307,7 +328,7 @@
                                     </div>
 
                                     <div class="privacy-section">
-                                        <h2>8. Modifications de cette politique</h2>
+                                        <h2>9. Modifications de cette politique</h2>
                                         <p>Cette politique peut être mise à jour pour refléter :</p>
                                         <ul>
                                             <li>L'évolution de nos services et fonctionnalités</li>
@@ -318,7 +339,7 @@
                                     </div>
 
                                     <div class="privacy-section">
-                                        <h2>9. Juridiction applicable</h2>
+                                        <h2>10. Juridiction applicable</h2>
                                         <p>La présente politique de confidentialité est régie par les lois françaises. En cas de litige, les tribunaux français seront seuls compétents.</p>
                                     </div>
                                 </div>
