@@ -209,6 +209,9 @@ class ReponsesEtRappelsTests(Base):
         self.assertFalse(ParticipationEvenement.objects.filter(fidele=self.m1, evenement=self.ev).exists())
         self.api.post(f"/api/v2/invitations/{self.inv.pk}/reponse/", {"statut": "declinee"}, format="json")
         self.assertEqual(EnvoiInvitation.objects.filter(invitation=self.inv, statut="prevu").count(), 0)
+        absente = self.api.get("/api/v2/invitations/99999/")
+        self.assertEqual((absente.status_code, absente.json()["detail"]),
+                         (404, "Cette invitation n'existe pas ou ne vous est pas destinée."))
         autre = APIClient()
         autre.force_authenticate(self.m2.user)
         self.assertEqual(autre.post(f"/api/v2/invitations/{self.inv.pk}/reponse/", {"statut": "acceptee"},

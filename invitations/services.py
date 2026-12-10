@@ -64,6 +64,21 @@ def planifier_relances(invitation, maintenant=None):
             planifier(invitation, Type.RELANCE, f"relance:{jours}", quand)
 
 
+def planifier_relances_lot(invitations, maintenant):
+    """Relances des invitations envoyées dans un même lot (création groupée ; clés déjà présentes ignorées)."""
+    reglages, a_creer = {}, []
+    for inv in invitations:
+        if inv.campagne_id not in reglages:
+            reglages[inv.campagne_id] = inv.campagne.reglage("relances_sans_reponse") or []
+        canal = EnvoiInvitation.Canal.EMAIL if inv.fidele_id is None else EnvoiInvitation.Canal.PUSH
+        for jours in reglages[inv.campagne_id]:
+            quand = (inv.envoyee_le or maintenant) + timedelta(days=float(jours))
+            if maintenant < quand < inv.evenement.date_debut - MARGE_RELANCE:
+                a_creer.append(EnvoiInvitation(invitation=inv, type=Type.RELANCE, canal=canal, cle=f"relance:{jours}",
+                                               prevu_le=quand))
+    EnvoiInvitation.objects.bulk_create(a_creer, ignore_conflicts=True, batch_size=1000)
+
+
 def planifier_rappels(invitation, maintenant=None):
     """Acceptée : rappels avant le début (minutes) ; clé liée à la date de l'événement."""
     maintenant = maintenant or timezone.now()
@@ -153,14 +168,25 @@ def valider(campagne, user, grants, maintenant=None):
 
 def planifier_invitations(campagne, quand):
     """Notification d'invitation pour chaque invité non encore notifié."""
-    deja = EnvoiInvitation.objects.filter(invitation__campagne=campagne, cle="invitation").values("invitation_id")
-    a_creer = [EnvoiInvitation(invitation=i, type=Type.INVITATION, cle="invitation", prevu_le=quand,
-                               canal=EnvoiInvitation.Canal.EMAIL if i.fidele_id is None else EnvoiInvitation.Canal.PUSH)
-               for i in campagne.invitations.filter(statut=Statut.EN_ATTENTE).exclude(pk__in=deja)]
+    # Couples (identifiant, fiche) : aucune instance partielle (une requête par invité sinon, 10 000 invités)
+    attente = list(campagne.invitations.filter(statut=Statut.EN_ATTENTE).values_list("pk", "fidele_id"))
+    deja = _avec_envoi([pk for pk, _f in attente], cle="invitation")
+    a_creer = [EnvoiInvitation(invitation_id=pk, type=Type.INVITATION, cle="invitation", prevu_le=quand,
+                               canal=EnvoiInvitation.Canal.EMAIL if f is None else EnvoiInvitation.Canal.PUSH)
+               for pk, f in attente if pk not in deja]
     EnvoiInvitation.objects.bulk_create(a_creer, ignore_conflicts=True, batch_size=500)
     if quand <= timezone.now():
         transaction.on_commit(declencher)
     return len(a_creer)
+
+
+def _avec_envoi(ids, **filtres):
+    """Invitations (parmi `ids`) ayant déjà un envoi correspondant : par paquets sur l'index invitation_id."""
+    trouves = set()
+    for i in range(0, len(ids), 1000):
+        trouves.update(EnvoiInvitation.objects.filter(invitation_id__in=ids[i:i + 1000], **filtres)
+                       .values_list("invitation_id", flat=True))
+    return trouves
 
 
 def sur_publication(evenement):
@@ -176,13 +202,20 @@ def annuler_campagne(campagne, user=None, motif="Campagne annulée"):
     with transaction.atomic():
         prevenir = list(campagne.invitations.filter(envoyee_le__isnull=False)
                         .exclude(statut__in=[Statut.DECLINEE, Statut.ANNULEE]))
-        EnvoiInvitation.objects.filter(invitation__campagne=campagne, statut=EnvoiInvitation.Statut.PREVU).update(
-            statut=EnvoiInvitation.Statut.IGNORE, motif=motif)
-        campagne.invitations.exclude(statut=Statut.ANNULEE).update(statut=Statut.ANNULEE, updated_at=maintenant)
+        # Par paquets sur l'index invitation_id : temps linéaire même sans statistiques à jour (10 000 invités)
+        ids = list(campagne.invitations.values_list("pk", flat=True))
+        for i in range(0, len(ids), 1000):
+            EnvoiInvitation.objects.filter(invitation_id__in=ids[i:i + 1000], statut=EnvoiInvitation.Statut.PREVU).update(
+                statut=EnvoiInvitation.Statut.IGNORE, motif=motif)
+            Invitation.objects.filter(pk__in=ids[i:i + 1000]).exclude(statut=Statut.ANNULEE).update(
+                statut=Statut.ANNULEE, updated_at=maintenant)
         campagne.statut, campagne.annulee_le = CampagneInvitation.Statut.ANNULEE, maintenant
         campagne.save(update_fields=["statut", "annulee_le", "updated_at"])
-        for inv in prevenir:
-            planifier(inv, Type.ANNULATION, "annulation", maintenant, user=user)
+        canal = {True: EnvoiInvitation.Canal.EMAIL, False: EnvoiInvitation.Canal.PUSH}
+        EnvoiInvitation.objects.bulk_create(
+            [EnvoiInvitation(invitation=inv, type=Type.ANNULATION, cle="annulation", prevu_le=maintenant, cree_par=user,
+                             canal=canal[inv.fidele_id is None]) for inv in prevenir],
+            ignore_conflicts=True, batch_size=1000)
         transaction.on_commit(declencher)
     return len(prevenir)
 
@@ -318,11 +351,12 @@ def relancer(campagne, user, statuts, ids=None, maintenant=None):
     qs = campagne.invitations.filter(statut__in=statuts, envoyee_le__isnull=False)
     if ids:
         qs = qs.filter(pk__in=ids)
-    recentes = EnvoiInvitation.objects.filter(type=Type.RELANCE_MANUELLE, created_at__gte=maintenant - timedelta(hours=12),
-                                              invitation__campagne=campagne).values("invitation_id")
+    cibles = list(qs)
+    recentes = _avec_envoi([i.pk for i in cibles], type=Type.RELANCE_MANUELLE,
+                           created_at__gte=maintenant - timedelta(hours=12))
     n = 0
     with transaction.atomic():
-        for inv in qs.exclude(pk__in=recentes):
+        for inv in (i for i in cibles if i.pk not in recentes):
             planifier(inv, Type.RELANCE_MANUELLE, f"manuelle:{_stamp(maintenant)}", maintenant, user=user)
             n += 1
         transaction.on_commit(declencher)

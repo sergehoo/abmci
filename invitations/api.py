@@ -1,6 +1,5 @@
 """API des membres (application et portail, JWT) : « Mes invitations », réponse, calendrier, pass, préférences."""
 from django.http import HttpResponse
-from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from dj_rest_auth.jwt_auth import JWTCookieAuthentication
 from rest_framework import status
@@ -70,6 +69,15 @@ def _mes(user):
                             "externe"))
 
 
+def _mienne(user, pk):
+    """Invitation du membre, sinon 404 au message lisible (jamais « No Invitation matches the given query »)."""
+    from rest_framework.exceptions import NotFound
+    inv = _mes(user).filter(pk=pk).first()
+    if inv is None:
+        raise NotFound("Cette invitation n'existe pas ou ne vous est pas destinée.")
+    return inv
+
+
 class Base(APIView):
     # Application (JWT) et portail web (session, CSRF exigé sur les écritures)
     # JWT en premier : un jeton expiré renvoie 401 (l'application renouvelle alors sa session) ; avec la session en
@@ -108,7 +116,7 @@ class CompteurView(Base):
 
 class InvitationView(Base):
     def get(self, request, pk):
-        inv = get_object_or_404(_mes(request.user), pk=pk)
+        inv = _mienne(request.user, pk)
         services.marquer_vue(inv)
         return Response(presenter(inv))
 
@@ -142,12 +150,12 @@ def reponse_pass(inv):
 
 class IcsView(Base):
     def get(self, request, pk):
-        return reponse_ics(get_object_or_404(_mes(request.user), pk=pk))
+        return reponse_ics(_mienne(request.user, pk))
 
 
 class PassView(Base):
     def get(self, request, pk):
-        return reponse_pass(get_object_or_404(_mes(request.user), pk=pk))
+        return reponse_pass(_mienne(request.user, pk))
 
 
 class PreferencesView(Base):

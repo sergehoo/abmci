@@ -16,12 +16,14 @@ from datetime import datetime, timedelta
 
 from django.conf import settings
 from django.db import transaction
-from django.db.models import Count
+from django.db.models import Count, F
 from django.utils import timezone
+
+from fidele.models import Fidele
 
 from . import spirituel
 from .models import CampagneInvitation, EnvoiInvitation, Invitation, ParametresMobilisation, PreferencesInvitations
-from .services import RAPPELS, planifier_relances
+from .services import RAPPELS, planifier_relances_lot
 
 logger = logging.getLogger(__name__)
 Type = EnvoiInvitation.Type
@@ -132,6 +134,30 @@ def _cle(inv):
     return ("u", inv.fidele.user_id) if inv.fidele_id else ("x", inv.externe_id)
 
 
+def _rappels_du_jour(rappels, debut_jour):
+    """Rappels déjà envoyés aujourd'hui par destinataire (toutes campagnes) : recherches indexées successives,
+    sans jointure (temps linéaire même sur une table sans statistiques à jour)."""
+    if not rappels:
+        return {}
+    fideles = {e.invitation.fidele_id for e in rappels if e.invitation.fidele_id}
+    externes = {e.invitation.externe_id for e in rappels if not e.invitation.fidele_id}
+    users = dict(Fidele.objects.filter(pk__in=fideles).values_list("pk", "user_id")) if fideles else {}
+    cle_de = {}
+    if fideles:
+        for pk, f in Invitation.objects.filter(fidele_id__in=fideles).values_list("pk", "fidele_id"):
+            cle_de[pk] = ("u", users.get(f))
+    if externes:
+        for pk, x in Invitation.objects.filter(externe_id__in=externes, fidele__isnull=True).values_list("pk", "externe_id"):
+            cle_de[pk] = ("x", x)
+    ids, compte = list(cle_de), {}
+    for i in range(0, len(ids), 1000):
+        for inv, n in (EnvoiInvitation.objects.filter(invitation_id__in=ids[i:i + 1000], statut=S.ENVOYE,
+                                                      type__in=list(RAPPELS), envoye_le__gte=debut_jour)
+                       .values_list("invitation_id").annotate(n=Count("id"))):
+            compte[cle_de[inv]] = compte.get(cle_de[inv], 0) + n
+    return compte
+
+
 def _decider(lot, maintenant, params):
     """Répartit le lot : à envoyer, reportés, ignorés (enregistrés), selon les règles."""
     from event.models import ParticipationEvenement
@@ -140,16 +166,8 @@ def _decider(lot, maintenant, params):
     users = {e.invitation.fidele.user_id for e in lot if e.invitation.fidele_id}
     prefs = {p.user_id: p for p in PreferencesInvitations.objects.filter(user_id__in=users)}
     debut_jour = timezone.localtime(maintenant).replace(hour=0, minute=0, second=0, microsecond=0)
-    du_jour = {}
-    for u, n in (EnvoiInvitation.objects.filter(statut=S.ENVOYE, type__in=list(RAPPELS), envoye_le__gte=debut_jour,
-                                                invitation__fidele__user_id__in=users)
-                 .values_list("invitation__fidele__user_id").annotate(n=Count("id"))):
-        du_jour[("u", u)] = n
+    du_jour = _rappels_du_jour([e for e in lot if e.type in RAPPELS], debut_jour)
     externes = {e.invitation.externe_id for e in lot if e.invitation.externe_id}
-    for x, n in (EnvoiInvitation.objects.filter(statut=S.ENVOYE, type__in=list(RAPPELS), envoye_le__gte=debut_jour,
-                                                invitation__externe_id__in=externes)
-                 .values_list("invitation__externe_id").annotate(n=Count("id"))):
-        du_jour[("x", x)] = n
     presents = set(ParticipationEvenement.objects.filter(
         qr_code_scanned=True, fidele_id__in={e.invitation.fidele_id for e in lot if e.invitation.fidele_id},
         evenement_id__in={e.invitation.evenement_id for e in lot}).values_list("fidele_id", "evenement_id"))
@@ -234,33 +252,44 @@ def traiter(maintenant=None, limite=1000):
     params = ParametresMobilisation.courant()
     bilan = {"envoyes": 0, "ignores": 0, "reportes": 0, "echecs": 0}
     with transaction.atomic():
-        lot = list(EnvoiInvitation.objects.select_for_update(skip_locked=True, of=("self",))
-                   .filter(statut=S.PREVU, prevu_le__lte=maintenant)
+        # 1) Verrou des envois échus, sans jointure (index statut/prevu_le) ; 2) chargement par clé primaire
+        ids = list(EnvoiInvitation.objects.select_for_update(skip_locked=True)
+                   .filter(statut=S.PREVU, prevu_le__lte=maintenant).order_by("prevu_le")
+                   .values_list("pk", flat=True)[:limite])
+        lot = list(EnvoiInvitation.objects.filter(pk__in=ids)
                    .select_related("invitation__campagne__evenement__eglise", "invitation__evenement__eglise",
                                    "invitation__evenement__type", "invitation__fidele__user", "invitation__externe")
-                   .order_by("prevu_le")[:limite])
+                   .order_by("prevu_le"))
         if not lot:
             return bilan
         a_envoyer, modifies = _decider(lot, maintenant, params)
         for e in modifies:
             bilan["ignores" if e.statut == S.IGNORE else "reportes"] += 1
             e.save(update_fields=["statut", "motif", "prevu_le"])
-        sortants = []
+        sortants, envoyes, nouvelles, campagnes, inapp = [], [], [], set(), []
         for e, p in a_envoyer:
             e.statut, e.envoye_le, e.tentatives = S.ENVOYE, maintenant, e.tentatives + 1
-            e.save(update_fields=["statut", "envoye_le", "tentatives"])
+            envoyes.append(e.pk)
             inv = e.invitation
             if e.type == Type.INVITATION and inv.envoyee_le is None:
                 inv.envoyee_le = maintenant
-                inv.save(update_fields=["envoyee_le", "updated_at"])
-                planifier_relances(inv, maintenant)
-                CampagneInvitation.objects.filter(pk=inv.campagne_id).exclude(
-                    statut__in=[CampagneInvitation.Statut.ENVOYEE, CampagneInvitation.Statut.ANNULEE]).update(
-                    statut=CampagneInvitation.Statut.ENVOYEE, envoyee_le=maintenant)
+                nouvelles.append(inv)
+                campagnes.add(inv.campagne_id)
             c = contenu(e)
             if inv.fidele_id and e.type in AVEC_INAPP:
-                _inapp(inv.fidele.user_id, c)
+                inapp.append((inv.fidele.user_id, c))
             sortants.append((e, c, p.notifications if inv.fidele_id else True))
+        # Écritures groupées (marqués « envoyés » avant l'appel réseau : jamais envoyés deux fois)
+        EnvoiInvitation.objects.filter(pk__in=envoyes).update(statut=S.ENVOYE, envoye_le=maintenant,
+                                                              tentatives=F("tentatives") + 1)
+        if nouvelles:
+            Invitation.objects.filter(pk__in=[i.pk for i in nouvelles], envoyee_le__isnull=True).update(
+                envoyee_le=maintenant, updated_at=maintenant)
+            planifier_relances_lot(nouvelles, maintenant)
+            CampagneInvitation.objects.filter(pk__in=campagnes).exclude(
+                statut__in=[CampagneInvitation.Statut.ENVOYEE, CampagneInvitation.Statut.ANNULEE]).update(
+                statut=CampagneInvitation.Statut.ENVOYEE, envoyee_le=maintenant)
+        _inapp_lot(inapp)
     membres = [(e, c, autorise) for e, c, autorise in sortants if e.invitation.fidele_id]
     externes = [(e, c) for e, c, _a in sortants if not e.invitation.fidele_id]
     resultats_push = pousser([(e.invitation.fidele.user_id, c) for e, c, autorise in membres if autorise])
@@ -269,26 +298,37 @@ def traiter(maintenant=None, limite=1000):
         resultats[e.pk] = (resultats_push.get(e.invitation.fidele.user_id, {}) if autorise
                            else {"push": "désactivé par le membre"})
     resultats.update(courriel.envoyer(externes))
+    a_maj = []
     for e, _c, _a in sortants:
         r = resultats.get(e.pk, {})
+        e.details = {**e.details, **r}
         if r.get("temporaire") and e.tentatives < TENTATIVES_MAX:
-            EnvoiInvitation.objects.filter(pk=e.pk).update(
-                statut=S.PREVU, prevu_le=maintenant + timedelta(minutes=5 * e.tentatives), details={**e.details, **r},
-                motif="nouvelle tentative")
+            e.statut, e.prevu_le, e.motif = S.PREVU, maintenant + timedelta(minutes=5 * e.tentatives), "nouvelle tentative"
             bilan["reportes"] += 1
-            continue
-        echec = bool(r.get("temporaire")) or (e.canal == EnvoiInvitation.Canal.EMAIL and "erreur" in r)
-        EnvoiInvitation.objects.filter(pk=e.pk).update(
-            details={**e.details, **r}, statut=S.ECHEC if echec else S.ENVOYE,
-            motif=(r.get("erreur") or "service indisponible")[:120] if echec else "")
-        bilan["echecs" if echec else "envoyes"] += 1
+        else:
+            echec = bool(r.get("temporaire")) or (e.canal == EnvoiInvitation.Canal.EMAIL and "erreur" in r)
+            e.statut = S.ECHEC if echec else S.ENVOYE
+            e.motif = (r.get("erreur") or "service indisponible")[:120] if echec else ""
+            bilan["echecs" if echec else "envoyes"] += 1
+        a_maj.append(e)
+    EnvoiInvitation.objects.bulk_update(a_maj, ["details", "statut", "motif", "prevu_le"], batch_size=500)
     return bilan
 
 
 def _inapp(user_id, c):
+    _inapp_lot([(user_id, c)])
+
+
+def _inapp_lot(entrees):
+    """Notifications in-app (centre de notifications de l'application), écrites par lots."""
+    if not entrees:
+        return
     from fidele.models import Notification, NotificationUser
-    n = Notification.objects.create(type="invitation", title=c["titre"], body=c["corps"], data=c["data"])
-    NotificationUser.objects.get_or_create(user_id=user_id, notification=n)
+    notifs = Notification.objects.bulk_create(
+        [Notification(type="invitation", title=c["titre"], body=c["corps"], data=c["data"]) for _u, c in entrees],
+        batch_size=500)
+    NotificationUser.objects.bulk_create([NotificationUser(user_id=u, notification=n)
+                                          for (u, _c), n in zip(entrees, notifs)], batch_size=500)
 
 
 def _messages(user_id, appareils, c):
