@@ -27,7 +27,7 @@ type Campagne = {
   versets: Verset[]; partage_autorise: boolean; relances_sans_reponse: number[] | null; rappels_acceptes: number[] | null; relances_peut_etre: number[] | null;
   remerciement: boolean | null; message_remerciement: string; lien_medias: string; valide_le: string | null; envoyee_le: string | null; annulee_le: string | null;
   cibles: Cible[]; generaux: { relances_sans_reponse: number[]; rappels_acceptes: number[]; relances_peut_etre: number[]; remerciement: boolean };
-  apercu_notification: { titre: string; message: string }; evenement_public: boolean; droits: { gerer: boolean; exporter: boolean }; kpis: Kpis | null;
+  apercu_notification: { titre: string; message: string }; valeurs?: Record<string, string>; evenement_public: boolean; droits: { gerer: boolean; exporter: boolean }; kpis: Kpis | null;
 };
 type Apercu = {
   total: number; membres: number; externes: number; externes_desinscrits: number; externes_deja_membres: number; doublons: number; hors_perimetre: number;
@@ -372,7 +372,7 @@ function ModelesMessages({ onClose, onChoisir }: { onClose: () => void; onChoisi
           <ul className="max-h-72 divide-y divide-border overflow-y-auto rounded-lg border border-border text-sm">
             {[...q.data.modeles.map((m) => ({ ...m, defaut: false })), ...q.data.defauts.map((d) => ({ ...d, defaut: true }))].map((m) => (
               <li key={String(m.id)} className="flex items-start gap-3 p-3">
-                <span className="min-w-0 flex-1"><span className="font-medium">{m.nom}</span> {m.defaut && <Badge>Proposé</Badge>}<span className="block text-xs text-subtle">{m.titre}</span><span className="block text-xs text-muted">{m.corps}</span></span>
+                <span className="min-w-0 flex-1"><span className="font-medium">{m.nom}</span> {m.defaut && <Badge>Proposé</Badge>}<span className="block text-xs text-subtle">{m.titre}</span><span className="block whitespace-pre-line text-xs text-muted">{m.corps}</span></span>
                 <Button size="sm" variant="outline" onClick={() => { onChoisir({ titre: m.titre, corps: m.corps, id: typeof m.id === "number" ? m.id : undefined }); onClose(); }}>Utiliser</Button>
                 {!m.defaut && <Button size="icon" variant="ghost" aria-label={`Retirer ${m.nom}`} onClick={async () => { try { await api(`/console/invitations/modeles/${m.id}/`, { method: "DELETE" }); qc.invalidateQueries({ queryKey: ["invitations-modeles"] }); } catch (e) { toast.error(erreurDe(e)); } }}><X /></Button>}
               </li>
@@ -466,7 +466,8 @@ export function InvitationsPanel({ id }: { id: number }) {
     if (!pris && f.versets.length >= 2) { toast.error("Deux passages au maximum."); return; }
     setF({ ...f, versets: pris ? f.versets.filter((x) => x.reference !== v.reference) : [...f.versets, v] });
   };
-  const exemple = (t: string) => t.replace(/\{prenom\}/g, "Awa").replace(/\{evenement\}/g, "cet événement").replace(/\{organisateur\}/g, f.organisateur || c.organisateur_defaut).replace(/\{(date|heure|lieu|assemblee|nom)\}/g, "…");
+  const exemples: Record<string, string> = { ...c.valeurs, prenom: "Awa", nom: "Awa", organisateur: f.organisateur || c.organisateur_defaut };
+  const exemple = (t: string) => t.replace(/\{(prenom|nom|evenement|date|heure|lieu|assemblee|organisateur)\}/g, (_, cle: string) => exemples[cle] ?? "…");
 
   return (
     <Card>
@@ -517,7 +518,7 @@ export function InvitationsPanel({ id }: { id: number }) {
                   <p className="text-[11px] text-subtle">Aperçu (exemple pour « Awa »)</p>
                   <div className="mt-1 rounded-xl bg-surface p-3 shadow-sm">
                     <p className="font-semibold">{exemple(f.titre || "Invitation · {evenement}")}</p>
-                    <p className="mt-1 text-xs text-muted">{exemple(f.message || "—")}</p>
+                    <p className="mt-1 whitespace-pre-line break-words text-xs text-muted">{exemple(f.message || "—")}</p>
                     {f.versets[0] && <p className="mt-2 border-l-2 border-primary pl-2 text-xs italic">« {f.versets[0].texte.slice(0, 140)} » — {f.versets[0].reference}</p>}
                     <div className="mt-2 flex gap-1 text-[11px] font-semibold text-primary"><span>ACCEPTER</span>·<span>PEUT-ÊTRE</span>·<span>DÉCLINER</span></div>
                   </div>

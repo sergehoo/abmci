@@ -1,5 +1,5 @@
 import { focusManager } from "@tanstack/react-query";
-import { act, screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { routes } from "@/app/routes";
@@ -21,6 +21,23 @@ const campagne = (extra: object = {}) => ({
 });
 
 describe("Invitations et mobilisation", () => {
+  it("aperçu : paragraphes conservés et vraies valeurs de l'événement", async () => {
+    const message = "Bonjour {prenom},\n\nRendez-vous le {date} à {heure} :\n- Arbre de Noël\n- Spectacles\n\n{organisateur}";
+    mockApi((url) => {
+      if (url.endsWith("/console/session/")) return { body: gestion };
+      if (url.endsWith("/console/evenements/5/")) return { body: ev };
+      if (url.includes("/invitations/versets/")) return { body: { propositions: [] } };
+      if (url.endsWith("/console/evenements/5/invitations/")) return { body: campagne({ message, valeurs: { evenement: "Noël de gloire", date: "mercredi 23 décembre 2026", heure: "11:00", lieu: "Cathédrale", assemblee: "ABMCI Cocody" } }) };
+      return { body: {} };
+    });
+    renderRoutes(routes, "/evenements/5?onglet=invitations");
+    const apercu = await screen.findByLabelText("Prévisualisation de la notification");
+    expect(apercu).toHaveTextContent("Invitation · Noël de gloire");
+    const corps = within(apercu).getByText(/Rendez-vous/);
+    expect(corps.textContent).toBe("Bonjour Awa,\n\nRendez-vous le mercredi 23 décembre 2026 à 11:00 :\n- Arbre de Noël\n- Spectacles\n\nABMCI Cocody");
+    expect(corps).toHaveClass("whitespace-pre-line");
+  });
+
   it("cible un groupe, prévisualise, valide et envoie", async () => {
     const appels: { url: string; body: unknown }[] = [];
     mockApi((url, init) => {

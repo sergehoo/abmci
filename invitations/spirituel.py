@@ -80,13 +80,17 @@ def valeurs(campagne, fidele=None):
 
 
 def rendre(texte, vals):
-    """Remplace uniquement les variables connues (aucune évaluation de format)."""
+    """Remplace uniquement les variables connues (aucune évaluation de format). Les retours à la ligne et les
+    paragraphes de l'auteur sont conservés ; seuls les espaces répétés et les lignes vides en trop sont réduits."""
     rendu = _MOTIF.sub(lambda m: str(vals.get(m.group(1), "")), texte or "")
-    return re.sub(r"\s{2,}", " ", rendu).replace(" ,", ",").strip()
+    rendu = re.sub(r"[^\S\n]*(?:\r\n?|\n)[^\S\n]*", "\n", rendu)
+    rendu = re.sub(r"[^\S\n]{2,}", " ", rendu)
+    return re.sub(r"\n{3,}", "\n\n", rendu).replace(" ,", ",").strip()
 
 
 def titre_notification(campagne, fidele=None):
-    return rendre(campagne.titre or "Invitation · {evenement}", valeurs(campagne, fidele))[:160]
+    # Un titre tient sur une ligne (objet d'e-mail, notification)
+    return " ".join(rendre(campagne.titre or "Invitation · {evenement}", valeurs(campagne, fidele)).split())[:160]
 
 
 def message(campagne, fidele=None):

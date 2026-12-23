@@ -502,3 +502,39 @@ class AgendaEtSpirituelTests(Base):
             self.assertTrue(spirituel.proposer_exhortation(c, self.resp).startswith("Venez"))
         self.assertEqual(spirituel.rendre("{prenom} · {inconnu} · {evenement}", spirituel.valeurs(c, self.m1)),
                          "awa · {inconnu} · Croisade d'évangélisation")
+
+    def test_mise_en_forme_du_message_conservee(self):
+        """Paragraphes, listes et emojis de l'auteur arrivent tels quels : application, page web, e-mail, aperçu."""
+        texte = ("🎄 NOËL DE GLOIRE  DES TOUT-PETITS\r\n\r\n\r\n\r\nBonjour {prenom} ,  bienvenue à {evenement} !\r\n \r\n"
+                 "Au programme :\r\n🎁 Cadeaux <3\r\n🎭 Spectacles")
+        x = InviteExterne.objects.create(email="paul@exemple.org", prenom="Paul", nom="Kra")
+        c = self.campagne([{"type": "externe", "id": x.pk}, {"type": "individu", "id": self.m1.pk}])
+        c.titre, c.message = "Invitation\n· {evenement}", texte
+        c.save()
+        mail.outbox.clear()
+        with mock.patch("invitations.envoi.pousser", return_value={}):
+            self.valider_et_envoyer(c)
+
+        def attendu(prenom):
+            return (f"🎄 NOËL DE GLOIRE DES TOUT-PETITS\n\nBonjour {prenom}, bienvenue à {self.ev.titre} !\n\n"
+                    "Au programme :\n🎁 Cadeaux <3\n🎭 Spectacles")
+        # Application et page web de l'invitation
+        inv = Invitation.objects.get(fidele=self.m1)
+        api = APIClient()
+        api.force_authenticate(self.m1.user)
+        self.assertEqual(api.get(f"/api/v2/invitations/{inv.pk}/").json()["message"], attendu("awa"))
+        jeton = liens.jeton(Invitation.objects.get(externe=x))
+        self.assertEqual(APIClient().get(f"/api/v2/invitations/publique/{jeton}/").json()["message"], attendu("Paul"))
+        # E-mail : un paragraphe par bloc, un <br> par retour à la ligne, texte échappé ; version texte aérée
+        self.assertEqual(len(mail.outbox), 1)
+        html = mail.outbox[0].alternatives[0][0]
+        self.assertIn("🎄 NOËL DE GLOIRE DES TOUT-PETITS</p>", html)
+        self.assertIn("Au programme :<br>🎁 Cadeaux &lt;3<br>🎭 Spectacles</p>", html)
+        self.assertIn(attendu("Paul"), mail.outbox[0].body)
+        # Le titre reste sur une ligne
+        self.assertEqual(spirituel.titre_notification(c), f"Invitation · {self.ev.titre}")
+        # Console : valeurs réelles pour l'aperçu
+        api.force_authenticate(self.national)
+        valeurs = api.get(f"/api/v2/console/evenements/{self.ev.pk}/invitations/").json()["valeurs"]
+        self.assertEqual((valeurs["evenement"], valeurs["lieu"]), (self.ev.titre, self.ev.lieu))
+        self.assertEqual(set(valeurs), {"evenement", "date", "heure", "lieu", "assemblee"})

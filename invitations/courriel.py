@@ -78,7 +78,8 @@ def contexte(invitation, envoi_type, titre, corps, details_envoi=None):
         message = spirituel.rendre(c.message, v)
         if x.prenom and x.prenom not in message[:80]:  # le modèle salue déjà l'invité : pas de double salutation
             paragraphes.append(f"Bonjour {x.prenom},")
-        paragraphes += [p.strip() for p in message.split("\n") if p.strip()] or [corps]
+        # Ligne vide → nouveau paragraphe ; simple retour à la ligne → <br> (gabarit)
+        paragraphes += [p.strip() for p in message.split("\n\n") if p.strip()] or [corps]
         versets, programme = c.versets or [], _programme(ev)
     else:
         paragraphes.append(corps)
@@ -115,7 +116,7 @@ def contexte(invitation, envoi_type, titre, corps, details_envoi=None):
 
 
 def texte_brut(ctx):
-    lignes = [ctx["surtitre"].upper(), ctx["titre"], ""] + ctx["paragraphes"]
+    lignes = [ctx["surtitre"].upper(), ctx["titre"], "", "\n\n".join(ctx["paragraphes"])]
     for v in ctx["versets"]:
         lignes += ["", f"« {v['texte']} » — {v['reference']}"]
     if ctx["details"]:

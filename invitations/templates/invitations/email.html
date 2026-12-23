@@ -37,7 +37,7 @@
       <h1 class="titre" style="margin:8px 0 0 0;font-size:30px;line-height:36px;font-weight:800;color:#1e1b4b;">{{ titre }}</h1>
     </td></tr>
     <tr><td class="bloc" style="padding:14px 32px 0 32px;font-size:16px;line-height:25px;color:#312e81;">
-      {% for paragraphe in paragraphes %}<p style="margin:0 0 14px 0;">{{ paragraphe }}</p>{% endfor %}
+      {% for paragraphe in paragraphes %}<p style="margin:0 0 14px 0;">{{ paragraphe|linebreaksbr }}</p>{% endfor %}
     </td></tr>
     {% for v in versets %}
     <tr><td class="bloc" style="padding:6px 32px 10px 32px;">

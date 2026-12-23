@@ -124,6 +124,8 @@ def presenter_campagne(campagne, ev, droits):
                      "relances_peut_etre": params.relances_peut_etre, "remerciement": params.remerciement},
         "apercu_notification": {"titre": spirituel.titre_notification(c) if c.pk or c.titre else "",
                                 "message": spirituel.message(c) if c.message else ""},
+        # Valeurs réelles des variables, pour l'aperçu en cours de saisie (mêmes formats que l'envoi)
+        "valeurs": {k: v for k, v in spirituel.valeurs(c).items() if k in ("evenement", "date", "heure", "lieu", "assemblee")},
         "evenement_public": ev.public or bool(ev.parent_id and ev.parent.public),
         "droits": droits,
     }
