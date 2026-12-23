@@ -329,6 +329,8 @@ ACCOUNT_LOGIN_METHODS = {"email"}
 ACCOUNT_SIGNUP_FIELDS = ["email*", "password1*", "password2*"]
 # ACCOUNT_EMAIL_VERIFICATION = "mandatory"  # ou "optional"
 ACCOUNT_UNIQUE_EMAIL = True
+# Sans cette ligne, l'objet commence par le nom du Site Django (« [example.com] » par défaut).
+ACCOUNT_EMAIL_SUBJECT_PREFIX = "[Alliance Connect] "
 
 CRISPY_ALLOWED_TEMPLATE_PACKS = "bootstrap4"
 CRISPY_TEMPLATE_PACK = "bootstrap4"

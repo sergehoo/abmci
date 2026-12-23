@@ -1,207 +1,60 @@
-{% load static %}
-<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
-<html xmlns="http://www.w3.org/1999/xhtml">
+{% load custom_filters %}<!DOCTYPE html>
+<html lang="fr" xmlns="http://www.w3.org/1999/xhtml">
 <head>
-    <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Confirmation de votre compte - Église ABMCI</title>
-    <style type="text/css">
-        /* Client-specific styles */
-        body, table, td, a { -webkit-text-size-adjust: 100%; -ms-text-size-adjust: 100%; }
-        table, td { mso-table-lspace: 0pt; mso-table-rspace: 0pt; }
-        img { -ms-interpolation-mode: bicubic; border: 0; height: auto; line-height: 100%; outline: none; text-decoration: none; }
-        
-        /* General styles */
-        body {
-            font-family: Arial, sans-serif;
-            line-height: 1.4;
-            color: #333333;
-            margin: 0;
-            padding: 0;
-            background-color: #f7f9fc;
-        }
-        
-        .container {
-            max-width: 600px;
-            width: 100%;
-            margin: 0 auto;
-        }
-        
-        .header {
-            background: #2c4a8b;
-            padding: 25px 20px;
-            text-align: center;
-        }
-        
-        .logo {
-            max-width: 120px;
-            height: auto;
-        }
-        
-        h1 {
-            color: #ffffff;
-            margin: 15px 0 0;
-            font-size: 24px;
-            font-weight: bold;
-        }
-        
-        .content {
-            padding: 25px;
-            background: #ffffff;
-        }
-        
-        .greeting {
-            font-size: 16px;
-            margin-bottom: 20px;
-            color: #444444;
-        }
-        
-        .message {
-            margin-bottom: 20px;
-            font-size: 14px;
-            line-height: 1.5;
-        }
-        
-        .button-container {
-            text-align: center;
-            margin: 25px 0;
-        }
-        
-        .confirm-button {
-            background: #0027ff;
-            color: #ffffff !important;
-            padding: 12px 24px;
-            border-radius: 4px;
-            text-decoration: none;
-            font-weight: bold;
-            font-size: 16px;
-            display: inline-block;
-        }
-        
-        .footer {
-            text-align: center;
-            padding: 15px;
-            background: #f5f5f5;
-            color: #777777;
-            font-size: 12px;
-        }
-        
-        .signature {
-            margin-top: 25px;
-            font-style: italic;
-            color: #555555;
-        }
-        
-        .disclaimer {
-            margin-top: 30px;
-            padding-top: 15px;
-            border-top: 1px solid #eeeeee;
-            font-size: 12px;
-            color: #999999;
-        }
-        
-        /* Responsive styles */
-        @media screen and (max-width: 600px) {
-            .container {
-                width: 100% !important;
-            }
-            .content {
-                padding: 15px !important;
-            }
-        }
-    </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="x-apple-disable-message-reformatting">
+<meta name="color-scheme" content="light only">
+<title>Confirmation de votre compte</title>
+<style>
+  body { margin: 0; padding: 0; background: #f1f0f7; }
+  a { color: #4338ca; }
+  @media (max-width: 620px) {
+    .conteneur { width: 100% !important; border-radius: 0 !important; }
+    .bloc { padding-left: 20px !important; padding-right: 20px !important; }
+    .titre { font-size: 26px !important; line-height: 32px !important; }
+  }
+</style>
 </head>
-<body style="margin: 0; padding: 0;">
-    <!-- Preheader text for email clients -->
-    <div style="display: none; max-height: 0px; overflow: hidden;">
-        Confirmation de votre compte Église ABMCI - Cliquez sur le lien pour activer votre compte
-    </div>
-    
-    <!--[if (gte mso 9)|(IE)]>
-    <table width="600" align="center" cellpadding="0" cellspacing="0" border="0">
-    <tr>
-    <td>
-    <![endif]-->
-    
-    <div class="container">
-        <table width="100%" cellpadding="0" cellspacing="0" border="0">
-            <tr>
-                <td class="header">
-                    <center>
-                        <!--[if (gte mso 9)|(IE)]>
-                        <table width="100%" align="center" cellpadding="0" cellspacing="0" border="0">
-                        <tr>
-                        <td width="120" align="center">
-                        <img src="{% static 'images/logo-abmci-min.png' %}" alt="Église ABMCI" width="120" style="display: block;" />
-                        </td>
-                        </tr>
-                        </table>
-                        <![endif]-->
-                        <!--[if !(gte mso 9)|!(IE)]><!-->
-                        <img src="{% static 'images/logo-abmci-min.png' %}" alt="Église ABMCI" class="logo" style="display: block; margin: 0 auto;" />
-                        <!--<![endif]-->
-                        <h1 style="margin: 15px 0 0; font-size: 24px; font-weight: bold; color: #ffffff;">Confirmation de votre compte</h1>
-                    </center>
-                </td>
-            </tr>
-            <tr>
-                <td class="content">
-                    <p class="greeting" style="font-size: 16px; margin-bottom: 20px; color: #444444;">Bonjour <strong>{{ user.get_full_name|default:user.username }}</strong>,</p>
-                    
-                    <p class="message" style="margin-bottom: 20px; font-size: 14px; line-height: 1.5;">
-                        Nous vous remercions d'avoir rejoint la communauté de l'Église ABMCI. 
-                        Pour finaliser votre inscription et accéder à toutes les fonctionnalités, 
-                        veuillez confirmer votre adresse email en cliquant sur le bouton ci-dessous.
-                    </p>
-                    
-                    <div class="button-container" style="text-align: center; margin: 25px 0;">
-                        <!--[if mso]>
-                        <v:roundrect xmlns:v="urn:schemas-microsoft-com:vml" xmlns:w="urn:schemas-microsoft-com:office:word" href="{{ activate_url }}" style="height:44px;v-text-anchor:middle;width:200px;" arcsize="8%" stroke="f" fillcolor="#0027ff">
-                        <w:anchorlock/>
-                        <center style="color:#ffffff;font-family:Arial,sans-serif;font-size:16px;font-weight:bold;">Confirmer mon email</center>
-                        </v:roundrect>
-                        <![endif]-->
-                        <a href="{{ activate_url }}" class="confirm-button" style="background: #0027ff; color: #ffffff !important; padding: 12px 24px; border-radius: 4px; text-decoration: none; font-weight: bold; font-size: 16px; display: inline-block;">
-                            Confirmer mon email
-                        </a>
-                    </div>
-                    
-                    <p class="message" style="margin-bottom: 20px; font-size: 14px; line-height: 1.5;">
-                        Si vous ne parvenez pas à cliquer sur le bouton, copiez et collez le lien suivant 
-                        dans votre navigateur :<br>
-                        <span style="word-break: break-all; color: #2c4a8b; font-size: 12px;">
-                            {{ activate_url }}
-                        </span>
-                    </p>
-                    
-                    <p class="signature" style="margin-top: 25px; font-style: italic; color: #555555;">
-                        À très bientôt,<br>
-                        <strong>L'équipe de l'Église ABMCI</strong>
-                    </p>
-                    
-                    <div class="disclaimer" style="margin-top: 30px; padding-top: 15px; border-top: 1px solid #eeeeee; font-size: 12px; color: #999999;">
-                        <p>
-                            Si vous n'avez pas créé de compte sur notre plateforme, veuillez ignorer ce message. 
-                            Ce lien de confirmation expirera dans 3 jours pour des raisons de sécurité.
-                        </p>
-                    </div>
-                </td>
-            </tr>
-            <tr>
-                <td class="footer" style="text-align: center; padding: 15px; background: #f5f5f5; color: #777777; font-size: 12px;">
-                    <p>
-                        © {% now "Y" %} Église ABMCI. Tous droits réservés.<br>
-                        Adresse : 123 Rue de la Foi, Ville, Pays
-                    </p>
-                </td>
-            </tr>
-        </table>
-    </div>
-    
-    <!--[if (gte mso 9)|(IE)]>
-    </td>
-    </tr>
-    </table>
-    <![endif]-->
+<body style="margin:0;padding:0;background:#f1f0f7;font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#1e1b4b;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:#f1f0f7;">Un dernier geste pour activer votre compte Alliance Connect.</div>
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background:#f1f0f7;">
+<tr><td align="center" style="padding:24px 12px;">
+  <table role="presentation" class="conteneur" width="600" cellspacing="0" cellpadding="0" border="0" style="width:600px;max-width:600px;background:#ffffff;border-radius:18px;overflow:hidden;box-shadow:0 2px 12px rgba(30,27,75,0.08);">
+    <tr><td class="bloc" bgcolor="#1e1b4b" style="padding:22px 32px;background:#1e1b4b;">
+      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0"><tr>
+        <td width="52" valign="middle"><img src="{% logo_email %}" width="44" height="42" alt="ABMCI" style="display:block;border:0;background:#ffffff;border-radius:10px;padding:3px;"></td>
+        <td valign="middle" style="padding-left:12px;color:#ffffff;">
+          <div style="font-size:15px;font-weight:700;letter-spacing:.3px;">Alliance Biblique Missionnaire</div>
+          <div style="font-size:12px;color:#c7d2fe;">Alliance Connect</div>
+        </td>
+      </tr></table>
+    </td></tr>
+    <tr><td class="bloc" style="padding:30px 32px 0 32px;">
+      <h1 class="titre" style="margin:0;font-size:28px;line-height:34px;font-weight:800;color:#1e1b4b;">Confirmation de votre compte</h1>
+    </td></tr>
+    <tr><td class="bloc" style="padding:18px 32px 0 32px;font-size:16px;line-height:25px;color:#312e81;">
+      <p style="margin:0 0 14px 0;">Bonjour{% if user.get_full_name %} <strong>{{ user.get_full_name }}</strong>{% endif %},</p>
+      <p style="margin:0;">Merci d’avoir rejoint la communauté de l’Église ABMCI. Pour finaliser votre inscription, confirmez votre adresse email avec le bouton ci-dessous.</p>
+    </td></tr>
+    <tr><td class="bloc" align="center" style="padding:26px 32px 26px 32px;">
+      <table role="presentation" cellspacing="0" cellpadding="0" border="0"><tr>
+        <td align="center" bgcolor="#4f46e5" style="background:#4f46e5;border-radius:999px;">
+          <a href="{{ activate_url }}" style="display:inline-block;padding:14px 28px;font-size:16px;font-weight:700;color:#ffffff;text-decoration:none;">Confirmer mon email</a>
+        </td>
+      </tr></table>
+    </td></tr>
+    <tr><td class="bloc" style="padding:0 32px 0 32px;font-size:14px;line-height:21px;color:#475569;">
+      <p style="margin:0 0 6px 0;">Le bouton ne fonctionne pas ? Copiez ce lien dans votre navigateur :</p>
+      <p style="margin:0 0 18px 0;word-break:break-all;"><a href="{{ activate_url }}" style="color:#4338ca;">{{ activate_url }}</a></p>
+      <p style="margin:0 0 24px 0;">À très bientôt,<br><strong style="color:#1e1b4b;">L’équipe de l’Église ABMCI</strong></p>
+    </td></tr>
+    <tr><td class="bloc" style="padding:18px 32px 26px 32px;border-top:1px solid #eef2ff;font-size:12px;line-height:18px;color:#64748b;">
+      Ce lien est valable 3 jours. Si vous n’avez pas créé de compte, ignorez ce message.<br>
+      © {% now "Y" %} Église ABMCI
+    </td></tr>
+  </table>
+</td></tr>
+</table>
 </body>
 </html>

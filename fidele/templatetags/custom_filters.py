@@ -24,6 +24,13 @@ def subtract(value, arg):
 
 
 @register.simple_tag
+def logo_email():
+    """Adresse absolue du logo : dans un e-mail, un lien relatif (/static/…) ne s'affiche pas."""
+    from invitations.courriel import _logo
+    return _logo()
+
+
+@register.simple_tag
 def unread_notifs_count(user):
     if user.is_authenticated:
         return NotificationUser.objects.filter(user=user, is_read=False).count()

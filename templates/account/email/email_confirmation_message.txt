@@ -1,0 +1,11 @@
+{% autoescape off %}Bonjour{% if user.get_full_name %} {{ user.get_full_name }}{% endif %},
+
+Merci d’avoir rejoint la communauté de l’Église ABMCI. Pour finaliser votre inscription, confirmez votre adresse email en ouvrant ce lien :
+
+{{ activate_url }}
+
+Ce lien est valable 3 jours. Si vous n’avez pas créé de compte, ignorez ce message.
+
+À très bientôt,
+L’équipe de l’Église ABMCI
+Alliance Connect{% endautoescape %}
